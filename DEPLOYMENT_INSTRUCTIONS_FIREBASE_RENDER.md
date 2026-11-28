@@ -43,16 +43,16 @@ This guide documents how PaikarMart runs end-to-end with **zero billing cards re
 
 ### Step 1: Supabase Setup (Database + Free File Storage)
 1. Create a free project at [supabase.com](https://supabase.com/dashboard).
-2. Open **SQL Editor**, paste the entire `/supabase/schema.sql`, and run it.
-   - This creates all tables (including `notifications`), RLS policies, analytics schema, and the two free storage buckets (`paikarmart-avatars`, `paikarmart-kyc-docs`).
+2. Open **SQL Editor**, paste the entire `/supabase/schema.sql`, and run it. *(If resetting an empty/legacy database cleanly first, run `/supabase/reset.sql` before `/supabase/schema.sql`.)*
+   - This creates the **29 active tables**, `public_handle_profiles` view, **4 service-role atomic wallet/escrow RPCs**, **81 RLS policies**, analytics schema, and the two free storage buckets (`paikarmart-avatars`, `paikarmart-kyc-docs`).
 3. Copy your credentials from **Project Settings -> API**:
    - `Project URL` (`SUPABASE_URL` / `VITE_SUPABASE_URL`)
    - `anon public` key (`SUPABASE_ANON_KEY` / `VITE_SUPABASE_ANON_KEY`)
    - `service_role` secret (`SUPABASE_SERVICE_ROLE_KEY` — backend/Render only, **never expose in frontend**)
 
 ### Step 2: Backend Deployment on Render (Free Web Service)
-1. Connect your GitHub repo to [Render](https://dashboard.render.com) (using `render.yaml` or manual Web Service):
-   - **Build Command:** `npm install && npm run build`
+1. Connect `https://github.com/absmunna/PaikarMart` to [Render](https://dashboard.render.com) (using `render.yaml` or manual Web Service):
+   - **Build Command:** `npm install --include=dev --legacy-peer-deps && npm run build:server` *(ensures `esbuild` is installed when `NODE_ENV=production`)*
    - **Start Command:** `node server.js`
    - **Health Check Path:** `/api/health`
 2. Configure **Environment Variables** in Render:
@@ -62,16 +62,16 @@ This guide documents how PaikarMart runs end-to-end with **zero billing cards re
    - `SUPABASE_URL=https://your-project.supabase.co`
    - `SUPABASE_ANON_KEY=your-anon-key`
    - `SUPABASE_SERVICE_ROLE_KEY=your-service-role-key`
-   - `CORS_ORIGINS=https://your-app.vercel.app`
+   - `CORS_ORIGINS=https://paikarmart-web.vercel.app,https://www.paikarmart.com`
    - `GEMINI_API_KEY=...` *(optional, for AI features)*
    - `PAYMENT_WEBHOOK_SECRET=...` *(optional HMAC secret)*
-   - `PAYMENT_SANDBOX_MODE=true` *(set `true` for bKash/Nagad/SSLCommerz sandbox testing; omit/false when using live merchant keys)*
+   - `PAYMENT_SANDBOX_MODE=false` *(keep `false` in production)*
    - `COURIER_WEBHOOK_SECRET=...` *(optional HMAC secret)*
-3. Note your live Render URL (e.g., `https://paikarmart-backend.onrender.com`). If your Render service name differs, update the `/api/(.*)` destination URL inside `/vercel.json`.
+3. Note your live Render URL (`https://paikarmart-web-api.onrender.com`). If your Render service name differs, update the `/api/(.*)` destination URL inside `/vercel.json`.
 
 ### Step 3: Frontend Deployment on Vercel (Free Hobby Plan)
-1. Import your GitHub repository into [Vercel](https://vercel.com/new) (leave Root Directory as `.`).
-   - `vercel.json` automatically configures `npm run build:frontend`, output dir `apps/frontend/dist`, SPA fallback, COOP popup headers for Google Sign-In, and `/api/*` proxy rewrites.
+1. Connect `https://github.com/absmunna/PaikarMart` into [Vercel](https://vercel.com/new) (leave Root Directory as `.`, project name `paikarmart-web` preserved).
+   - `vercel.json` automatically configures `npm run build:frontend`, output dir `apps/frontend/dist`, SPA fallback, COOP popup headers for Google Sign-In, and `/api/*` proxy rewrites to `https://paikarmart-web-api.onrender.com/api/$1`.
 2. Add **Environment Variables** in **Vercel -> Project Settings -> Environment Variables**:
    - **Required for Supabase Direct Features (Analytics/Catalog/Social fallback):**
      - `VITE_SUPABASE_URL=https://your-project.supabase.co`

@@ -14,14 +14,20 @@ To ensure multi-country compliance, PaikarMart implements the following:
   - Explicit consent for marketing communications.
 - **Content Moderation**: Terms of Service agreements for all vendors to prevent illegal or counterfeit goods.
 
-## 3. Security Implementation
-- **Supabase Row Level Security (RLS)**:
-  - Ensures users can only access their own private orders.
-  - Public can only select from `active` stores and products.
-- **Firebase Authentication**:
-  - Secure JWT-based sessions.
-  - Multi-factor authentication (MFA) ready architecture.
-- **Data Encryption**: All data transmitted over HTTPS (Vercel/Render automatic TLS).
+## 3. Security & Verification Separation Rules (Master Plan §11)
+- **Supabase Row Level Security (RLS) & Firestore Default Deny:**
+  - All 29 active PostgreSQL tables enforce RLS; sensitive KYC/tax/payout fields stay isolated in `private_user_details`.
+  - Public catalog queries serve only active/verified stores and products.
+- **Personal KYC, Business KYC & Content Moderation Separation:**
+  - Never treat a single `is_verified` boolean as proof of all identity, business, and content permissions.
+  - A **Student ID** is not equivalent to adult identity verification and must be evaluated separately for age/eligibility-restricted flows.
+  - Admin access to sensitive KYC records requires explicit governance permission and audit logging.
+- **Fail-Closed AI Moderation:**
+  - Gemini AI moderation (`/api/ai/moderate-post`) is advisory/risk classification only; AI or API failures must **never** auto-approve content (fail closed or route to human review via `flagged_posts`).
+- **Financial Integrity:**
+  - Wallet, escrow, and payouts require server-side validation, idempotency keys, atomic RPCs (`service_role`), and compensating ledger entries (immutable audit history).
+- **Firebase Authentication & Transport:**
+  - Secure JWT-based sessions (`requireFirebaseAuth`), HTTPS TLS across Vercel/Render.
 
 ## 4. Localized Compliance Checklist
 - [ ] **Bangladesh**: Support for local mobile wallets (bKash/Nagad) and VAT registration validation.

@@ -145,7 +145,7 @@ service cloud.firestore {
 
     // 4. Test Connection Health Check Document
     match /test/{docId} {
-      allow get: if true;
+      allow get: if docId == 'connection';
     }
 
     // 5. Owner-Isolated User Account Documents (Contains PII -> Strict Owner or Admin Read Only)
@@ -260,7 +260,7 @@ service cloud.firestore {
     // 10. User Wishlists (Owner-Isolated Saved Products)
     match /wishlists/{wishlistId} {
       allow get: if isSignedIn() && isValidId(wishlistId) &&
-        (existing().userId == request.auth.uid || isAdmin());
+        (resource == null || existing().userId == request.auth.uid || isAdmin());
       allow list: if isBootstrapAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(wishlistId) &&
         isValidWishlistItem(incoming()) &&
@@ -288,7 +288,7 @@ service cloud.firestore {
     match /paikarmart_delegates/{delegateId} {
       allow get: if isValidId(delegateId) && (
         isAdmin() ||
-        (isVerifiedEmail() && existing().email == request.auth.token.email)
+        (isVerifiedEmail() && (resource == null || existing().email == request.auth.token.email))
       );
       allow list: if isBootstrapAdmin() ||
         (isVerifiedEmail() && resource.data.email == request.auth.token.email);
@@ -311,6 +311,7 @@ service cloud.firestore {
       allow get: if isValidId(delegateId) && (
         isAdmin() ||
         (isVerifiedEmail() && (
+          resource == null ||
           existing().ownerId == request.auth.uid ||
           existing().email == request.auth.token.email
         ))

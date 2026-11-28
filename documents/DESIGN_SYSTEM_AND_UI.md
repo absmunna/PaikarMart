@@ -52,6 +52,15 @@ PaikarMart uses an adaptive **Dual Light/Dark Contrast** system managed by `Them
    * All primary interactive controls, tabs, and list buttons MUST meet comfortable touch targets (`min-h-[44px]`).
    * Apply subtle tactile press micro-interactions (`active:scale-[0.98]`) and `transition-colors`/`transition-all` feedback.
    * Never use native `window.alert`, `window.confirm`, or `window.prompt`; use in-app React modals/drawers and non-blocking toast notifications.
+4. **Adaptive Mobile & Desktop Header (`TopNavbar`) Behavior:**
+   | Route Context | Left Slot (Mobile) | Center / Primary Slot | Right Action Slots (Max 3 Compact Controls) |
+   |---|---|---|---|
+   | **Social / Community / Explore** | Drawer Menu + Brand Mark | Location Pill (Compact) or Search Trigger | Search Icon, Notifications Bell, Account/Auth Avatar |
+   | **Commerce & Services Discovery** | Drawer Menu / Back | Inline Compact Search Trigger (`MegaSearch` / voice) | Cart Badge, Wishlist / Filter toggle, Notifications/Menu |
+   | **Deep Detail / Sub-Flows** (`/product/:id`, `/store/:storeId`, `/u/:handle`) | Contextual Back Arrow | Truncated Context Title / Store Name | Search Icon, Cart Badge, Share / Overflow |
+   | **Account / Utility / Business** (`/orders`, `/wallet`, `/seller*`, `/messages`, `/settings`) | Back / Drawer Menu | Portal Title + Role Badge (`Seller` / `Admin` if active) | Wallet Pill or AI Copilot + Notifications |
+   | **Desktop (`>= 1024px`)** | Brand + Hub Switcher + Location Menu | Full `MegaSearch` Bar (`Cmd+K`, Scope toggle `All / B2C / B2B`, Voice) | Hub Modal, AI Assistant, Seller/SuperAdmin Role Pill, Wallet, Notifications, Cart, Theme, Profile |
+   * Keep a single non-wrapping horizontal row (`h-14` mobile, `h-16` desktop) at `320px–430px` widths.
 
 ---
 

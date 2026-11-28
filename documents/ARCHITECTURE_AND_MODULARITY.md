@@ -22,40 +22,50 @@ PaikarMart is organized as a **Feature-First Modular Monorepo** enforcing strict
 ├── metadata.json                       # AI Studio applet identity & capabilities
 │
 ├── supabase/
-│   └── schema.sql                      # Complete PostgreSQL DDL + Row Level Security (RLS) policies & indexes
+│   ├── schema.sql                      # Clean master PostgreSQL DDL (29 active tables, public_handle_profiles view, 4 atomic RPCs, 81 RLS policies, 2 storage buckets)
+│   ├── reset.sql                       # Non-destructive cleanup script for legacy PascalCase / unused tables before fresh schema.sql apply
+│   └── migrations/                     # Additive historical SQL migrations
 │
 ├── packages/                           # Shared Cross-App Monorepo Packages (SSOT)
 │   ├── shared/
 │   │   └── src/
 │   │       └── index.ts                # Unified types (UserRole, BusinessRole, TrustLevel, Order, CommerceItem, SocialPost, handle helpers)
-│   └── database/                       # Schema mirror synced 1:1 with supabase/schema.sql (Prisma client wiring optional)
+│   └── database/                       # Prisma schema reference (reconcile against supabase/schema.sql before Prisma codegen)
 │       ├── index.ts
 │       └── prisma/
 │           └── schema.prisma
 │
 ├── apps/
 │   ├── backend/                        # Node.js + Express API Server (Port 3000 dev / PORT env prod)
-│   │   ├── server.ts                   # Entry point: CORS, JSON limit 10MB, /api/* mount & Vite middleware / static dist
-│   │   ├── tsconfig.json               # Backend TypeScript check config (`server.ts`, `config/*`, `middleware/*`, `services/*`, `modules/*`)
+│   │   ├── server.ts                   # Entry point: CORS, JSON limit 10MB, /api/* & /api/v1/* mount & Vite middleware / static dist
+│   │   ├── tsconfig.json               # Strict Backend TypeScript config (`strict: true`, includes `tests/**/*.ts`)
 │   │   ├── config/                     # Centralized server runtime config & clients
 │   │   │   ├── env.ts                  # Typed server env contract (port, CORS, Gemini, Firebase, Supabase)
 │   │   │   └── supabaseAdmin.ts        # Public & Service-Role Supabase clients + offline fallback checks
 │   │   ├── middleware/
 │   │   │   └── requireFirebaseAuth.ts  # Firebase ID token verification & privileged role helpers
 │   │   ├── services/
-│   │   │   └── dbService.ts            # Supabase PostgreSQL adapter + resolveProfileUuidByAuthUid + offline fallback
-│   │   └── modules/                    # Domain-isolated Express routers & services
-│   │       ├── ai/                     # aiRoutes.ts + aiServices.ts + geminiClient.ts
-│   │       ├── auth/                   # authRoutes.ts — Firebase <-> Supabase profile & saved address sync
-│   │       ├── catalog/                # catalogRoutes.ts — Verified PMIN Master Catalog & seller_listings projection
+│   │   │   ├── dbService.ts            # Supabase PostgreSQL adapter + resolveProfileUuidByAuthUid + offline fallback
+│   │   │   └── logger.ts               # Structured JSON logger with credential/key redaction
+│   │   └── modules/                    # Domain-isolated Express routers, services & repositories
+│   │       ├── ai/                     # aiRoutes.ts + aiServices.ts + moderationRepository.ts + geminiClient.ts
+│   │       ├── analytics/              # analyticsRoutes.ts — Event ingestion & telemetry
+│   │       ├── auth/                   # authRoutes.ts — Firebase <-> Supabase profile, saved addresses & role sync
+│   │       ├── catalog/                # catalogRoutes.ts + catalogVerificationService.ts — PMIN Master Catalog & AI audit
 │   │       ├── escrow/                 # escrowRoutes.ts — Hold funds, POD-triggered release, dispute arbitration
+│   │       ├── identity/               # identityRoutes.ts — Citizen verification (NID/Passport/Birth Cert/Student ID)
 │   │       ├── logistics/              # logisticsRoutes.ts + logisticsService.ts + distanceEngine.ts + tariffConfig.ts
 │   │       ├── messaging/              # messagingRoutes.ts — Auth-scoped Buyer-Vendor-Rider chat + AI copilot bridge
-│   │       ├── orders/                 # orderRoutes.ts — Server-priced order creation, status machine, reorder & lookup
-│   │       ├── retail/                 # retailRoutes.ts — Retail vouchers, checkout & product offer helpers
-│   │       ├── vendors/                # vendorRoutes.ts + vendorService.ts — KYC submission, PII-stripped public stores
-│   │       ├── wallet/                 # walletRoutes.ts + walletService.ts — BDT ledger, escrow summary, PK Coins
-│   │       └── wholesale/              # wholesaleRoutes.ts — B2B RFQ submissions, MOQ tiers & bulk quote acceptance
+│   │       ├── notifications/          # notificationRoutes.ts — Persistent owner-scoped notification API
+│   │       ├── orders/                 # orderRoutes.ts — Server-priced order creation, idempotency, status machine & lookup
+│   │       ├── payment/                # paymentRoutes.ts + paymentRepository.ts — Checkout/deposit gateway sessions
+│   │       ├── retail/                 # retailRoutes.ts — Retail reviews, Q&A, prescriptions & vouchers
+│   │       ├── rfq/                    # rfqRoutes.ts + rfqRepository.ts — Shared persistent B2B RFQ store
+│   │       ├── social/                 # socialRoutes.ts — Feed posts & social interactions
+│   │       ├── storage/                # storageRoutes.ts + storageService.ts — Supabase Storage avatars & private KYC vault
+│   │       ├── vendors/                # vendorRoutes.ts + vendorService.ts — KYC onboarding, stores & memberships
+│   │       ├── wallet/                 # walletRoutes.ts + walletService.ts + walletMemoryStore.ts — BDT ledger & PK Coins
+│   │       └── wholesale/              # wholesaleRoutes.ts — B2B RFQ submissions, MOQ tiers & sample requests
 │   │
 │   └── frontend/
 │       ├── index.html                  # SPA Entry point (synced title/meta)
@@ -155,7 +165,8 @@ PaikarMart is organized as a **Feature-First Modular Monorepo** enforcing strict
 │               │   └── nearby-radar/   # `/portal/nearby` (`NearbyRadarPortal.tsx` with live GPS radar and `?hub=marketplace|services|logistics` filter)
 │               └── index.ts            # Central barrel exporting all hub-categorized portals
 │
-└── documents/                          # Canonical Blueprints, Guides & Standards (Single Source of Truth, Zero Duplicates)
+├── docs/architecture/                  # Engineering trackers (IMPLEMENTATION_LOG, KNOWN_ISSUES, MIGRATION_PLAN, MODULE_DEPENDENCY_MAP)
+└── documents/                          # Canonical Product, Architecture, UI, Security & Deployment Specs (Single Source of Truth)
 ```
 
 ---
@@ -243,23 +254,10 @@ PaikarMart is organized as a **Feature-First Modular Monorepo** enforcing strict
 
 ---
 
-## 6. Remaining Incremental Refactor Roadmap
+## 6. Remaining Incremental Refactor Roadmap & Governance
 
-Resolved items from prior audits (P0/P1 backend auth/price/KYC hardening, `VendorOnboardingModal` & `SavedAddressesTab` deduplication, `PortalFilterType` inversion fix, `@firebase-config` alias, `src/app/`, `src/design-system/`, `src/shared/`, `src/lib/` domain extraction, `portalRegistry` wiring, `apps/backend/tsconfig.json`, `apps/backend/config/` & `apps/backend/modules/` layout) are now complete. Remaining long-term tasks:
+Resolved items from prior phases (P0/P1 backend auth/price/KYC hardening, duplicate removal, `shared/services/apiClient.ts`, `src/{app,design-system,hubs,shared}`, `apps/backend/{config,modules}` isolation, and clean 29-table `supabase/schema.sql` consolidation) are complete. Remaining governance & staged release rules:
 
-1. **Workspace Package Linking (`@paikarmart/shared`):** Note that root `package.json` uses single-root `esbuild --packages=external`; only switch backend `packages/shared` relative imports to `@paikarmart/shared` if adopting workspace linking or bundling internal packages explicitly.
-2. **`packages/database` Runtime Alignment:** Keep `packages/database/prisma/schema.prisma` synced 1:1 with `supabase/schema.sql`, and install `@prisma/client` only if direct Prisma ORM queries are introduced alongside Supabase REST/RPC.
-3. **Deeper Child Portal & Production Integrations:** Configure live Supabase/Payment callbacks to enable persistent Wallet/Escrow transactions and progressive child-portal consolidation inside hubs without duplicating full portal pages.
-
-
-
-## Recent Updates (2026-11-21)
-
-- Implemented unified single‑account identity with multi‑role support.
-- Added citizen verification (NID, Passport, Birth Certificate, Student ID) and the `identity_verifications` table.
-- Introduced “My Business” multi‑store management UI and backend.
-- Enforced fail‑safe AI moderation via `/api/ai/moderate-post` with pending‑human‑review fallback.
-- Updated modular folder‑structure rules: hub‑first architecture, no duplicate portal folders, strict import boundaries.
-- Added `/api/identity/*` endpoints for profile and verification flows.
-- Reflected new database schema changes in `supabase/schema.sql`.
-- Updated design system with new CTA styles and accessibility guidelines.
+1. **Additive Evolution (`expand -> migrate/backfill -> verify -> contract`):** Never replace existing working portals or create duplicate folders. Extend existing domains incrementally per [`FUTURE_ROADMAP.md`](./FUTURE_ROADMAP.md) (Releases 0–8+).
+2. **`packages/database` Reconciliation:** Sync `packages/database/prisma/schema.prisma` with the cleaned 29-table `supabase/schema.sql` (removing deferred future models `MasterService`, `ProviderServiceOffer`, `ServiceBooking`, `RetailVoucher`, `SocialComment` until Release 3+, and adding `vendor_memberships` team columns) before enabling Prisma client generation.
+3. **Seed Live Catalog & Retire `mockData.ts` Gradually:** `apps/frontend/src/data/mockData.ts` remains as an offline/dev fallback while staging tables are seeded; remove fallbacks only portal-by-portal after live DB verification (`Social` Stories, `Creator`, `Orders`, `Catalog`).

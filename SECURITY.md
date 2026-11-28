@@ -4,11 +4,11 @@ Public repo. **No Firebase Hosting required.** Production path:
 
 | Layer | Platform |
 |---|---|
-| Frontend SPA | Vercel |
-| API | Render (`paikarmart-backend`) |
+| Frontend SPA | Vercel (`paikarmart-web` / `www.paikarmart.com`) |
+| API | Render (`paikarmart-web-api`) |
 | Auth | Firebase Auth (Spark) — SDK only |
-| SQL + files | Supabase |
-| Optional docs | Firestore under strict rules |
+| SQL + files | Supabase (`PaikarMartDB`: 29 RLS tables + 2 buckets) |
+| Optional docs | Firestore under strict rules (`firestore.rules`) |
 
 ## Never commit
 

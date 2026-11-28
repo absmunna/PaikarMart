@@ -25,6 +25,7 @@ import {
   getFirestore,
   doc,
   setDoc,
+  updateDoc,
   getDoc,
   getDocFromServer,
   serverTimestamp
@@ -396,28 +397,60 @@ export const updateUserProfileToFirestore = async (user: {
   if (!isFirebaseConfigured()) return;
 
   const safeId = user.id.slice(0, 128);
-  const safeHandle = sanitizeFirestoreHandle(user.handle, user.email || '', safeId);
-  const payload = {
-    id: safeId,
-    email: (user.email || '').slice(0, 160),
-    name: (user.name || 'PaikarMart User').trim().slice(0, 100),
-    handle: safeHandle,
-    avatar: (user.avatar || '').slice(0, 512),
-    location: (user.location || 'Dhaka, Bangladesh').slice(0, 120),
-    updatedAt: serverTimestamp(),
-  };
+  const fallbackEmail = `phone_${safeId.slice(0, 12)}@phone.paikarmart.local`;
+  const rawEmail = (user.email || '').trim();
+  const safeEmail = (rawEmail.length >= 3 ? rawEmail : fallbackEmail).slice(0, 160);
+  const safeName = (user.name || 'PaikarMart User').trim().slice(0, 100) || 'PaikarMart User';
+  const safeHandle = sanitizeFirestoreHandle(user.handle, safeEmail, safeId);
+  const safeAvatar = (user.avatar || '').slice(0, 512);
+  const safeLocation = (user.location || 'Dhaka, Bangladesh').trim().slice(0, 120) || 'Dhaka, Bangladesh';
 
   try {
-    await setDoc(doc(db, 'users', safeId), payload, { merge: true });
-    if (user.emailVerified) {
-      await setDoc(doc(db, 'public_profiles', safeHandle), {
+    const userRef = doc(db, 'users', safeId);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      await updateDoc(userRef, {
+        name: safeName,
         handle: safeHandle,
-        ownerId: safeId,
-        displayName: payload.name,
-        avatar: payload.avatar,
-        location: payload.location,
+        ...(safeAvatar ? { avatar: safeAvatar } : {}),
+        location: safeLocation,
         updatedAt: serverTimestamp(),
-      }, { merge: true });
+      });
+    } else {
+      await setDoc(userRef, {
+        id: safeId,
+        email: safeEmail,
+        name: safeName,
+        handle: safeHandle,
+        role: 'consumer',
+        ...(safeAvatar ? { avatar: safeAvatar } : {}),
+        location: safeLocation,
+        createdAt: serverTimestamp(),
+      });
+    }
+
+    if (user.emailVerified) {
+      const publicRef = doc(db, 'public_profiles', safeHandle);
+      const publicSnap = await getDoc(publicRef);
+      if (publicSnap.exists()) {
+        await updateDoc(publicRef, {
+          displayName: safeName,
+          ...(safeAvatar ? { avatar: safeAvatar } : {}),
+          location: safeLocation,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(publicRef, {
+          handle: safeHandle,
+          ownerId: safeId,
+          displayName: safeName,
+          ...(safeAvatar ? { avatar: safeAvatar } : {}),
+          location: safeLocation,
+          verified: false,
+          trustLevel: 1,
+          createdAt: serverTimestamp(),
+        });
+      }
     }
   } catch (err) {
     console.warn('Firestore profile update warning:', err);

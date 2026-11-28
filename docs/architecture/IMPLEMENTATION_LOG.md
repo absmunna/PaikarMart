@@ -260,3 +260,9 @@ Tracks baseline verification, architectural audits, module migrations, tests, an
 - Wallet, seller-onboarding, and RFQ shortcuts now route to their gated pages instead of opening the unfinished feature modals.
 - Added the missing root `react-is` dependency required by Recharts; the root lockfile was reconciled. The production frontend/backend build and frontend/backend TypeScript checks passed, with a non-fatal large-chunk warning.
 - `git diff --check` passed. The targeted HTTP security test was attempted but the sandbox proxy returned 502 for loopback requests, so order API behavior remains unverified here. npm reported four high-severity advisories. No staging, migration, or deployment was performed.
+
+## 2026-11-28 — Clean SQL Consolidation, Documentation Deduplication & Firestore Rules Audit
+
+- Consolidated `supabase/schema.sql` (29 active RLS-protected tables, `public_handle_profiles` view, 4 service-role atomic wallet/escrow RPCs, 81 RLS policies, 2 storage buckets, and additive `vendor_memberships` team columns `team_role`, `permissions`, `invited_by`, `revoked_at`) and added `supabase/reset.sql` for clean resets.
+- Removed 4 duplicate/historical snapshot files from `docs/architecture/` (`PAIKARMART_MODULAR_ARCHITECTURE.md`, `FINAL_REPORT.md`, `ARCHITECTURE_AUDIT.md`, `PORTAL_BEHAVIOR_SPEC.md`) and updated canonical `/documents/*`, `DEPLOYMENT_INSTRUCTIONS_FIREBASE_RENDER.md`, `SECURITY.md`, and `docs/architecture/*` against `PaikarMart_Master_Architecture_Workflow_and_Release_Plan.docx` and `PaikarMart_User_Presentation_and_Short_Video_Playbook.docx`.
+- Audited `firestore.rules`, `firebase-blueprint.json`, `storage.rules`, and frontend Firestore callers (`lib/firebase.ts`, `teamAccessFirestore.ts`, `useWishlist.tsx`), fixing null-resource `get` checks on `vendor_delegates`/`wishlists`/`paikarmart_delegates` and `updateUserProfileToFirestore` update/create behavior.

@@ -1,9 +1,11 @@
 # PaikarMart: Master Specification & Full-App Development Blueprint
 
-**Version:** 3.1.0-HUB-FIRST (Post-Full-Audit Authoritative Spec)  
+**Version:** 3.2.0-HUB-FIRST (Canonical Product & Portal Specification)  
+**Last Updated:** 2026-11-28  
+**Planning Alignment:** [`PaikarMart_Master_Architecture_Workflow_and_Release_Plan.docx`](../PaikarMart_Master_Architecture_Workflow_and_Release_Plan.docx) & [`PaikarMart_User_Presentation_and_Short_Video_Playbook.docx`](../PaikarMart_User_Presentation_and_Short_Video_Playbook.docx)  
 **Branding:** PaikarMart (Omnichannel Social Commerce, B2B Wholesale & Logistics Super App)  
 **Primary Market:** Bangladesh (BDT `৳` Currency, Bilingual `EN / বাংলা`, Hyperlocal 5km & Nationwide)  
-**Architecture Status:** Feature-First Modular Monorepo (`apps/frontend` + `apps/backend` + `packages/*`)
+**Architecture Status:** Feature-First Modular Monorepo (`apps/frontend` + `apps/backend` + `packages/*`) | **Initial Live Slice:** Signed-in Retail + COD + Social Feed stability
 
 ---
 
@@ -99,18 +101,31 @@ apps/frontend/src/hubs/
 
 The existing `/portal/marketplace`, `/portal/services`, `/portal/social`, `/portal/orders`, and `/portal/transit` URLs remain compatibility/direct entry points while all 4 canonical hubs (`/hub/marketplace`, `/hub/services`, `/hub/community`, `/hub/utility`) run inside hub shells and `src/app/router/routeManifest.tsx`.
 
-## 4. Unified Role Hierarchy, Seller Tiers & Trust Levels (0–7)
+## 4. Unified Role Hierarchy, Scoped Team Access & Trust Levels (0–7)
 
-PaikarMart operates on a **Unified Identity Model** (`1 Auth UID = 1 Account`) capable of holding Consumer access alongside verified Commercial capabilities. Canonical role definitions MUST live in `packages/shared/src/` so both `apps/backend` and `apps/frontend` share one source of truth.
+PaikarMart operates on a **Unified Identity Model** (`1 Auth UID = 1 Account`) capable of holding Consumer access alongside verified Commercial capabilities. Canonical role definitions live in `packages/shared/src/` so both `apps/backend` and `apps/frontend` share one source of truth.
 
-One account may also own or operate multiple independent vendor stores. Store-specific KYC, payout, inventory, listings, and permissions belong to the store membership boundary, not directly to the consumer account. The database source of truth is `stores` plus `vendor_memberships`; `vendorProfile` remains a frontend compatibility field for the active store during migration.
+One account may own or participate in multiple independent vendor stores or workspaces. Store-specific KYC, payout, inventory, listings, and permissions belong to the store membership boundary (`stores` + `vendor_memberships`), never globally to the personal consumer account. **Platform governance roles (`admin`, `super_admin`, `moderator`) are strictly separated from store/workspace roles**—a Store Admin never automatically receives Platform Admin privileges.
 
-### A. Role Groups & Capabilities
+### A. Global Platform Role Groups & Capabilities
 | Role Group | Sub-Roles (`BusinessRole` / `AppRole`) | Core Permissions |
 | :--- | :--- | :--- |
 | **Consumer** | `consumer` / `buyer` / `member` | `CAN_BUY`, `CAN_POST_SOCIAL`, `CAN_POST_DEMAND`, `CAN_BOOK_RIDES`, `CAN_BOOK_SERVICES`, `CAN_USE_WALLET` |
 | **Vendor / Partner** | `retail_merchant`, `wholesale_supplier` (`factory`, `exporter`, `importer`, `distributor`), `service_provider`, `rideshare_driver` (`rider`, `fleet_owner`), `content_creator` | Inherit Consumer permissions + `CAN_SELL`, `CAN_MANAGE_ORDERS`, `CAN_RESPOND_RFQ` (wholesale), `CAN_MANAGE_SLOTS` (services), `CAN_DELIVER` & `CAN_ACCEPT_RIDES` (rider), `CAN_PUBLISH_CREATOR` (creator) |
 | **Governance** | `moderator`, `admin`, `super_admin` | `CAN_MODERATE_FEED`, `CAN_APPROVE_MASTER_CATALOG`, `CAN_VERIFY_SELLERS_KYC`, `CAN_ARBITRATE_ESCROW`, `CAN_ACCESS_ADMIN_PANEL` |
+
+### B. Scoped Business / Shop Team Access (`vendor_memberships` & `vendor_delegates`)
+| Team Role (`team_role`) | Allowed Scope | Denied by Default |
+| :--- | :--- | :--- |
+| `owner` | Full store operations, team invitations, payout settings, store governance | Sharing personal account credentials |
+| `store_admin` | Store settings, catalog, products, staff permissions within delegated scope | Ownership transfer, platform admin access |
+| `manager` | Daily operations, product/order coordination | Payout/bank changes, ownership changes |
+| `order_manager` | Orders, fulfillment, courier dispatch, customer order chat | Bank/payout settings, team admin |
+| `inventory_manager` | Stock, variants, SKU pricing/inventory adjustments | Financial settlement, owner settings |
+| `accountant` | Approved invoices, settlement reports, reconciliation | Product publishing, user identity KYC documents |
+| `marketing_manager` | Promotions, campaign drafts, scheduled storefront posts | Payout settings, identity/KYC documents |
+
+> **Revocation Invariant:** Revoking a membership (`revoked_at` in `vendor_memberships` / `status: 'revoked'` in `vendor_delegates`) must immediately revoke store workspace access on backend enforcement. Frontend hiding is presentation only.
 
 ### B. 7-Tier Physical Product Seller Hierarchy
 When a vendor sells physical inventory, privileges scale by verification tier:
@@ -138,28 +153,21 @@ A single user upgrades smoothly without creating duplicate accounts:
 
 ---
 
-## 4. Inter-Module Lifecycle & Data Authority Flows
+## 5. Inter-Module Lifecycle & Low-Cost Launch Scopes
 
 1. **Social ↔ Commerce Auto-Bridge:**
    * Creating/approving a vendor listing emits a domain event so the product becomes taggable inside `PostComposer` (`TaggedProduct`) and optionally appears in the Social Feed (`contentType: 'PRODUCT'`).
 2. **Checkout → Order → Escrow → Logistics → POD:**
-   * Cart Checkout calls `/api/orders` with `X-Idempotency-Key` → creates Order + `EscrowRecord` (`held`) + `ShipmentWaybill` (generating 4-digit OTP) → vendor/rider dispatches via `apps/backend/logistics` → Buyer confirms 4-digit OTP (`Confirm Delivery`) → Backend releases Escrow to Seller Wallet (`released`).
+   * Cart Checkout calls `/api/orders` with `X-Idempotency-Key` → creates Order + `EscrowRecord` (or COD tracking) + `ShipmentWaybill` (generating 4-digit OTP) → vendor/rider dispatches via `apps/backend/modules/logistics` → Buyer confirms 4-digit OTP (`Confirm Delivery`) → Backend updates POD & Escrow status. *(Current Release 1 focus: signed-in Retail + COD.)*
 3. **B2B RFQ → Quote → Bulk Order:**
-   * Buyer submits RFQ (`/api/wholesale/rfq`) → Verified Wholesale Supplier responds with tiered BDT quote (`/api/wholesale/quotes`) → Accepted quote converts into Escrow-protected Bulk Order with B2B Freight dispatch.
+   * Buyer submits RFQ (`/api/wholesale/rfq`) → Verified Wholesale Supplier responds with tiered BDT quote (`/api/wholesale/quotes`) → Accepted quote converts into Escrow-protected Bulk Order.
 4. **Hyperlocal Geofence Engine (`Haversine`):**
    * User selects location/radar radius (`1–20 km`, default `5 km`) in `LocationContext` → `services-hub` and `marketplace` filter nearby stores/technicians by distance, `isOpen` status, and `prepTime + transitTime` ETA.
+5. **Low-Cost Phased Hub Scopes (Per Master Release Plan):**
+   * **Creator Hub (Release 5):** Phase 1 uses YouTube channel/video URL integration and embedded playback (storing external IDs/URLs/metadata only—never hosting large video binaries or using public Drive links for paid video).
+   * **Publishing / News Hub (Release 6):** Self-service blog & publication pages; *Verified News Publisher* badges require separate manual review (never automatic).
+   * **Advertising Hub (Release 7):** Separates Google Ads (advertiser) and AdSense (eligible publisher monetization) with platform-controlled sponsored placements and auditable ledger reconciliation.
 
 ---
 
-*Authoritative System Truth — Every AI agent and developer must align code, routes, schemas, and UI strictly with this specification.*
-
-## Recent Updates (2026-11-21)
-
-- Implemented unified single‑account identity with multi‑role support.
-- Added citizen verification (NID, Passport, Birth Certificate, Student ID) and the `identity_verifications` table.
-- Introduced “My Business” multi‑store management UI and backend.
-- Enforced fail‑safe AI moderation via `/api/ai/moderate-post` with pending‑human‑review fallback.
-- Updated modular folder‑structure rules: hub‑first architecture, no duplicate portal folders, strict import boundaries.
-- Added `/api/identity/*` endpoints for profile and verification flows.
-- Reflected new database schema changes in `supabase/schema.sql`.
-- Updated design system with new CTA styles and accessibility guidelines.
+*Authoritative System Truth — See [`/documents/FUTURE_ROADMAP.md`](./FUTURE_ROADMAP.md) for Release 0–8+ activation status; unactivated portals display a "Coming Soon" gate without implying live production readiness.*

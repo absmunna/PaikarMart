@@ -19,28 +19,27 @@ PaikarMart uses a multi-layer persistence architecture designed to combine stric
 
 ## 2. Database Schema & Security Isolation (`supabase/schema.sql` & `packages/database`)
 
-### A. Canonical Tables & PII Separation
-1. **`public.profiles` (Public Identity):** `id`, `auth_uid` (Firebase UID), `email`, `phone`, `name`, `handle`, `avatar_url`, `role`, `active_roles[]`, `trust_level` (0–7), `wallet_balance`, `reward_points`, `is_verified`.
-2. **`public.private_user_details` (Strict PII Isolation):** `profile_id` (FK), `nid_passport_number`, `emergency_phone`, `full_delivery_address`, `tax_identification_no`, `payout_bank_name`, `payout_account_no`, `payout_routing_no`.
-   * *Security Rule:* Viewable **ONLY** by the account owner (`profile_id = current_profile_id()`) or `admin`/`super_admin`. Never returned in public storefront or feed queries.
-3. **`public.stores` (Multi-Vendor Entities):** `id`, `owner_id`, `store_name`, `legal_entity_name`, `business_reg_no`, `tax_id`, `category`, `status` (`active | pending | suspended`), `commission_tier`, `rating`, `total_sales`, plus hyperlocal coordinates (`lat`, `lng`, `service_radius_km`, `is_open`, `prep_minutes`).
-4. **`public.master_products` & `public.seller_listings` (`1:N` PMIN Buy-Box):**
-   * `master_products`: canonical `barcode`, `title_en`, `title_bn`, `brand`, `category`, `canonical_images`, `specifications`, `is_verified`.
-   * `seller_listings`: links `master_product_id` + `store_id` + `seller_id` with `price`, `stock_quantity`, `trade_mode` (`retail | wholesale`), `min_wholesale_qty`, `wholesale_tiers` JSONB, `delivery_eta`.
-5. **`public.catalog_submissions`:** AI pre-audit scores (`ai_confidence_score`, `ai_audit_notes`) + moderator review status (`pending_review | approved | rejected`).
-6. **`public.master_services` & `public.provider_service_offers`:** Service checklists, estimated duration, provider `base_rate`, and `service_radius_km`.
-7. **`public.social_posts` & `public.social_comments`:** Author link, media URL, optional `tagged_product_id`, reaction counters, and moderation controls.
-8. **`public.orders`, `escrow_records`, & `shipment_waybills`:** Idempotent order placement (`idempotency_key`) with a separate customer-facing `public_order_id`; itemized JSONB snapshot, BDT totals (`subtotal`, `delivery_fee`, `tax`, `total`), `status`, 4-digit `delivery_otp`, courier partner, and POD status. Apply `supabase/migrations/20261127_persist_public_order_ids.sql` to existing databases.
+### A. Canonical Tables & PII Separation (`29 Active Tables + 1 Public View`)
+1. **`public.profiles` & `public.public_handle_profiles` (View):** `id`, `auth_uid` (Firebase UID), `email`, `phone`, `name`, `handle`, `avatar_url`, `role`, `active_roles[]`, `trust_level` (0–7), `wallet_balance`, `reward_points`, `is_verified`. Public handle lookups use the zero-PII view `public_handle_profiles`.
+2. **`public.private_user_details` (Strict PII Isolation):** `profile_id` (FK), `nid_passport_number`, `emergency_phone`, `full_delivery_address`, `tax_identification_no`, `payout_bank_name`, `payout_account_no`, `payout_routing_no`. Viewable **ONLY** by owner or `admin`/`super_admin`.
+3. **`public.stores` & `public.vendor_memberships` (Multi-Vendor + Scoped Team Access):** `stores` holds legal/hyperlocal store entity data; `vendor_memberships` scopes per-store access via `team_role` (`owner | store_admin | manager | order_manager | inventory_manager | accountant | marketing_manager`), `permissions` (JSONB), `invited_by`, and `revoked_at` (instant revocation).
+4. **`public.master_products`, `public.seller_listings`, `public.catalog_submissions`, `public.products`, `product_reviews`, `product_questions`:** `1:N` PMIN catalog + Buy-Box pricing + AI pre-audit (`catalog_submissions`) + verified reviews & Q&A.
+5. **`public.orders`, `payment_sessions`, `wallet_transactions`, `escrow_records`, `shipment_waybills`, `return_pickups`:** Idempotent order placement (`idempotency_key`, `public_order_id`), 4-digit `delivery_otp`, courier assignment (`assigned_courier_profile_id`), and atomic PostgreSQL RPCs restricted to `service_role`:
+   * `apply_wallet_ledger_atomic`
+   * `redeem_wallet_coins_atomic`
+   * `create_escrow_hold_atomic`
+   * `release_escrow_atomic`
+6. **Community, B2B, Governance & Compliance Tables:** `saved_addresses`, `identity_verifications`, `identity_documents`, `paikarmart_rfqs`, `wholesale_samples`, `social_posts`, `flagged_posts`, `prescription_uploads`, `conversations`, `messages`, `notifications`, `analytics`, `file_assets`.
+7. **Deferred Tables (Add in Release 3+):** `master_services`, `provider_service_offers`, `service_bookings`, `retail_vouchers`, and `social_comments` were excluded from the clean `supabase/schema.sql` baseline until their respective releases are activated.
 
-### B. Zero-Trust Row Level Security (`supabase/schema.sql`) & `firestore.rules`
-* **Default Deny:** All Firestore collections deny read/write unless explicitly matched (`allow read, write: if false;`).
-* **Anti-Privilege Escalation:** Users can update their own profile metadata, **but RLS & `firestore.rules` block any client update that mutates `role`, `active_roles`, or `is_verified`** unless executed by `super_admin` or trusted backend service. Backend admin/service DB connections are centralized in `apps/backend/config/supabaseAdmin.ts` and `apps/backend/services/dbService.ts`.
-* **Financial & Order API Authority:** Wallet, escrow, and order routes require verified Firebase ID tokens where mutating protected state. `apps/backend/modules/orders/orderRoutes.ts` recalculates line pricing against verified DB listings (`seller_listings`), taxes, and promos server-side (`calculateAuthoritativeOrderTotals`) and maps Firebase `auth.uid` to PostgreSQL `profiles.id` (`resolveProfileUuidByAuthUid`) rather than trusting raw caller IDs or amounts.
-* **Messaging & Store Governance Isolation:** Public store projections (`listPublicStores` / `getPublicStoreById`) strip KYC/tax/payout PII, store analytics require owner or governance role (`isStoreOwnedByUser`), and messaging threads enforce participant membership (`canAccessConversation`).
-* **Financial Fail-Closed State:** Deposit, withdrawal, transfer, coin redemption and escrow mutations remain unavailable until persistent ledger transactions and verified payment/order callbacks are configured. UI must not report client-side/local balance changes as completed transactions.
-* **Firebase Storage:** Deploy `storage.rules`; avatars and videos are readable, while uploaded KYC/business documents remain owner-only. Rules enforce per-folder MIME and size limits.
-* **Strict Order Privacy:** Customers see only their own orders (`buyer_id` / `customer_id`); vendors see only orders targeting their store; riders see only assigned deliveries; `moderator`/`admin`/`super_admin` have audited read access.
-* **Catalog Public Read / Vendor Own Write:** `GET /api/catalog/products` serves only verified `master_products` and active/verified `stores`; only `has_role('vendor')` owning the parent `store_id` can insert/update/delete their own listings.
+### B. Zero-Trust Row Level Security (`supabase/schema.sql` — 81 Policies) & `firestore.rules`
+* **Default Deny:** All Firestore collections deny read/write unless explicitly matched (`allow read, write: if false;`), and all 29 Supabase tables enforce RLS (`ROW LEVEL SECURITY`).
+* **Anti-Privilege Escalation:** Users can update their own profile metadata, **but RLS & `firestore.rules` block any client update that mutates `role`, `active_roles`, or `is_verified`** unless executed by `super_admin` or trusted backend service (`apps/backend/config/supabaseAdmin.ts` / `apps/backend/services/dbService.ts`).
+* **Financial & Order API Authority:** Wallet, escrow, and order routes require verified Firebase ID tokens where mutating protected state. `apps/backend/modules/orders/orderRoutes.ts` recalculates line pricing against verified DB listings (`seller_listings`), taxes, and promos server-side (`calculateAuthoritativeOrderTotals`) and maps Firebase `auth.uid` to PostgreSQL `profiles.id` (`resolveProfileUuidByAuthUid`).
+* **Messaging & Store Governance Isolation:** Public store projections strip KYC/tax/payout PII, store analytics require owner or governance role (`isStoreOwnedByUser`), and messaging threads enforce participant membership (`canAccessConversation`).
+* **Financial Fail-Closed State:** Deposit, withdrawal, transfer, coin redemption and escrow mutations fail closed unless persistent ledger transactions and verified callbacks are active.
+* **Storage Buckets:** Supabase Free Storage hosts `paikarmart-avatars` (public read) and `paikarmart-kyc-docs` (private bucket with signed URLs); `storage.rules` stays default-deny/UID-scoped in Firebase as well.
+* **Clean DB Reset:** Use `/supabase/reset.sql` followed by `/supabase/schema.sql` when resetting an unseeded environment (never run `reset.sql` on populated production data).
 
 ---
 
@@ -90,33 +89,25 @@ The repository contains configuration and documentation for multiple deployment 
 
 ### B. Deployment Topologies
 
-1. **Render Free Web Service (`render.yaml`) — Selected backend:**
-   * `buildCommand`: `npm install && npm run build`
+1. **Render Free Web Service (`render.yaml`) — Selected backend (`https://paikarmart-web-api.onrender.com`):**
+   * `buildCommand`: `npm install --include=dev --legacy-peer-deps && npm run build:server` *(uses `--include=dev` so `esbuild` is installed even when `NODE_ENV=production`)*
    * `startCommand`: `node server.js`
+   * Repo source: `https://github.com/absmunna/PaikarMart` (Render/Vercel project names `paikarmart-web-api` / `paikarmart-web` preserved)
    * Configures `NODE_ENV=production`, `PORT=10000`, `SUPABASE_*`, `FIREBASE_PROJECT_ID`, `GEMINI_API_KEY`.
    * Exposes `/api/health` returning backend, database, auth, and frontend connectivity diagnostics.
 2. **Vercel Free (`vercel.json`) + Render Free — Selected frontend/API topology:**
-   * Builds to `apps/frontend/dist` and proxies `/api/(.*)` directly to `https://paikarmart-backend.onrender.com/api/$1` while rewriting SPA routes `/(.*)` to `/index.html`.
-3. **Firebase Spark — Identity/data integrations only where no-billing access is available:**
-   * Keep Firebase rules and existing integrations; do not enable billing, upgrade to Blaze, or use Firebase Hosting for this deployment.
+   * Builds to `apps/frontend/dist` and proxies `/api/(.*)` directly to `https://paikarmart-web-api.onrender.com/api/$1` while rewriting SPA routes `/(.*)` to `/index.html`.
+3. **Firebase Spark — Identity/Firestore only (no billing):**
+   * Project ID `gen-lang-client-0609196204`; keep `firestore.rules` & `storage.rules` deployed; do not enable Blaze billing or Firebase Hosting.
 4. **Unselected alternatives:** Cloud Run unified hosting and Firebase Hosting are not part of the approved no-billing deployment.
 
 ---
 
 ## 5. Pre-Deployment Production Checklist
 
-* [ ] Rotate or verify all secrets in cloud host env panel (`GEMINI_API_KEY`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`); `.env` is gitignored.
-* [ ] Review and reconcile `packages/database/prisma/schema.prisma` with `supabase/schema.sql` after a table/RLS diff; apply reviewed additive migrations, and never apply an unreviewed full-schema migration.
-* [ ] Verify deployed `firestore.rules` and Firebase product availability on Spark without billing.
-* [x] Align `vercel.json` (`apps/frontend/dist`), `firebase.json` (`firestore.rules`), `render.yaml` (`node server.js`), and `package.json` (`start: node server.js`).
-* [ ] Confirm frontend/backend build and type-check gates pass in the deployment environment.
-
-## Recent Updates (2026-11-21)
-
-- Added unified single‑account identity with citizen verification flow.
-- Implemented multi‑store "My Business" UI and backend endpoints.
-- Integrated fail‑safe AI moderation (pending‑human‑review fallback).
-- Updated modular folder‑structure rules to enforce hub‑first architecture.
-- Added `/api/identity/*` routes and database `identity_verifications` table.
-- Reflected schema changes in `supabase/schema.sql` and deployment docs.
-- Extended design system with new CTA styles and accessibility guidelines.
+* [ ] Rotate or verify all secrets in cloud host env panel (`GEMINI_API_KEY`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PAYMENT_WEBHOOK_SECRET`, `COURIER_WEBHOOK_SECRET`).
+* [ ] Reconcile `packages/database/prisma/schema.prisma` with the clean 29-table `supabase/schema.sql` before any Prisma CLI use.
+* [x] Clean `supabase/schema.sql` applied on `PaikarMartDB` (29 RLS tables, 4 service-role atomic RPCs, `public_handle_profiles` view, 2 storage buckets).
+* [ ] Verify `firestore.rules` ESLint clean & deployed to target Firestore database.
+* [x] Align `vercel.json` (`paikarmart-web-api.onrender.com`), `render.yaml` (`--include=dev`, `node server.js`), `firebase.json` (`firestore.rules`), and `package.json`.
+* [ ] Confirm frontend/backend build, security tests, and type-check gates pass in CI and staging before production rollout.

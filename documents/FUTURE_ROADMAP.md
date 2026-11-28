@@ -35,14 +35,23 @@ This roadmap tracks completed milestones and upcoming production expansions alig
 
 ---
 
-## Upcoming Production Roadmap (Phases 9 – 11)
+## Staged Production Release Plan (`Release 0 – Release 8+`)
 
-### Phase 9: Live Supabase Seed & Production Gateway Activation
-- **Supabase Catalog & Merchant Seeding:** Populate verified `master_products`, `stores`, and `seller_listings` in live Supabase PostgreSQL (`supabase/schema.sql`) and verify zero fallback usage in production builds.
-- **Live bKash / Nagad / SSLCommerz & Courier APIs:** Connect live merchant callback secrets (`PAYMENT_WEBHOOK_SECRET`, `STEADFAST_WEBHOOK_SECRET`, `PATHAO_WEBHOOK_SECRET`, `REDX_WEBHOOK_SECRET`) to settle real wallet top-ups, escrow payouts, and automated courier status updates.
+Aligned with `PaikarMart_Master_Architecture_Workflow_and_Release_Plan.docx` (Section 8.3):
 
-### Phase 10: Real-Time Hub Dispatch & Telemetry
-- **WebSocket / Supabase Realtime Subscriptions:** Live rider GPS coordinates, order status stream, and instant buyer–seller quote updates inside `portals/community/messages` and `portals/utilities/orders-hub`.
+- **Release 0 — Identity, Membership & Permission Baseline:** Unified Firebase Auth <-> Supabase `profiles` sync, `vendor_memberships` + `firestore.rules` delegate audit, fail-closed auth/RBAC checks.
+- **Release 1 — Existing Marketplace & Social Feed Stability (Current Live Slice):** Signed-in Retail checkout with **Cash on Delivery (COD)**, authoritative live catalog pricing, order tracking/idempotency, and Social Feed stability. Unactivated top-level surfaces show a clean "Coming Soon" gate.
+- **Release 2 — Shop Team Access Pilot:** Facebook-page-style store team invites, scoped roles (`store_admin`, `manager`, `order_manager`, `inventory_manager`, `accountant`, `marketing_manager`), immediate revocation (`revoked_at`), and workspace switching for one pilot shop before wider rollout.
+- **Release 3 — Local / Services / Business Workspace Flows:** Re-introduce `master_services`, `provider_service_offers`, and `service_bookings` tables cleanly alongside hyperlocal store scheduling and business branches.
+- **Release 4 — Logistics & Ride Ecosystem:** Full route, vehicle, capacity, tariff, dispatch, tracking, and 3-step POD lifecycle validation on staging before activation.
+- **Release 5 — Creator Hub (Low-Cost Launch):** YouTube channel/video URL ownership verification and embedded playback (metadata only; no raw video re-hosting).
+- **Release 6 — Publishing / News Hub:** Self-service blog & publication pages; separate manual review workflow for Verified News Publishers.
+- **Release 7 — Advertising & Monetization:** Platform-controlled Google Ads/AdSense compliance & sponsored product/shop/post placements with auditable ledger entries.
+- **Release 8+ — Future Registry Hubs:** Affiliate, Education, Healthcare, Travel, Agriculture, Property, and Jobs—activated only after dedicated product, legal, security, and support readiness.
 
-### Phase 11: Native Mobile Wrapper & Offline-First PWA
-- **PWA / Capacitor Mobile Packaging:** Installable mobile shell, Web Push order milestone notifications, and background GPS telemetry for verified `rideshare_driver` partners.
+### Portal Completion Gate (Required Before Enabling Any Deferred Release)
+1. Routes, navigation, loading/empty/error/unauthorized/offline states, and feature flag verified.
+2. Backend & frontend permission checks enforced server-side (resource-scoped).
+3. Additive SQL migration tested on staging with documented rollback + ERD/docs update.
+4. Unit, integration, security, and mobile/desktop visual regression tests passing.
+5. Seed live PostgreSQL tables before retiring `apps/frontend/src/data/mockData.ts` fallbacks per portal.

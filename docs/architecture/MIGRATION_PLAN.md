@@ -85,12 +85,9 @@ Vercel serves the frontend and proxies API requests to Render. Firebase Hosting 
 
 For each step: capture the source files and imports; make one focused change; add a failing-before test; run the smallest focused tests, TypeScript checks, frontend/backend builds, and route/API checks; record rollback details in `IMPLEMENTATION_LOG.md`. Do not apply a production DB migration until staging validation and explicit approval.
 
-## 5. Approval and execution status
+## 5. Approval and execution status (Updated 2026-11-28)
 
-- The user approved the migration order and priority of P0 safety fixes.
-- The user selected `documents/ARCHITECTURE_AND_MODULARITY.md` as the canonical architecture document; do not create or maintain a second specification.
-- Existing work was preserved in the backup commit above before implementation.
-- The user confirmed the no-billing targets above. Do not configure Firebase Hosting or enable Firebase billing.
-- The user approved adding courier assignment and POD authorization using a nullable profile reference. The migration is authored at `supabase/migrations/20261126_add_shipment_courier_assignment.sql` and has not been applied to any database.
-- Before applying it, capture/verify the live schema, test the additive migration and RLS policy in a staging Supabase Free project, and deploy the migration before the dependent backend code. Production application is not authorized by the staging approval.
-- Database and production deployment changes remain gated on schema/configuration backup, staging verification, and separate approval.
+- `documents/ARCHITECTURE_AND_MODULARITY.md` is the sole canonical architecture document; duplicate/historical snapshots (`PAIKARMART_MODULAR_ARCHITECTURE.md`, `FINAL_REPORT.md`, `ARCHITECTURE_AUDIT.md`, `PORTAL_BEHAVIOR_SPEC.md`) were removed per Master Plan §14.
+- The user confirmed the no-billing targets above (Vercel Free `paikarmart-web`, Render Free `paikarmart-web-api`, Supabase Free `PaikarMartDB`, Firebase Spark `gen-lang-client-0609196204`).
+- Clean `supabase/reset.sql` + `supabase/schema.sql` (29 active RLS tables, `public_handle_profiles` view, 4 atomic `service_role` RPCs including `assigned_courier_profile_id`, and `vendor_memberships` team columns) have been applied on `PaikarMartDB`.
+- Future portal rollout follows `Release 0 – Release 8+` in `documents/FUTURE_ROADMAP.md` and `PaikarMart_Master_Architecture_Workflow_and_Release_Plan.docx`.

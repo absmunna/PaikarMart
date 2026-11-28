@@ -85,11 +85,21 @@ When a customer places an order with your store:
 * Always keep store **Stock**, **MOQ**, and **Opening Status** up to date so buyers see accurate availability.
 * Ensure every dispatched parcel has its correct **Tracking ID** and checkpoint notes so buyers do not open unnecessary Escrow disputes.
 * Never ask buyers for their 4-digit Delivery OTP before physical handover at the doorstep.
-# Account access and profile ownership
+### 5. Managing Your Shop Team (Facebook Page-Style Scoped Access)
+1. Open **Seller Central → Team / Access Management** as the verified store `owner` or `store_admin`.
+2. Invite a colleague by email with a scoped role (`Store Admin`, `Manager`, `Order Manager`, `Inventory Manager`, `Accountant`, or `Marketing Manager`).
+3. Your teammate signs in with their existing PaikarMart personal account (no separate account needed) and uses the Workspace Switcher to manage only their authorized shop duties.
+4. Owners can change roles or revoke access immediately at any time.
 
-After Firebase account creation, every user starts as a `consumer`. Consumers can browse marketplace/service hubs, post social content and demands, place orders, book rides/services, manage their own profile, phone number, saved home/work addresses, notifications and order history. Wallet/escrow actions remain authenticated and server-authorized.
+---
+
+## Part 4: Account Access, Profile Ownership & Phased Rollout
+
+After Firebase account creation, every user starts as a `consumer`. Consumers can browse marketplace/service hubs, post social content and demands, place orders, manage their own profile, phone number, saved home/work addresses, notifications and order history.
 
 Consumers cannot access Seller Central inventory, vendor orders, payouts, KYC approvals, other users' private profile data, or financial ledger mutation. Seller access starts only after backend-approved KYC and an active vendor membership/store. Governance actions require moderator/admin/super-admin authorization.
 
 Account email is owned by Firebase Authentication and is not edited as a normal profile field. Password recovery is performed through Firebase's reset-email flow. Display name, username handle, avatar, phone and location are presentation/contact fields; delivery addresses are private records owned by the authenticated profile.
+
+> **Launch Note:** PaikarMart rolls out in staged releases—starting with **Signed-in Retail Marketplace (Cash on Delivery)** and **Social Feed** while B2B, Services, Logistics, Creator (YouTube embed), Publishing, and Advertising workspaces activate progressively. Portals currently marked *Coming Soon* are staged previews.
 
