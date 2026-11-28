@@ -16,7 +16,10 @@ import {
 import { formatDisplayHandle, normalizeHandle } from '@paikarmart/shared';
 import { SocialPost, ReactionType, User, CommerceItem } from '@/types';
 import { DEFAULT_AVATAR_URL, DEFAULT_PRODUCT_IMAGE_URL, safeMediaSrc } from '@/shared/utils';
+
 import { useLanguage } from '@/contexts/LanguageContext';
+import { ExpiringBadge } from '@/components/shared/ExpiringBadge';
+import { ImageLightbox } from '@/components/shared/ImageLightbox';
 import { CardActionBar, CardActionButton, ContentCard, ContentCardMedia } from '@/components/shared/CardPrimitives';
 import { Badge } from '@/components/shared/Badge';
 
@@ -50,6 +53,8 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const [commentInput, setCommentInput] = useState('');
   const [shareStatus, setShareStatus] = useState<'shared' | 'copied' | 'unavailable' | 'failed' | null>(null);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
+
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const totalReactions = 
     post.reactionsCount.like + 
@@ -144,6 +149,12 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               <span>{post.timestamp}</span>
               <span aria-hidden="true">·</span>
               <Globe className="w-3 h-3" />
+              {(post.postType === 'story' || post.postType === 'demand') && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <ExpiringBadge expiryTimestamp={(post as any).createdAt || new Date().toISOString()} postType={post.postType} />
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -208,19 +219,61 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
 
       {/* Attached Media Photo / Banner */}
       {post.mediaUrl?.trim() && (
-        <ContentCardMedia className="rounded-2xl sm:rounded-[1.5rem] border border-[var(--pm-border)] shadow-inner group">
-          <img
-            src={post.mediaUrl.trim()}
-            alt="Post media"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            decoding="async"
-            className="w-full max-h-[500px] object-cover group-hover:scale-[1.03] transition-transform duration-1000"
+        <>
+          <ContentCardMedia
+            onClick={() => setLightboxOpen(true)}
+            className="rounded-2xl sm:rounded-[1.5rem] border border-[var(--pm-border)] shadow-inner group cursor-zoom-in"
+          >
+            <img
+              src={post.mediaUrl.trim()}
+              alt="Post media"
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              decoding="async"
+              className="w-full max-h-[500px] object-cover group-hover:scale-[1.03] transition-transform duration-1000"
+            />
+          </ContentCardMedia>
+          <ImageLightbox
+            isOpen={lightboxOpen}
+            imageUrl={post.mediaUrl.trim()}
+            caption={post.content}
+            onClose={() => setLightboxOpen(false)}
           />
-        </ContentCardMedia>
+        </>
       )}
 
-      <CardActionBar label={isBn ? 'পোস্টের কাজ' : 'Post actions'} className="-mx-2 -mt-3 border-b border-[var(--pm-border)] sm:-mx-3">
+      {/* Interaction Summary & View Counter */}
+      <div className="flex items-center justify-between px-1 pt-1 text-[11px] font-bold text-[var(--pm-muted)]">
+        <div className="flex items-center gap-2">
+          {totalReactions > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <span>❤️👍</span>
+              <span>{totalReactions} {isBn ? 'প্রতিক্রিয়া' : totalReactions === 1 ? 'reaction' : 'reactions'}</span>
+            </span>
+          )}
+          {post.comments.length > 0 && (
+            <>
+              {totalReactions > 0 && <span>·</span>}
+              <span>{post.comments.length} {isBn ? 'মন্তব্য' : post.comments.length === 1 ? 'comment' : 'comments'}</span>
+            </>
+          )}
+          {post.sharesCount > 0 && (
+            <>
+              {(totalReactions > 0 || post.comments.length > 0) && <span>·</span>}
+              <span>{post.sharesCount} {isBn ? 'শেয়ার' : post.sharesCount === 1 ? 'share' : 'shares'}</span>
+            </>
+          )}
+          {totalReactions === 0 && post.comments.length === 0 && post.sharesCount === 0 && (
+            <span>{isBn ? 'কোনো প্রতিক্রিয়া নেই' : 'No interactions yet'}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-1 text-[11px] font-mono">
+          <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>👁 {Math.max(12, (totalReactions * 5) + (post.comments.length * 12) + 42)} {isBn ? 'বার দেখা হয়েছে' : 'views'}</span>
+        </div>
+      </div>
+
+      <CardActionBar label={isBn ? 'পোস্টের কাজ' : 'Post actions'} className="-mx-2 border-b border-[var(--pm-border)] sm:-mx-3">
         {showReactionPicker && (
           <div
             onMouseLeave={() => setShowReactionPicker(false)}

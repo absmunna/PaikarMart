@@ -21,13 +21,15 @@ export const ContentCard: React.FC<ContentCardProps> = ({
 interface ContentCardMediaProps {
   children: React.ReactNode;
   className?: string;
+  onClick?: React.MouseEventHandler<HTMLDivElement>;
 }
 
 export const ContentCardMedia: React.FC<ContentCardMediaProps> = ({
   children,
   className = '',
+  onClick,
 }) => (
-  <div className={`relative overflow-hidden bg-[var(--pm-surface)] ${className}`}>
+  <div onClick={onClick} className={`relative overflow-hidden bg-[var(--pm-surface)] ${className}`}>
     {children}
   </div>
 );

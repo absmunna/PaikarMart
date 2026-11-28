@@ -123,11 +123,25 @@ authRouter.post('/revoke-sessions', requireFirebaseAuth, async (_req: Request, r
 authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   const uid = res.locals.auth.uid;
-  const joined = await supabaseAdmin!
+  const email = String(res.locals.auth.email || '').trim().toLowerCase();
+  let joined = await supabaseAdmin!
     .from('profiles')
     .select('*, vendor_memberships(*, stores(*))')
     .eq('auth_uid', uid)
     .maybeSingle();
+
+  if (!joined.error && !joined.data && email) {
+    const byEmail = await supabaseAdmin!
+      .from('profiles')
+      .select('*, vendor_memberships(*, stores(*))')
+      .ilike('email', email)
+      .maybeSingle();
+    if (byEmail.data) {
+      joined = byEmail;
+      await supabaseAdmin!.from('profiles').update({ auth_uid: uid }).eq('id', byEmail.data.id);
+      invalidateAuthProfileCache(uid);
+    }
+  }
 
   const isSuperAdminEmail = Boolean(
     isAllowlistedSuperAdminEmail(res.locals.auth.email, res.locals.auth.emailVerified) ||
@@ -155,11 +169,24 @@ authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Respo
   }
 
   // Fallback if vendor_memberships/stores tables or PostgREST FK relationships are not yet provisioned
-  const plain = await supabaseAdmin!
+  let plain = await supabaseAdmin!
     .from('profiles')
     .select('*')
     .eq('auth_uid', uid)
     .maybeSingle();
+
+  if (!plain.error && !plain.data && email) {
+    const plainByEmail = await supabaseAdmin!
+      .from('profiles')
+      .select('*')
+      .ilike('email', email)
+      .maybeSingle();
+    if (plainByEmail.data) {
+      plain = plainByEmail;
+      await supabaseAdmin!.from('profiles').update({ auth_uid: uid }).eq('id', plainByEmail.data.id);
+      invalidateAuthProfileCache(uid);
+    }
+  }
 
   if (plain.error) {
     res.status(500).json({ error: 'Unable to load the authenticated profile.' });
@@ -201,11 +228,22 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
   const phone = normalizePhoneInput(res.locals.auth.phoneNumber || req.body?.phone);
   const isVerifiedClaim = isSuperAdminEmail || Boolean(res.locals.auth.emailVerified || res.locals.auth.phoneNumber);
 
-  const existing = await supabaseAdmin!
+  let existing = await supabaseAdmin!
     .from('profiles')
-    .select('id, role, active_roles, is_verified')
+    .select('id, role, active_roles, is_verified, auth_uid')
     .eq('auth_uid', uid)
     .maybeSingle();
+
+  if (!existing.data && email) {
+    const byEmail = await supabaseAdmin!
+      .from('profiles')
+      .select('id, role, active_roles, is_verified, auth_uid')
+      .ilike('email', email)
+      .maybeSingle();
+    if (byEmail.data) {
+      existing = byEmail;
+    }
+  }
 
   if (existing.error) {
     res.status(500).json({ error: 'Unable to check the authenticated profile.' });
@@ -222,6 +260,7 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
         handle,
         avatar_url: avatarUrl,
         location,
+        auth_uid: uid,
         ...(isSuperAdminEmail ? { role: 'super_admin', active_roles: Array.from(new Set(['super_admin', 'admin', 'moderator', 'vendor', 'consumer', ...(existing.data.active_roles || [])])) } : {}),
         ...(phone ? { phone } : {}),
         ...(isVerifiedClaim && !existing.data.is_verified ? { is_verified: true } : {}),
@@ -244,7 +283,7 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
       };
 
   const result = existing.data
-    ? await supabaseAdmin!.from('profiles').update(payload).eq('auth_uid', uid).select().single()
+    ? await supabaseAdmin!.from('profiles').update(payload).eq('id', existing.data.id).select().single()
     : await supabaseAdmin!.from('profiles').insert(payload).select().single();
 
   if (result.error) {

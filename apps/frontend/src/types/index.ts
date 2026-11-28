@@ -266,7 +266,7 @@ export interface TaggedProduct {
   type: 'retail' | 'wholesale' | 'food' | 'service' | 'rides' | 'grocery';
 }
 
-export type PostType = 'regular' | 'demand' | 'sale';
+export type PostType = 'regular' | 'demand' | 'sale' | 'story' | 'offer_promo';
 
 export interface SocialPost {
   id: string;

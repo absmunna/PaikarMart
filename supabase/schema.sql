@@ -435,11 +435,15 @@ create table if not exists public.social_posts (
   author_id uuid references public.profiles(id) on delete cascade not null,
   content text not null,
   media_url text,
+  file_asset_id uuid references public.file_assets(id) on delete set null,
   tagged_product_id uuid references public.products(id) on delete set null,
   likes_count int default 0 check (likes_count >= 0),
   shares_count int default 0 check (shares_count >= 0),
   is_sponsored boolean default false,
   ad_network text,
+  post_type text not null default 'general'
+    check (post_type in ('general', 'story', 'offer_promo', 'demand_post', 'reel')),
+  expires_at timestamp with time zone,
   citizen_category text default 'general'
     check (citizen_category in ('general', 'homemade', 'bid', 'property_rent', 'used_goods')),
   ai_safety_status text default 'safe'
@@ -887,6 +891,51 @@ grant execute on function public.apply_wallet_ledger_atomic(uuid, text, numeric,
 grant execute on function public.redeem_wallet_coins_atomic(uuid, int, text) to service_role;
 grant execute on function public.create_escrow_hold_atomic(uuid, uuid, uuid, numeric, text) to service_role;
 grant execute on function public.release_escrow_atomic(uuid) to service_role;
+
+-- 5.6 Automated Timestamp Trigger
+create or replace function public.handle_updated_at()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  new.updated_at = timezone('utc'::text, now());
+  return new;
+end;
+$$;
+
+drop trigger if exists set_profiles_updated_at on public.profiles;
+create trigger set_profiles_updated_at before update on public.profiles
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_saved_addresses_updated_at on public.saved_addresses;
+create trigger set_saved_addresses_updated_at before update on public.saved_addresses
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_identity_verifications_updated_at on public.identity_verifications;
+create trigger set_identity_verifications_updated_at before update on public.identity_verifications
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_vendor_memberships_updated_at on public.vendor_memberships;
+create trigger set_vendor_memberships_updated_at before update on public.vendor_memberships
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_orders_updated_at on public.orders;
+create trigger set_orders_updated_at before update on public.orders
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_shipment_waybills_updated_at on public.shipment_waybills;
+create trigger set_shipment_waybills_updated_at before update on public.shipment_waybills
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_conversations_updated_at on public.conversations;
+create trigger set_conversations_updated_at before update on public.conversations
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_payment_sessions_updated_at on public.payment_sessions;
+create trigger set_payment_sessions_updated_at before update on public.payment_sessions
+  for each row execute function public.handle_updated_at();
+
 
 
 -- ==============================================================================
@@ -1344,6 +1393,14 @@ create index if not exists idx_analytics_store_created on public.analytics(store
 create index if not exists idx_analytics_product_id on public.analytics(product_id);
 create index if not exists idx_file_assets_owner on public.file_assets(owner_uid, created_at desc);
 create index if not exists idx_flagged_posts_status_created on public.flagged_posts(status, created_at desc);
+create index if not exists idx_orders_customer_created on public.orders(customer_id, created_at desc);
+create index if not exists idx_stores_owner on public.stores(owner_id);
+create index if not exists idx_seller_listings_store on public.seller_listings(store_id);
+create index if not exists idx_seller_listings_seller on public.seller_listings(seller_id);
+create index if not exists idx_products_store on public.products(store_id);
+create index if not exists idx_social_posts_created on public.social_posts(created_at desc);
+create index if not exists idx_social_posts_author on public.social_posts(author_id);
+
 
 
 -- ==============================================================================
