@@ -5,7 +5,7 @@ services:
     runtime: node
     plan: free
     healthCheckPath: /api/health
-    buildCommand: npm install --legacy-peer-deps && npm run build:server
+    buildCommand: npm install --include=dev --legacy-peer-deps && npm run build:server
     startCommand: node server.js
     envVars:
       - key: NODE_ENV
