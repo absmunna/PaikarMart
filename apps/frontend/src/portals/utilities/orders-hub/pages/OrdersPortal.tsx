@@ -8,6 +8,7 @@ import { GuestOrderTracker } from '@/portals/utilities/orders-hub/components/Gue
 import { ShoppingBag, Store, ShieldCheck, Truck } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useLogisticsStore } from '@/features/logistics';
+import { useAuth } from '@/features/auth';
 
 interface OrdersPortalProps {
   currentUser: User;
@@ -26,6 +27,7 @@ export const OrdersPortal: React.FC<OrdersPortalProps> = ({
 }) => {
   const { language } = useLanguage();
   const isBn = language === 'bn';
+  const { firebaseUser } = useAuth();
   const { reorderPreviousOrder, syncOrderLifecycle } = useLogisticsStore();
 
   const [activeTab, setActiveTab] = useState<'purchases' | 'sales'>('purchases');
@@ -33,7 +35,7 @@ export const OrdersPortal: React.FC<OrdersPortalProps> = ({
 
   const buyerPurchases = orders;
   const storeSales = orders;
-  const isGuest = !currentUser.id.startsWith('user_');
+  const isGuest = !firebaseUser;
 
   const handleReorder = async (order: Order) => {
     const cloned = await reorderPreviousOrder(order);

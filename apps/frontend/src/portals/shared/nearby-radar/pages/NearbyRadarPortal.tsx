@@ -303,7 +303,7 @@ export const NearbyRadarPortal: React.FC<NearbyRadarPortalProps> = ({
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-12 h-12 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] overflow-hidden shrink-0">
                         <img
-                          src={place.imageUrl || '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
+                          src={place.imageUrl || '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
                           alt={place.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />

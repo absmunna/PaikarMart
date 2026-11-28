@@ -133,7 +133,7 @@ export const PrescriptionUploadModal: React.FC<PrescriptionUploadModalProps> = (
               rating: 4.9,
               reviewsCount: 1,
               deliveryEta: '45 mins after quote',
-              imageUrl: '/src/assets/images/pharmacy_interior_clean_1794253691558.jpg',
+              imageUrl: '/assets/images/pharmacy_interior_clean_1794253691558.jpg',
               category: orderType === 'pharmacy_rx' ? 'Pharmacy' : 'Grocery',
               inStock: true,
             },

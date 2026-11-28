@@ -71,7 +71,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
             loading="lazy"
             decoding="async"
             onError={(event) => {
-              event.currentTarget.src = '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg';
+              event.currentTarget.src = '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg';
             }}
             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
           />

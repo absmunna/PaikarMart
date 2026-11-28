@@ -12,7 +12,6 @@ import {
   canVerifyShipmentPodForProfile,
   findShipmentPersistent,
   getNearbyFleetVehicles,
-  getOrCreateShipment,
   listLogisticsDispatches,
   listReturnPickups,
   listShipmentsPersistent,
@@ -134,10 +133,17 @@ logisticsRouter.get(
   requireFirebaseAuth,
   requireRole(['vendor', 'driver', 'logistics', 'moderator', 'admin', 'super_admin']),
   async (_req: Request, res: Response) => {
+    const auth = res.locals.auth;
+    const privileged = isPrivilegedRole(auth);
     const shipments = await listShipmentsPersistent();
+    const visible = privileged
+      ? shipments
+      : shipments.filter(
+          (s) => Boolean(auth?.profileId && s.assignedCourierProfileId === auth.profileId)
+        );
     res.json({
       success: true,
-      shipments: shipments.map(toPublicShipmentRecord)
+      shipments: visible.map(toPublicShipmentRecord)
     });
   }
 );
@@ -146,20 +152,14 @@ logisticsRouter.get(
 logisticsRouter.get('/shipments/:orderId', optionalFirebaseAuth, async (req: Request, res: Response) => {
   const { orderId } = req.params;
   const existing = await findShipmentPersistent(orderId);
-  if (!existing && !res.locals.auth?.uid) {
+  if (!existing) {
     res.status(404).json({ error: 'Shipment not found.' });
     return;
   }
 
-  const shipment =
-    existing ||
-    getOrCreateShipment(orderId, {
-      dropLocation: typeof req.query.drop === 'string' ? req.query.drop : undefined
-    });
-
   res.json({
     success: true,
-    shipment: toPublicShipmentRecord(shipment)
+    shipment: toPublicShipmentRecord(existing)
   });
 });
 
@@ -601,9 +601,14 @@ logisticsRouter.patch('/fleet/:vehicleId/availability', requireFirebaseAuth, req
 
 // GET /api/logistics/rides
 logisticsRouter.get('/rides', requireFirebaseAuth, (_req: Request, res: Response) => {
+  const auth = res.locals.auth;
+  const all = listLogisticsDispatches();
+  const visible = isPrivilegedRole(auth)
+    ? all
+    : all.filter((d) => d.userId === auth.uid);
   res.json({
     success: true,
-    dispatches: listLogisticsDispatches()
+    dispatches: visible
   });
 });
 

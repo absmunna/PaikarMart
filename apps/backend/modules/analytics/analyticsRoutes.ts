@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { isPrivilegedRole, requireFirebaseAuth } from '../../middleware/requireFirebaseAuth.js';
+import { isPrivilegedRole, optionalFirebaseAuth, requireFirebaseAuth } from '../../middleware/requireFirebaseAuth.js';
 import { supabase, supabaseAdmin } from '../../services/dbService.js';
 import { getStoreOwnerId } from '../vendors/vendorService.js';
 
@@ -70,7 +70,7 @@ function sanitizeEvent(raw: any): StoredAnalyticsRow | null {
 
 function aggregateMerchantInsights(rows: StoredAnalyticsRow[], storeId?: string) {
   const scoped = storeId
-    ? rows.filter((row) => row.store_id === storeId || row.event_type === 'search_query')
+    ? rows.filter((row) => row.store_id === storeId)
     : rows;
 
   let totalProductViews = 0;
@@ -154,11 +154,13 @@ function aggregateMerchantInsights(rows: StoredAnalyticsRow[], storeId?: string)
   };
 }
 
-analyticsRouter.post('/events', async (req: Request, res: Response) => {
+analyticsRouter.post('/events', optionalFirebaseAuth, async (req: Request, res: Response) => {
   const incoming: unknown[] = Array.isArray(req.body?.events) ? req.body.events : [req.body];
+  const verifiedUid = res.locals.auth?.uid ? String(res.locals.auth.uid) : null;
   const sanitizedRows: StoredAnalyticsRow[] = incoming
     .map(sanitizeEvent)
     .filter((row: StoredAnalyticsRow | null): row is StoredAnalyticsRow => Boolean(row))
+    .map((row) => ({ ...row, user_id: verifiedUid }))
     .slice(0, 25);
 
   if (sanitizedRows.length === 0) {
@@ -198,14 +200,25 @@ analyticsRouter.post('/events', async (req: Request, res: Response) => {
 });
 
 analyticsRouter.get('/merchant-insights', requireFirebaseAuth, async (req: Request, res: Response) => {
-  const requestedStoreId =
-    typeof req.query.storeId === 'string' && req.query.storeId.trim()
-      ? req.query.storeId.trim()
-      : undefined;
+  const auth = res.locals.auth;
+  const privileged = isPrivilegedRole(auth);
+  const rawStoreId = typeof req.query.storeId === 'string' ? req.query.storeId.trim() : '';
 
-  if (requestedStoreId) {
-    const ownerId = getStoreOwnerId(requestedStoreId);
-    if (ownerId && ownerId !== res.locals.auth.uid && !isPrivilegedRole(res.locals.auth)) {
+  if (rawStoreId && !/^[a-zA-Z0-9_-]{1,120}$/.test(rawStoreId)) {
+    res.status(400).json({ error: 'Invalid storeId parameter.' });
+    return;
+  }
+
+  const requestedStoreId = rawStoreId || undefined;
+
+  if (!requestedStoreId && !privileged) {
+    res.status(403).json({ error: 'Forbidden: Store ID or administrative access is required for merchant insights.' });
+    return;
+  }
+
+  if (requestedStoreId && !privileged) {
+    const ownerId = await getStoreOwnerId(requestedStoreId);
+    if (!ownerId || ownerId !== auth.uid) {
       res.status(403).json({ error: 'Forbidden: Not authorized to view merchant insights for this store.' });
       return;
     }
@@ -224,7 +237,7 @@ analyticsRouter.get('/merchant-insights', requireFirebaseAuth, async (req: Reque
         .limit(300);
 
       if (requestedStoreId) {
-        query = query.or(`store_id.eq.${requestedStoreId},event_type.eq.search_query`);
+        query = query.eq('store_id', requestedStoreId);
       }
 
       const { data, error } = await query;

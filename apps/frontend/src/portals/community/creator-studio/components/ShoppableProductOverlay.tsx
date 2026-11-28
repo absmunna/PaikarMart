@@ -36,7 +36,7 @@ export const ShoppableProductOverlay: React.FC<ShoppableProductOverlayProps> = (
     >
       <div className="flex items-center gap-3 min-w-0">
         <img
-          src={product.imageUrl || '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
+          src={product.imageUrl || '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
           alt={product.title}
           className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[var(--pm-border)] bg-[var(--pm-card)]"
         />

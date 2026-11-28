@@ -175,7 +175,7 @@ export const INITIAL_STORIES: Story[] = [
     id: 'story_1',
     authorName: 'Urban Grill HQ',
     authorAvatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&h=150&q=80',
-    mediaUrl: '/src/assets/images/food_delivery_gourmet_burger_1794246670761.jpg',
+    mediaUrl: '/assets/images/food_delivery_gourmet_burger_1794246670761.jpg',
     isLive: true,
     viewed: false
   },
@@ -183,21 +183,21 @@ export const INITIAL_STORIES: Story[] = [
     id: 'story_2',
     authorName: 'Apex Electronics',
     authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&h=150&q=80',
-    mediaUrl: '/src/assets/images/wholesale_electronics_pallet_1794246669477.jpg',
+    mediaUrl: '/assets/images/wholesale_electronics_pallet_1794246669477.jpg',
     viewed: false
   },
   {
     id: 'story_3',
     authorName: 'FixPro Care',
     authorAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&h=150&q=80',
-    mediaUrl: '/src/assets/images/service_technician_home_repair_1794246675258.jpg',
+    mediaUrl: '/assets/images/service_technician_home_repair_1794246675258.jpg',
     viewed: true
   },
   {
     id: 'story_4',
     authorName: 'VoltRide Fleet',
     authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&h=150&q=80',
-    mediaUrl: '/src/assets/images/rideshare_urban_electric_car_1794246674656.jpg',
+    mediaUrl: '/assets/images/rideshare_urban_electric_car_1794246674656.jpg',
     viewed: false
   }
 ];
@@ -222,7 +222,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 150,
     deliveryEta: '2-3 Days',
     proximityDistance: '3.5 km',
-    imageUrl: '/src/assets/images/paikarmart_iphone_15_pro_max_1794490099283.jpg',
+    imageUrl: '/assets/images/paikarmart_iphone_15_pro_max_1794490099283.jpg',
     brand: 'Apple',
     specifications: { Storage: '256 GB', Display: '6.7-inch OLED', Connectivity: '5G / USB-C' },
     variantOptions: [
@@ -259,7 +259,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 1200,
     deliveryEta: '30 min',
     proximityDistance: '0.5 km',
-    imageUrl: '/src/assets/images/paikarmart_soybean_oil_5l_1794490111555.jpg',
+    imageUrl: '/assets/images/paikarmart_soybean_oil_5l_1794490111555.jpg',
     brand: 'Rupchanda',
     specifications: { Volume: '5 Litre', Type: 'Fortified Soybean Oil', Delivery: '30 minutes nearby' },
     highlights: ['Vitamin A and D enriched', 'Sealed original pack', 'Nearby same-day delivery'],
@@ -277,6 +277,10 @@ const initialCommerceItems: CommerceItem[] = [
   },
   {
     id: 'prod_retail_vision_tv',
+    masterProductId: 'master_vision_smart_tv_43',
+    pmin: 'PMIN-B00VSN43G3',
+    shippingFee: 0,
+    masterOfferCount: 2,
     storeId: 'vendor_rfl_best_buy',
     storeName: 'Vision Official Gallery',
     type: 'retail',
@@ -289,7 +293,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 450,
     deliveryEta: 'Next Day',
     proximityDistance: '2.8 km',
-    imageUrl: '/src/assets/images/paikarmart_smart_tv_43_1794490138186.jpg',
+    imageUrl: '/assets/images/paikarmart_smart_tv_43_1794490138186.jpg',
     brand: 'Vision',
     specifications: { Screen: '43-inch 4K', Platform: 'Google Android TV', Warranty: 'Official brand warranty' },
     highlights: ['4K resolution', 'Voice control', 'Built-in streaming apps'],
@@ -299,6 +303,10 @@ const initialCommerceItems: CommerceItem[] = [
   },
   {
     id: 'prod_retail_walton_fridge',
+    masterProductId: 'master_walton_fridge_315',
+    pmin: 'PMIN-B00WLN315L',
+    shippingFee: 0,
+    masterOfferCount: 3,
     storeId: 'vendor_walton_plaza',
     storeName: 'Walton Official Plaza',
     type: 'retail',
@@ -311,7 +319,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 320,
     deliveryEta: '1-2 Days',
     proximityDistance: '4.2 km',
-    imageUrl: '/src/assets/images/paikarmart_smart_tv_43_1794490138186.jpg',
+    imageUrl: '/assets/images/paikarmart_smart_tv_43_1794490138186.jpg',
     brand: 'Walton',
     specifications: { Capacity: '315 Litre', Compressor: 'Inverter', Warranty: '12 Years Compressor' },
     highlights: ['Energy saving inverter', 'Nano health care', 'Official Walton warranty'],
@@ -321,6 +329,10 @@ const initialCommerceItems: CommerceItem[] = [
   },
   {
     id: 'prod_retail_bata_shoes',
+    masterProductId: 'master_bata_formal_shoes',
+    pmin: 'PMIN-B00BTA0910',
+    shippingFee: 0,
+    masterOfferCount: 2,
     storeId: 'vendor_bata_store',
     storeName: 'Bata Flagship Store',
     type: 'retail',
@@ -333,7 +345,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 215,
     deliveryEta: '1 Day',
     proximityDistance: '1.8 km',
-    imageUrl: '/src/assets/images/paikarmart_sneakers_lifestyle_1794490153891.jpg',
+    imageUrl: '/assets/images/paikarmart_formal_shirts_wholesale_1794490125051.jpg',
     brand: 'Bata',
     specifications: { Material: '100% Genuine Leather', Sole: 'Anti-slip TPR', Style: 'Formal Derby' },
     highlights: ['Genuine leather', 'All-day comfort cushioning', 'Bata official quality'],
@@ -343,6 +355,10 @@ const initialCommerceItems: CommerceItem[] = [
   },
   {
     id: 'prod_retail_pran_juice',
+    masterProductId: 'master_pran_frutika_pack',
+    pmin: 'PMIN-B00PRN1201',
+    shippingFee: 0,
+    masterOfferCount: 3,
     storeId: 'vendor_pran_rfl_hub',
     storeName: 'Pran-RFL Family Pack Store',
     type: 'retail',
@@ -355,7 +371,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 890,
     deliveryEta: 'Same Day',
     proximityDistance: '1.2 km',
-    imageUrl: '/src/assets/images/paikarmart_soybean_oil_5l_1794490111555.jpg',
+    imageUrl: '/assets/images/paikarmart_soybean_oil_5l_1794490111555.jpg',
     brand: 'Pran',
     specifications: { Volume: '1L x 12 Pack', Flavor: 'Real Mango', Quality: 'Export Grade' },
     highlights: ['Real mango pulp', 'Family value pack', 'Pran certified quality'],
@@ -365,6 +381,10 @@ const initialCommerceItems: CommerceItem[] = [
   },
   {
     id: 'prod_retail_apex_loafers',
+    masterProductId: 'master_apex_venturini_loafers',
+    pmin: 'PMIN-B00APX4402',
+    shippingFee: 0,
+    masterOfferCount: 2,
     storeId: 'vendor_apex_gallery',
     storeName: 'Apex Footwear Gallery',
     type: 'retail',
@@ -377,7 +397,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 180,
     deliveryEta: '1-2 Days',
     proximityDistance: '2.5 km',
-    imageUrl: '/src/assets/images/paikarmart_sneakers_lifestyle_1794490153891.jpg',
+    imageUrl: '/assets/images/paikarmart_formal_shirts_wholesale_1794490125051.jpg',
     brand: 'Apex',
     specifications: { Style: 'Slip-on Loafer', Upper: 'Premium Suede / Leather', Sole: 'Flexible Rubber' },
     highlights: ['Italian design', 'Lightweight flexibility', 'Apex official guarantee'],
@@ -387,6 +407,10 @@ const initialCommerceItems: CommerceItem[] = [
   },
   {
     id: 'prod_retail_akij_flour',
+    masterProductId: 'master_akij_atta_10kg',
+    pmin: 'PMIN-B00AKJ1000',
+    shippingFee: 0,
+    masterOfferCount: 2,
     storeId: 'vendor_akij_ventures',
     storeName: 'Akij Ventures Official',
     type: 'retail',
@@ -399,7 +423,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 540,
     deliveryEta: '45 mins',
     proximityDistance: '0.9 km',
-    imageUrl: '/src/assets/images/paikarmart_soybean_oil_5l_1794490111555.jpg',
+    imageUrl: '/assets/images/paikarmart_soybean_oil_5l_1794490111555.jpg',
     brand: 'Akij',
     specifications: { Weight: '10 Kg', Grade: 'Fine Milled Wheat', Purity: '100% Natural' },
     highlights: ['Cleaned and hygienically packed', 'Soft rotis guaranteed', 'Akij quality assurance'],
@@ -428,7 +452,7 @@ const initialCommerceItems: CommerceItem[] = [
     rating: 4.9,
     reviewsCount: 85,
     deliveryEta: '3-5 Days',
-    imageUrl: '/src/assets/images/paikarmart_formal_shirts_wholesale_1794490125051.jpg',
+    imageUrl: '/assets/images/paikarmart_formal_shirts_wholesale_1794490125051.jpg',
     variantOptions: [
       { id: 'size', label: 'Size mix', values: ['S-M-L-XL', 'M-L-XL-2XL', 'Custom size mix'] },
       { id: 'color', label: 'Color mix', values: ['Black & White', 'Navy & Grey', 'Custom colors'] }
@@ -456,7 +480,7 @@ const initialCommerceItems: CommerceItem[] = [
     rating: 4.8,
     reviewsCount: 62,
     deliveryEta: '2-4 Days',
-    imageUrl: '/src/assets/images/paikarmart_red_lentils_wholesale_1794490151453.jpg',
+    imageUrl: '/assets/images/paikarmart_red_lentils_wholesale_1794490151453.jpg',
     category: 'Grocery',
     variantOptions: [
       { id: 'pack', label: 'Pack size', values: ['Pack of 3', 'Pack of 6'] }
@@ -517,7 +541,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 85,
     deliveryEta: '15 min',
     proximityDistance: '0.4 km',
-    imageUrl: '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg',
+    imageUrl: '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg',
     category: 'Grocery',
     variantOptions: [
       { id: 'pack', label: 'Pack size', values: ['Pack of 3', 'Pack of 6'] }
@@ -543,7 +567,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 112,
     deliveryEta: '30 min',
     proximityDistance: '2.1 km',
-    imageUrl: '/src/assets/images/paikarmart_artisan_bakery_1794489890831.jpg',
+    imageUrl: '/assets/images/paikarmart_artisan_bakery_1794489890831.jpg',
     category: 'Bakery',
     inStock: true,
     badge: 'Homemade'
@@ -562,7 +586,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 45,
     deliveryEta: '20 min',
     proximityDistance: '0.8 km',
-    imageUrl: '/src/assets/images/paikarmart_ac_service_1794489851598.jpg', // AC service tech for health/tech feel or replace with better
+    imageUrl: '/assets/images/paikarmart_ac_service_1794489851598.jpg', // AC service tech for health/tech feel or replace with better
     category: 'Health',
     inStock: true,
     badge: 'Pharmacy'
@@ -588,7 +612,7 @@ const initialCommerceItems: CommerceItem[] = [
     rating: 4.9,
     reviewsCount: 32,
     deliveryEta: '5-7 Days',
-    imageUrl: '/src/assets/images/paikarmart_garment_wholesale_1794489826754.jpg',
+    imageUrl: '/assets/images/paikarmart_garment_wholesale_1794489826754.jpg',
     category: 'Apparel',
     inStock: true,
     badge: 'Direct Factory'
@@ -607,7 +631,7 @@ const initialCommerceItems: CommerceItem[] = [
     rating: 4.8,
     reviewsCount: 15,
     deliveryEta: '14-21 Days',
-    imageUrl: '/src/assets/images/paikarmart_rice_wholesale_1794489840098.jpg',
+    imageUrl: '/assets/images/paikarmart_rice_wholesale_1794489840098.jpg',
     category: 'Agri-Bulk',
     inStock: true,
     badge: 'Exporter'
@@ -631,7 +655,7 @@ const initialCommerceItems: CommerceItem[] = [
     rating: 4.9,
     reviewsCount: 48,
     deliveryEta: '2-3 Days',
-    imageUrl: '/src/assets/images/paikarmart_electronics_wholesale_1794489877741.jpg',
+    imageUrl: '/assets/images/paikarmart_electronics_wholesale_1794489877741.jpg',
     category: 'Electronics',
     inStock: true,
     badge: 'Direct Importer'
@@ -655,7 +679,7 @@ const initialCommerceItems: CommerceItem[] = [
     rating: 4.7,
     reviewsCount: 19,
     deliveryEta: '3-4 Days',
-    imageUrl: '/src/assets/images/paikarmart_ac_service_1794489851598.jpg',
+    imageUrl: '/assets/images/paikarmart_ac_service_1794489851598.jpg',
     category: 'Hardware',
     inStock: true,
     badge: 'Authorized Dealer'
@@ -675,7 +699,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 420,
     deliveryEta: 'Today',
     proximityDistance: '0.6 km',
-    imageUrl: '/src/assets/images/paikarmart_ac_service_1794489851598.jpg',
+    imageUrl: '/assets/images/paikarmart_ac_service_1794489851598.jpg',
     category: 'Home Services',
     inStock: true,
     badge: 'Verified Pro'
@@ -693,7 +717,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 890,
     deliveryEta: 'Slot at 4:00 PM',
     proximityDistance: '0.3 km',
-    imageUrl: '/src/assets/images/paikarmart_ac_service_1794489851598.jpg', // Generic service image or generate salon
+    imageUrl: '/assets/images/paikarmart_ac_service_1794489851598.jpg', // Generic service image or generate salon
     category: 'Beauty',
     inStock: true,
     badge: 'Nearest'
@@ -713,7 +737,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 2400,
     deliveryEta: '2 min',
     proximityDistance: '0.2 km',
-    imageUrl: '/src/assets/images/paikarmart_bike_ride_1794489864569.jpg',
+    imageUrl: '/assets/images/paikarmart_bike_ride_1794489864569.jpg',
     category: 'Transport',
     inStock: true,
     badge: 'Quickest'
@@ -731,7 +755,7 @@ const initialCommerceItems: CommerceItem[] = [
     reviewsCount: 310,
     deliveryEta: '10 min',
     proximityDistance: '1.5 km',
-    imageUrl: '/src/assets/images/paikarmart_bike_ride_1794489864569.jpg',
+    imageUrl: '/assets/images/paikarmart_bike_ride_1794489864569.jpg',
     category: 'Logistics',
     inStock: true,
     badge: 'Commercial'
@@ -764,7 +788,7 @@ export const INITIAL_POSTS: SocialPost[] = [
     timestamp: '1h ago',
     content: 'Selling my gently used mechanical keyboard. Switches are Brown, great condition. $45 OBO. DM me if interested! #UsedItems #ForSale',
     postType: 'sale',
-    mediaUrl: '/src/assets/images/paikarmart_electronics_wholesale_1794489877741.jpg',
+    mediaUrl: '/assets/images/paikarmart_electronics_wholesale_1794489877741.jpg',
     reactionsCount: { like: 24, love: 5, care: 0 },
     sharesCount: 2,
     comments: []
@@ -804,7 +828,7 @@ export const INITIAL_RIDE_OPTIONS: RideOption[] = [
     perKm: 1.85,
     estimatedMinutes: 3,
     seats: 4,
-    imageUrl: '/src/assets/images/paikarmart_bike_ride_1794489864569.jpg'
+    imageUrl: '/assets/images/paikarmart_bike_ride_1794489864569.jpg'
   },
   {
     id: 'ride_02',
@@ -815,7 +839,7 @@ export const INITIAL_RIDE_OPTIONS: RideOption[] = [
     perKm: 2.65,
     estimatedMinutes: 5,
     seats: 5,
-    imageUrl: '/src/assets/images/paikarmart_bike_ride_1794489864569.jpg'
+    imageUrl: '/assets/images/paikarmart_bike_ride_1794489864569.jpg'
   },
   {
     id: 'ride_03',
@@ -826,7 +850,7 @@ export const INITIAL_RIDE_OPTIONS: RideOption[] = [
     perKm: 1.15,
     estimatedMinutes: 2,
     seats: 1,
-    imageUrl: '/src/assets/images/paikarmart_bike_ride_1794489864569.jpg'
+    imageUrl: '/assets/images/paikarmart_bike_ride_1794489864569.jpg'
   }
 ];
 
@@ -861,7 +885,7 @@ export const INITIAL_CREATOR_POSTS: CreatorContent[] = [
     likes: 1280,
     tipsReceived: 18,
     timestamp: '6h ago',
-    mediaUrl: '/src/assets/images/paikarmart_artisan_bakery_1794489890831.jpg'
+    mediaUrl: '/assets/images/paikarmart_artisan_bakery_1794489890831.jpg'
   }
 ];
 

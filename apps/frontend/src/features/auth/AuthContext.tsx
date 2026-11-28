@@ -158,14 +158,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [currentUser, setCurrentUser] = useState<User>(() => {
-    const storedMode = loadStoredData<'personal' | 'paikarmart'>('ACTIVE_PROFILE_MODE', 'personal');
-    if (storedMode === 'paikarmart') {
-      const storedOrg = loadStoredData<User>('USER_PAIKARMART_ORG', PAIKARMART_SUPER_ADMIN_PROFILE);
-      return {
-        ...storedOrg,
-        avatar: safeMediaSrc(storedOrg?.avatar, PAIKARMART_SUPER_ADMIN_PROFILE.avatar),
-      };
-    }
     const storedPersonal = loadStoredData<User>('USER_PERSONAL', DEFAULT_PERSONAL_USER);
     return {
       ...storedPersonal,
@@ -185,15 +177,138 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     'root.admin@paikarmart.com'
   ]);
 
-  const currentEmail = (auth.currentUser?.email || personalUser?.email || '').toLowerCase();
-  const hasPaikarMartAccess = Boolean(
-    !auth.currentUser || // In dev/preview or root owner mode
-    currentEmail === 'abs.munna1@gmail.com' ||
-    SUPER_ADMIN_EMAILS.has(currentEmail) ||
-    paikarMartDelegates.some((d) => d.email.toLowerCase() === currentEmail && d.status === 'active')
+  const computePaikarMartAccess = useCallback(
+    (fUser: FirebaseUser | null, delegates: PaikarMartDelegate[], profileRole?: string) => {
+      if (!fUser || !fUser.emailVerified || !fUser.email) return false;
+      const verifiedEmail = fUser.email.toLowerCase();
+      return Boolean(
+        profileRole === 'super_admin' ||
+        SUPER_ADMIN_EMAILS.has(verifiedEmail) ||
+        delegates.some((d) => d.email.toLowerCase() === verifiedEmail && d.status === 'active')
+      );
+    },
+    []
+  );
+
+  const handleSyncSuccess = useCallback((profile: SupabaseUserProfile, user: FirebaseUser) => {
+    const isVendorUser = Boolean(
+      profile.role === 'vendor' ||
+      (Array.isArray(profile.vendor_memberships) && profile.vendor_memberships.length > 0)
+    );
+
+    // Personal Account Identity (User's personal presence)
+    const syncedPersonal: User = {
+      id: user.uid,
+      name: user.displayName || profile.name || (user.email ? user.email.split('@')[0] : 'Munna'),
+      email: user.email || profile.email || '',
+      handle: profile.handle || (user.email ? `@${user.email.split('@')[0]}` : `@user_${user.uid.slice(0, 6)}`),
+      avatar: safeMediaSrc(user.photoURL || profile.avatar_url, DEFAULT_PERSONAL_USER.avatar),
+      role: profile.role || 'consumer',
+      isVendor: isVendorUser,
+      profileType: 'personal',
+      kycStatus: profile.kyc_status || 'none',
+      trustLevel: profile.trust_level ?? 1,
+      location: profile.location || 'Dhaka, Bangladesh',
+      phone: profile.phone || user.phoneNumber || undefined,
+      balance: typeof profile.wallet_balance === 'number' ? profile.wallet_balance : 0,
+      rewardPoints: typeof profile.reward_points === 'number' ? profile.reward_points : 0,
+    };
+
+    setPersonalUser(syncedPersonal);
+    saveStoredData('USER_PERSONAL', syncedPersonal);
+
+    const currentMode = loadStoredData<'personal' | 'paikarmart'>('ACTIVE_PROFILE_MODE', 'personal');
+    const canActAsOrg = computePaikarMartAccess(user, paikarMartDelegates, profile.role);
+    if (currentMode === 'paikarmart' && canActAsOrg) {
+      setCurrentUser(paikarMartProfile);
+      saveStoredData('USER', paikarMartProfile);
+    } else {
+      if (currentMode === 'paikarmart' && !canActAsOrg) {
+        setActiveProfileMode('personal');
+        saveStoredData('ACTIVE_PROFILE_MODE', 'personal');
+      }
+      setCurrentUser(syncedPersonal);
+      saveStoredData('USER', syncedPersonal);
+    }
+
+    logAuthDebug('[AuthContext:SyncSuccess] Cross-platform identity synced for personal profile:', {
+      uid: user.uid,
+      email: user.email,
+      mode: currentMode
+    });
+  }, [computePaikarMartAccess, paikarMartDelegates, paikarMartProfile]);
+
+  const handleSyncError = useCallback((err: Error) => {
+    console.warn('[AuthContext:FirebaseSupabaseSync] Supabase sync fallback active:', err.message);
+    const activeFirebaseUser = auth.currentUser;
+    if (!activeFirebaseUser) return;
+
+    const fallbackPersonal: User = {
+      id: activeFirebaseUser.uid,
+      name: activeFirebaseUser.displayName || (activeFirebaseUser.email ? activeFirebaseUser.email.split('@')[0] : 'Munna'),
+      email: activeFirebaseUser.email || '',
+      handle: activeFirebaseUser.email ? `@${activeFirebaseUser.email.split('@')[0]}` : `@user_${activeFirebaseUser.uid.slice(0, 6)}`,
+      avatar: safeMediaSrc(activeFirebaseUser.photoURL, DEFAULT_PERSONAL_USER.avatar),
+      role: 'consumer',
+      isVendor: false,
+      profileType: 'personal',
+      kycStatus: 'none',
+      trustLevel: 1,
+      location: 'Dhaka, Bangladesh',
+      balance: 0,
+      rewardPoints: 0,
+      phone: activeFirebaseUser.phoneNumber || undefined,
+    };
+
+    setPersonalUser(fallbackPersonal);
+    saveStoredData('USER_PERSONAL', fallbackPersonal);
+
+    const currentMode = loadStoredData<'personal' | 'paikarmart'>('ACTIVE_PROFILE_MODE', 'personal');
+    const canActAsOrg = computePaikarMartAccess(activeFirebaseUser, paikarMartDelegates);
+    if (currentMode === 'paikarmart' && canActAsOrg) {
+      setCurrentUser(paikarMartProfile);
+      saveStoredData('USER', paikarMartProfile);
+    } else {
+      if (currentMode === 'paikarmart' && !canActAsOrg) {
+        setActiveProfileMode('personal');
+        saveStoredData('ACTIVE_PROFILE_MODE', 'personal');
+      }
+      setCurrentUser(fallbackPersonal);
+      saveStoredData('USER', fallbackPersonal);
+    }
+  }, [computePaikarMartAccess, paikarMartDelegates, paikarMartProfile]);
+
+  const {
+    firebaseUser,
+    supabaseProfile,
+    isLoading: syncLoading,
+    isSynced,
+    error: syncError,
+    lastSyncedAt,
+    refetch: refetchProfile,
+  } = useFirebaseSupabaseSync({
+    autoCreateMissing: true,
+    autoPersistToStorage: true,
+    autoSyncFirestore: true,
+    enableRealtime: true,
+    onSyncSuccess: handleSyncSuccess,
+    onSyncError: handleSyncError,
+  });
+
+  const hasPaikarMartAccess = computePaikarMartAccess(
+    firebaseUser,
+    paikarMartDelegates,
+    supabaseProfile?.role
   );
 
   const switchProfileMode = useCallback((mode: 'personal' | 'paikarmart') => {
+    if (mode === 'paikarmart' && !hasPaikarMartAccess) {
+      setActiveProfileMode('personal');
+      saveStoredData('ACTIVE_PROFILE_MODE', 'personal');
+      setCurrentUser(personalUser);
+      saveStoredData('USER', personalUser);
+      return;
+    }
     setActiveProfileMode(mode);
     saveStoredData('ACTIVE_PROFILE_MODE', mode);
     if (mode === 'paikarmart') {
@@ -205,7 +320,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCurrentUser(personalUser);
       saveStoredData('USER', personalUser);
     }
-  }, [paikarMartProfile, personalUser]);
+  }, [hasPaikarMartAccess, paikarMartProfile, personalUser]);
 
   const grantPaikarMartAccess = useCallback(
     async (email: string, name?: string, role: UserRole = 'admin', pageRole?: TeamPageRole) => {
@@ -339,101 +454,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, []);
 
-  const handleSyncSuccess = useCallback((profile: SupabaseUserProfile, user: FirebaseUser) => {
-    const isVendorUser = Boolean(
-      profile.role === 'vendor' ||
-      (Array.isArray(profile.vendor_memberships) && profile.vendor_memberships.length > 0)
-    );
-
-    // Personal Account Identity (User's personal presence)
-    const syncedPersonal: User = {
-      id: user.uid,
-      name: user.displayName || profile.name || (user.email ? user.email.split('@')[0] : 'Munna'),
-      email: user.email || profile.email || '',
-      handle: profile.handle || (user.email ? `@${user.email.split('@')[0]}` : `@user_${user.uid.slice(0, 6)}`),
-      avatar: safeMediaSrc(user.photoURL || profile.avatar_url, DEFAULT_PERSONAL_USER.avatar),
-      role: profile.role || 'consumer',
-      isVendor: isVendorUser,
-      profileType: 'personal',
-      kycStatus: profile.kyc_status || 'none',
-      trustLevel: profile.trust_level ?? 1,
-      location: profile.location || 'Dhaka, Bangladesh',
-      phone: profile.phone || user.phoneNumber || undefined,
-      balance: typeof profile.wallet_balance === 'number' ? profile.wallet_balance : 0,
-      rewardPoints: typeof profile.reward_points === 'number' ? profile.reward_points : 0,
-    };
-
-    setPersonalUser(syncedPersonal);
-    saveStoredData('USER_PERSONAL', syncedPersonal);
-
-    // If currently acting as PaikarMart Organization, keep active persona as PaikarMart
-    const currentMode = loadStoredData<'personal' | 'paikarmart'>('ACTIVE_PROFILE_MODE', 'personal');
-    if (currentMode === 'paikarmart') {
-      setCurrentUser(paikarMartProfile);
-      saveStoredData('USER', paikarMartProfile);
-    } else {
-      setCurrentUser(syncedPersonal);
-      saveStoredData('USER', syncedPersonal);
+  useEffect(() => {
+    if (!firebaseUser) {
+      setActiveProfileMode('personal');
+      saveStoredData('ACTIVE_PROFILE_MODE', 'personal');
     }
-
-    logAuthDebug('[AuthContext:SyncSuccess] Cross-platform identity synced for personal profile:', {
-      uid: user.uid,
-      email: user.email,
-      mode: currentMode
-    });
-  }, [paikarMartProfile]);
-
-  const handleSyncError = useCallback((err: Error) => {
-    console.warn('[AuthContext:FirebaseSupabaseSync] Supabase sync fallback active:', err.message);
-    const activeFirebaseUser = auth.currentUser;
-    if (!activeFirebaseUser) return;
-
-    const fallbackPersonal: User = {
-      id: activeFirebaseUser.uid,
-      name: activeFirebaseUser.displayName || (activeFirebaseUser.email ? activeFirebaseUser.email.split('@')[0] : 'Munna'),
-      email: activeFirebaseUser.email || '',
-      handle: activeFirebaseUser.email ? `@${activeFirebaseUser.email.split('@')[0]}` : `@user_${activeFirebaseUser.uid.slice(0, 6)}`,
-      avatar: safeMediaSrc(activeFirebaseUser.photoURL, DEFAULT_PERSONAL_USER.avatar),
-      role: 'consumer',
-      isVendor: false,
-      profileType: 'personal',
-      kycStatus: 'none',
-      trustLevel: 1,
-      location: 'Dhaka, Bangladesh',
-      balance: 0,
-      rewardPoints: 0,
-      phone: activeFirebaseUser.phoneNumber || undefined,
-    };
-
-    setPersonalUser(fallbackPersonal);
-    saveStoredData('USER_PERSONAL', fallbackPersonal);
-
-    const currentMode = loadStoredData<'personal' | 'paikarmart'>('ACTIVE_PROFILE_MODE', 'personal');
-    if (currentMode === 'paikarmart') {
-      setCurrentUser(paikarMartProfile);
-      saveStoredData('USER', paikarMartProfile);
-    } else {
-      setCurrentUser(fallbackPersonal);
-      saveStoredData('USER', fallbackPersonal);
-    }
-  }, [paikarMartProfile]);
-
-  const {
-    firebaseUser,
-    supabaseProfile,
-    isLoading: syncLoading,
-    isSynced,
-    error: syncError,
-    lastSyncedAt,
-    refetch: refetchProfile,
-  } = useFirebaseSupabaseSync({
-    autoCreateMissing: true,
-    autoPersistToStorage: true,
-    autoSyncFirestore: true,
-    enableRealtime: true,
-    onSyncSuccess: handleSyncSuccess,
-    onSyncError: handleSyncError,
-  });
+  }, [firebaseUser]);
 
   useEffect(() => {
     void validateFirestoreConnection();
@@ -715,6 +741,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         balance: 0,
       };
       logAuthDebug('[AuthContext:SignOut] Resetting currentUser to guest state.');
+      setActiveProfileMode('personal');
+      saveStoredData('ACTIVE_PROFILE_MODE', 'personal');
       setCurrentUser(guestUser);
       saveStoredData('USER', guestUser);
     } catch (err) {

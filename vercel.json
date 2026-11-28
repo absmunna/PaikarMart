@@ -9,7 +9,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://paikarmart-backend.onrender.com/api/$1"
+      "destination": "https://paikarmart-web-api.onrender.com/api/$1"
     },
     {
       "source": "/((?!api/|assets/|sitemap\\.xml|robots\\.txt|manifest\\.json|sw\\.js).*)",

@@ -24,12 +24,12 @@ export const HubFeedCard: React.FC<HubFeedCardProps> = ({ item, kind, onOpen }) 
   >
     <ContentCardMedia className="aspect-[16/9]">
       <img
-        src={item.imageUrl || '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
+        src={item.imageUrl || '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
         alt={item.title}
         loading="lazy"
         decoding="async"
         onError={(event) => {
-          event.currentTarget.src = '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg';
+          event.currentTarget.src = '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg';
         }}
         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
       />

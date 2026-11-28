@@ -131,21 +131,28 @@ orderRouter.get('/:id/track', async (req: Request, res: Response) => {
   const order =
     (await findStoredOrderByIdOrKey(req.params.id)) ||
     serverOrders.find((o) => o.id === req.params.id || o.idempotencyKey === req.params.id);
-  const shipment = getOrCreateShipment(req.params.id);
+
+  if (!order) {
+    res.status(404).json({ success: false, error: 'Order not found.' });
+    return;
+  }
+
+  const shipment = getOrCreateShipment(order.id, {
+    dropLocation: order.deliveryAddress,
+    shippingFee: order.deliveryFee,
+  });
 
   res.json({
     success: true,
-    order: order
-      ? {
-          id: order.id,
-          status: order.status,
-          trackingStep: order.trackingStep,
-          estimatedArrival: order.estimatedArrival,
-          createdAt: order.createdAt,
-          updatedAt: order.updatedAt,
-          storeName: order.storeName,
-        }
-      : null,
+    order: {
+      id: order.id,
+      status: order.status,
+      trackingStep: order.trackingStep,
+      estimatedArrival: order.estimatedArrival,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      storeName: order.storeName,
+    },
     shipment: {
       trackingNumber: shipment.trackingNumber,
       orderId: shipment.orderId,
@@ -381,13 +388,7 @@ orderRouter.post('/:id/reorder', requireFirebaseAuth, async (req: Request, res: 
     return;
   }
 
-  const fallbackOrder = req.body?.fallbackOrder;
-  if (!previous && fallbackOrder?.customerId && fallbackOrder.customerId !== auth.uid && !isPrivilegedRole(auth)) {
-    res.status(403).json({ error: 'Not authorized to reorder this order.' });
-    return;
-  }
-
-  const sourceOrder = previous || fallbackOrder;
+  const sourceOrder = previous;
 
   if (!sourceOrder) {
     res.status(404).json({ error: 'Original order not found for reorder' });
@@ -395,11 +396,20 @@ orderRouter.post('/:id/reorder', requireFirebaseAuth, async (req: Request, res: 
   }
 
   const sourceItems = Array.isArray(sourceOrder.items) ? sourceOrder.items : [];
-  const totals = await calculateAuthoritativeOrderTotals({
-    items: sourceItems,
-    fallbackSubtotal: sourceOrder.subtotal,
-    promoCode: sourceOrder.promoCode
-  });
+  let totals: Awaited<ReturnType<typeof calculateAuthoritativeOrderTotals>>;
+  try {
+    totals = await calculateAuthoritativeOrderTotals({
+      items: sourceItems,
+      fallbackSubtotal: sourceOrder.subtotal,
+      promoCode: sourceOrder.promoCode
+    });
+  } catch (err: any) {
+    if (err?.message === 'AUTHORITATIVE_SKU_NOT_FOUND') {
+      res.status(400).json({ error: 'One or more ordered SKUs could not be verified in the catalog.' });
+      return;
+    }
+    throw err;
+  }
 
   const nextId = createPublicOrderId();
   const nowIso = new Date().toISOString();
@@ -460,28 +470,9 @@ const handleUpdateStatus = async (req: Request, res: Response) => {
   }
 
   const auth = res.locals.auth;
-  let order =
+  const order =
     serverOrders.find((o) => o.id === req.params.id || o.idempotencyKey === req.params.id) ||
     (await findStoredOrderByIdOrKey(req.params.id));
-  let shouldCacheFallbackOrder = false;
-
-  const fallbackOrder = req.body?.fallbackOrder;
-  if (!order && fallbackOrder) {
-    const canHydrateFallback =
-      isPrivilegedRole(auth) ||
-      fallbackOrder.customerId === auth.uid ||
-      isStoreOwnedByUser(fallbackOrder.storeId, auth.uid);
-    if (!canHydrateFallback) {
-      res.status(403).json({ error: 'Not authorized to initialize or update this order status.' });
-      return;
-    }
-    order = {
-      ...fallbackOrder,
-      id: req.params.id,
-      customerId: fallbackOrder.customerId || auth.uid,
-    };
-    shouldCacheFallbackOrder = true;
-  }
 
   if (!order) {
     res.status(404).json({ error: 'Order not found' });
@@ -489,7 +480,7 @@ const handleUpdateStatus = async (req: Request, res: Response) => {
   }
 
   const isAdmin = isPrivilegedRole(auth);
-  const isOwningVendor = isStoreOwnedByUser(order.storeId, auth.uid);
+  const isOwningVendor = await isStoreOwnedByUser(order.storeId, auth.uid);
   const isBuyerConfirmingDelivery =
     order.customerId === auth.uid &&
     targetStatus === 'delivered' &&
@@ -516,8 +507,6 @@ const handleUpdateStatus = async (req: Request, res: Response) => {
     res.status(503).json({ error: 'We could not save the order status. Please try again later.' });
     return;
   }
-
-  if (shouldCacheFallbackOrder) serverOrders.unshift(order);
 
   const shipmentStatus = STATUS_TO_SHIPMENT[targetStatus];
   const shipment = appendShipmentCheckpoint(

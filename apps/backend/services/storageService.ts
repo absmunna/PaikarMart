@@ -4,6 +4,62 @@ import { supabaseAdmin } from '../config/supabaseAdmin.js';
 export const PUBLIC_MEDIA_BUCKET = 'paikarmart-avatars';
 export const PRIVATE_ASSETS_BUCKET = 'paikarmart-kyc-docs';
 
+export function isSafeMediaUrl(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 512) return null;
+  if (trimmed.startsWith('/assets/')) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return trimmed;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function verifyFileMagicBytes(buffer: Buffer | Uint8Array, mimeType: string): boolean {
+  const bytes = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+  if (bytes.byteLength < 4) return false;
+  const normalized = String(mimeType || '').trim().toLowerCase();
+
+  if (normalized === 'image/jpeg') {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (normalized === 'image/png') {
+    return (
+      bytes.byteLength >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+  if (normalized === 'image/gif') {
+    const header = bytes.subarray(0, 6).toString('ascii');
+    return header === 'GIF87a' || header === 'GIF89a';
+  }
+  if (normalized === 'image/webp') {
+    return (
+      bytes.byteLength >= 12 &&
+      bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  if (normalized === 'application/pdf') {
+    return bytes.subarray(0, 5).toString('ascii') === '%PDF-';
+  }
+  return true;
+}
+
 export function sanitizeStorageFilename(originalName: string): string {
   const cleaned = String(originalName || 'file.bin')
     .replace(/[/\\?%*:|"<>]/g, '-')
@@ -39,7 +95,7 @@ export async function ensureStorageBucket(
 
 /**
  * Upload a file buffer to Supabase Storage (Free Tier).
- * Falls back cleanly to a local placeholder path if Supabase Storage is not configured.
+ * Private buckets return a short-lived signed URL rather than an exposed public URL.
  */
 export async function uploadToStorage(
   buffer: Buffer | Uint8Array,
@@ -51,12 +107,30 @@ export async function uploadToStorage(
     return `local-fallback://${bucket}/${storagePath}`;
   }
 
+  const isPrivateBucket = bucket === PRIVATE_ASSETS_BUCKET;
+  await ensureStorageBucket(bucket, !isPrivateBucket, 6 * 1024 * 1024, [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/pdf',
+  ]);
+
   const { data, error } = await supabaseAdmin.storage
     .from(bucket)
     .upload(storagePath, buffer, { contentType: mimeType, upsert: false });
 
   if (error) {
-    throw new Error(`Failed to upload to Supabase Storage: ${error.message}`);
+    throw new Error('Failed to upload file to storage.');
+  }
+
+  if (isPrivateBucket) {
+    const { data: signedData, error: signedErr } = await supabaseAdmin.storage
+      .from(bucket)
+      .createSignedUrl(data.path, 900);
+    if (signedErr || !signedData?.signedUrl) {
+      throw new Error('Failed to generate signed document URL.');
+    }
+    return signedData.signedUrl;
   }
 
   const { data: publicData } = supabaseAdmin.storage

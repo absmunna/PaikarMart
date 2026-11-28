@@ -1,5 +1,5 @@
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
@@ -249,6 +249,28 @@ async function startServer() {
 
     app.use(vite.middlewares);
   }
+
+  // Global error handler returning structured JSON without stack trace leaks
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+    if (err?.message === 'Origin is not allowed by CORS.') {
+      res.status(403).json({ error: 'Origin is not allowed by CORS.' });
+      return;
+    }
+    if (err?.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'Invalid JSON request payload.' });
+      return;
+    }
+    if (err?.type === 'entity.too.large') {
+      res.status(413).json({ error: 'Request payload is too large.' });
+      return;
+    }
+    logger.error('server.unhandled_error', {
+      module: 'server',
+      error: err instanceof Error ? err.message : String(err),
+    });
+    res.status(500).json({ error: 'Internal server error.' });
+  });
 
   app.listen(PORT, '0.0.0.0', () => {
     logger.info('PaikarMart Super App Server started', { module: 'server', port: PORT });

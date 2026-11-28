@@ -45,7 +45,7 @@ export const INITIAL_CONVERSATIONS: Conversation[] = [
       id: 'master_cotton_tshirt_bulk',
       title: '180 GSM Pre-Shrunk Pure Cotton Crewneck T-Shirt',
       price: 2.80,
-      imageUrl: '/src/assets/images/garment_factory_floor_1794253693154.jpg',
+      imageUrl: '/assets/images/garment_factory_floor_1794253693154.jpg',
       isWholesale: true
     }
   },

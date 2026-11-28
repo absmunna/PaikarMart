@@ -72,7 +72,8 @@ router.post('/', requireFirebaseAuth, async (req: any, res: Response) => {
 
     return res.json({ success: true, rfq: newRfq });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message });
+    logger.error('rfq.create_failed', { module: 'rfq', error: err?.message || String(err) });
+    return res.status(500).json({ error: 'Unable to submit RFQ right now.' });
   }
 });
 
@@ -112,7 +113,8 @@ router.post(
 
       return res.json({ success: true, rfq: updated || { ...target, quotes: [...existingQuotes, newQuote], status: 'quoted' } });
     } catch (err: any) {
-      return res.status(500).json({ error: err.message });
+      logger.error('rfq.quote_failed', { module: 'rfq', error: err?.message || String(err) });
+      return res.status(500).json({ error: 'Unable to submit RFQ quote.' });
     }
   }
 );
@@ -174,7 +176,8 @@ router.get(['/predict', '/forecasting/predict'], requireFirebaseAuth, async (_re
       aiSummary: aiAnalysis || 'Deterministic wholesale forecasting model active.'
     });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message });
+    logger.error('rfq.predict_failed', { module: 'rfq', error: err?.message || String(err) });
+    return res.status(500).json({ error: 'Demand forecasting service is temporarily unavailable.' });
   }
 });
 

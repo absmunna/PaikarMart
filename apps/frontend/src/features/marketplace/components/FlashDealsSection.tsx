@@ -167,7 +167,7 @@ export const FlashDealsSection: React.FC<FlashDealsSectionProps> = ({
               className="p-3 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] hover:border-[var(--pm-accent)] transition-all flex gap-3 cursor-pointer group"
             >
               <img
-                src={deal.imageUrl || '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
+                src={deal.imageUrl || '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
                 alt={deal.title}
                 loading="lazy"
                 className="w-20 h-20 rounded-xl object-cover shrink-0 bg-[var(--pm-card)] border border-[var(--pm-border)]"

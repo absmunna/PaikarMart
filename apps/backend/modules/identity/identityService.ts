@@ -5,7 +5,7 @@ import {
   resolveProfileUuidByAuthUid,
   supabaseAdmin,
 } from '../../services/dbService.js';
-import { uploadToStorage } from '../../services/storageService.js';
+import { uploadToStorage, verifyFileMagicBytes } from '../../services/storageService.js';
 import { createUserNotification } from '../notifications/notificationService.js';
 
 const ALLOWED_DOC_TYPES = new Set([
@@ -266,6 +266,10 @@ export const uploadDocument = async (req: Request, res: Response) => {
     res.status(400).json({ error: 'Document size must be between 1 byte and 5MB.' });
     return;
   }
+  if (!verifyFileMagicBytes(buffer, mimeType)) {
+    res.status(400).json({ error: 'Document content does not match the declared file type.' });
+    return;
+  }
 
   const profileUuid = await resolveProfileUuidByAuthUid(uid);
   const storagePath = `users/${uid}/kyc/${id}/${Date.now()}_${fileName}`;
@@ -287,7 +291,7 @@ export const uploadDocument = async (req: Request, res: Response) => {
         return;
       }
 
-      const publicUrl = await uploadToStorage(buffer, storagePath, mimeType, 'paikarmart-kyc-docs');
+      const signedUrl = await uploadToStorage(buffer, storagePath, mimeType, 'paikarmart-kyc-docs');
       const { data, error } = await supabaseAdmin
         .from('identity_documents')
         .insert({
@@ -299,11 +303,11 @@ export const uploadDocument = async (req: Request, res: Response) => {
         .single();
 
       if (!error && data) {
-        res.status(201).json({ success: true, document: data, publicUrl });
+        res.status(201).json({ success: true, document: data, signedUrl, publicUrl: signedUrl });
         return;
       }
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Document upload failed.' });
+    } catch {
+      res.status(500).json({ error: 'Document upload failed.' });
       return;
     }
   }

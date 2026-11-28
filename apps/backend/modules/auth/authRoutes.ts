@@ -3,18 +3,20 @@ import type { Request, Response } from 'express';
 import {
   getFirebaseAdminAuth,
   invalidateAuthProfileCache,
+  isAllowlistedSuperAdminEmail,
   requireFirebaseAuth,
   requireRole,
-  SUPER_ADMIN_EMAILS
 } from '../../middleware/requireFirebaseAuth.js';
 import { getRecentAuditEvents } from '../../middleware/audit.js';
-import { supabaseAdmin } from '../../services/dbService.js';
+import { isUuidString, supabaseAdmin } from '../../services/dbService.js';
 import {
   createSignedAssetUrl,
   ensureStorageBucket,
+  isSafeMediaUrl,
   PRIVATE_ASSETS_BUCKET,
   sanitizeStorageFilename,
-  uploadPublicImageBuffer
+  uploadPublicImageBuffer,
+  verifyFileMagicBytes
 } from '../../services/storageService.js';
 
 export const authRouter = Router();
@@ -128,7 +130,7 @@ authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Respo
     .maybeSingle();
 
   const isSuperAdminEmail = Boolean(
-    (res.locals.auth.email && SUPER_ADMIN_EMAILS.has(String(res.locals.auth.email).toLowerCase())) ||
+    isAllowlistedSuperAdminEmail(res.locals.auth.email, res.locals.auth.emailVerified) ||
     res.locals.auth.role === 'super_admin'
   );
 
@@ -178,11 +180,9 @@ authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Respo
 authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   const uid = res.locals.auth.uid;
-  const tokenEmail = String(res.locals.auth.email || '').trim().slice(0, 160);
-  const bodyEmail = String(req.body?.email || '').trim().slice(0, 160);
-  const email = tokenEmail || bodyEmail;
+  const email = String(res.locals.auth.email || '').trim().slice(0, 160);
   const isSuperAdminEmail = Boolean(
-    (email && SUPER_ADMIN_EMAILS.has(email.toLowerCase())) ||
+    isAllowlistedSuperAdminEmail(res.locals.auth.email, res.locals.auth.emailVerified) ||
     res.locals.auth.role === 'super_admin'
   );
   const name = isSuperAdminEmail && (!req.body?.name || req.body?.name === 'PaikarMart User')
@@ -196,7 +196,7 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
     .replace(/^_+|_+$/g, '')
     .slice(0, 64);
   const handle = rawHandle.length >= 2 ? `@${rawHandle.slice(0, 63)}` : (isSuperAdminEmail ? '@paikarmart' : `@user_${uid.slice(0, 8)}`);
-  const avatarUrl = String(req.body?.avatar || '').trim().slice(0, 512) || null;
+  const avatarUrl = isSafeMediaUrl(req.body?.avatar);
   const location = String(req.body?.location || 'Dhaka, Bangladesh').trim().slice(0, 120);
   const phone = normalizePhoneInput(res.locals.auth.phoneNumber || req.body?.phone);
   const isVerifiedClaim = isSuperAdminEmail || Boolean(res.locals.auth.emailVerified || res.locals.auth.phoneNumber);
@@ -304,6 +304,7 @@ authRouter.post('/addresses', requireFirebaseAuth, async (req: Request, res: Res
 
 authRouter.delete('/addresses/:id', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
+  if (!isUuidString(req.params.id)) { res.status(400).json({ error: 'Invalid address ID.' }); return; }
   const profileId = await profileIdForUid(res.locals.auth.uid);
   if (!profileId) { res.status(404).json({ error: 'Profile not found.' }); return; }
   const result = await supabaseAdmin!.from('saved_addresses').delete().eq('id', req.params.id).eq('profile_id', profileId);
@@ -313,6 +314,7 @@ authRouter.delete('/addresses/:id', requireFirebaseAuth, async (req: Request, re
 
 authRouter.patch('/addresses/:id/default', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
+  if (!isUuidString(req.params.id)) { res.status(400).json({ error: 'Invalid address ID.' }); return; }
   const profileId = await profileIdForUid(res.locals.auth.uid);
   if (!profileId) { res.status(404).json({ error: 'Profile not found.' }); return; }
   await supabaseAdmin!.from('saved_addresses').update({ is_default: false }).eq('profile_id', profileId);
@@ -362,6 +364,10 @@ authRouter.post('/upload-asset', requireFirebaseAuth, async (req: Request, res: 
         ? 'Avatar image must be 2 MB or smaller.'
         : 'KYC document file must be 6 MB or smaller.',
     });
+    return;
+  }
+  if (!verifyFileMagicBytes(fileBuffer, contentType)) {
+    res.status(400).json({ error: 'File contents do not match the declared file format.' });
     return;
   }
 

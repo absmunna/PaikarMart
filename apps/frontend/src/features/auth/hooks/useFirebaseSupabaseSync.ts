@@ -158,7 +158,11 @@ const SUPER_ADMIN_EMAILS = new Set([
    * Reconcile and transform raw backend Supabase data into a typed profile
    */
   const mapRawToSupabaseProfile = useCallback((raw: any, fUser: FirebaseUser): SupabaseUserProfile => {
-    const isSuperAdminEmail = Boolean(fUser.email && SUPER_ADMIN_EMAILS.has(fUser.email.toLowerCase()));
+    const isSuperAdminEmail = Boolean(
+      fUser.emailVerified &&
+      fUser.email &&
+      SUPER_ADMIN_EMAILS.has(fUser.email.toLowerCase())
+    );
     const rawRole = raw?.role as UserRole;
     const resolvedRole: UserRole = isSuperAdminEmail
       ? 'super_admin'
@@ -188,8 +192,8 @@ const SUPER_ADMIN_EMAILS = new Set([
       location: raw?.location || 'Dhaka, Bangladesh',
       phone: raw?.phone || fUser.phoneNumber || null,
       trust_level: isSuperAdminEmail ? 5 : (typeof raw?.trust_level === 'number' ? (raw.trust_level as TrustLevel) : 1),
-      wallet_balance: typeof raw?.wallet_balance === 'number' ? raw.wallet_balance : (isSuperAdminEmail ? 500000 : 0),
-      reward_points: typeof raw?.reward_points === 'number' ? raw.reward_points : (isSuperAdminEmail ? 25000 : 0),
+      wallet_balance: typeof raw?.wallet_balance === 'number' ? raw.wallet_balance : 0,
+      reward_points: typeof raw?.reward_points === 'number' ? raw.reward_points : 0,
       is_verified: isSuperAdminEmail || (raw?.is_verified ?? Boolean(fUser.emailVerified)),
       kyc_status: isSuperAdminEmail ? 'approved' : ((raw?.kyc_status as KycStatus) || 'none'),
       created_at: raw?.created_at,
@@ -296,7 +300,11 @@ const SUPER_ADMIN_EMAILS = new Set([
         if (!rawProfile && confirmedMissing && autoCreateMissing) {
           try {
             logSyncDebug('[useFirebaseSupabaseSync:Fetch] No Supabase profile found. Auto-provisioning profile...');
-            const isSuperAdminEmail = Boolean(userToFetch.email && SUPER_ADMIN_EMAILS.has(userToFetch.email.toLowerCase()));
+            const isSuperAdminEmail = Boolean(
+              userToFetch.emailVerified &&
+              userToFetch.email &&
+              SUPER_ADMIN_EMAILS.has(userToFetch.email.toLowerCase())
+            );
             const initialName = isSuperAdminEmail ? 'PaikarMart' : (userToFetch.displayName || 'PaikarMart User');
             const initialHandle = isSuperAdminEmail ? '@paikarmart' : (userToFetch.email ? `@${userToFetch.email.split('@')[0]}` : `@user_${uid.slice(0, 6)}`);
             const initialAvatar = userToFetch.photoURL || undefined;

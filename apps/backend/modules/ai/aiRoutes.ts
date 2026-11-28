@@ -30,7 +30,6 @@ aiRouter.post('/chat', requireFirebaseAuth, async (req: Request, res: Response) 
     logger.error('ai.chat_failed', { module: 'ai', error: error?.message || String(error) });
     return res.status(500).json({ 
       error: 'Failed to generate response.',
-      details: error.message 
     });
   }
 });
@@ -49,7 +48,6 @@ aiRouter.post('/search-grounding', requireFirebaseAuth, async (req: Request, res
     logger.error('ai.search_grounding_failed', { module: 'ai', error: error?.message || String(error) });
     return res.status(500).json({ 
       error: 'Search grounding failed.',
-      details: error.message 
     });
   }
 });
@@ -68,7 +66,6 @@ aiRouter.post('/maps-grounding', requireFirebaseAuth, async (req: Request, res: 
     logger.error('ai.maps_grounding_failed', { module: 'ai', error: error?.message || String(error) });
     return res.status(500).json({ 
       error: 'Maps grounding failed.',
-      details: error.message 
     });
   }
 });
@@ -87,7 +84,6 @@ aiRouter.post('/transcribe', requireFirebaseAuth, async (req: Request, res: Resp
     logger.error('ai.transcribe_failed', { module: 'ai', error: error?.message || String(error) });
     return res.status(500).json({ 
       error: 'Audio transcription failed.',
-      details: error.message 
     });
   }
 });

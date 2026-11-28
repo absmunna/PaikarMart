@@ -4,6 +4,8 @@ const SKIP_BINARY_KEYS = new Set([
   'base64Audio',
   'photoDataUrl',
   'signatureDataUrl',
+  'dataBase64',
+  'previewDataUrl',
   'rawBody',
 ]);
 
@@ -11,7 +13,8 @@ function sanitizeString(value: string): string {
   return value
     .replace(/\0/g, '')
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/javascript\s*:/gi, '');
+    .replace(/(javascript|vbscript)\s*:/gi, '')
+    .replace(/data\s*:\s*text\/html/gi, '');
 }
 
 function sanitizeValue(input: unknown, keyName?: string, depth = 0): unknown {

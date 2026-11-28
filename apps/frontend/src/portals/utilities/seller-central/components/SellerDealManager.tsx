@@ -228,7 +228,7 @@ export const SellerDealManager: React.FC<SellerDealManagerProps> = ({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <img
-                  src={deal.imageUrl || '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
+                  src={deal.imageUrl || '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
                   alt={deal.title}
                   className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[var(--pm-border)]"
                 />

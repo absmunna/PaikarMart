@@ -421,11 +421,28 @@ export async function createPersistentEscrowHold(params: {
     throw new Error('ORDER_OR_PROFILE_NOT_FOUND');
   }
 
+  const { data: orderRow, error: orderLookupErr } = await supabaseAdmin
+    .from('orders')
+    .select('id, customer_id, total')
+    .eq('id', orderUuid)
+    .maybeSingle();
+
+  if (orderLookupErr || !orderRow) {
+    throw new Error('ORDER_OR_PROFILE_NOT_FOUND');
+  }
+  if (String(orderRow.customer_id) !== buyerUuid) {
+    throw new Error('FORBIDDEN');
+  }
+  const authoritativeTotal = Number(orderRow.total ?? 0);
+  if (authoritativeTotal > 0 && Math.abs(authoritativeTotal - amount) > 0.01) {
+    throw new Error('INVALID_ESCROW_PARAMS');
+  }
+
   let vendorUuid: string | null = await resolveProfileUuidByAuthUid(params.vendorAuthUidOrProfileId);
   if (!vendorUuid && /^[0-9a-f-]{36}$/i.test(params.vendorAuthUidOrProfileId)) {
     vendorUuid = params.vendorAuthUidOrProfileId;
   }
-  if (!vendorUuid) {
+  if (!vendorUuid || vendorUuid === buyerUuid) {
     throw new Error('VENDOR_NOT_FOUND');
   }
 
@@ -495,6 +512,12 @@ export async function createPersistentEscrowHold(params: {
     .single();
 
   if (escErr || !escrowRow) {
+    // Compensating refund if escrow insert failed after balance debit
+    await supabaseAdmin
+      .from('profiles')
+      .update({ wallet_balance: currentBalance, updated_at: new Date().toISOString() })
+      .eq('id', buyerUuid)
+      .eq('wallet_balance', nextBalance);
     throw new Error('ESCROW_CREATE_FAILED');
   }
 

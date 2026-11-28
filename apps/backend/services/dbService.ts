@@ -161,6 +161,9 @@ export function mapDbOrderRow(row: Record<string, any>, resolvedCustomerAuthUid?
 }
 
 export async function getStoredOrders(fallbackOrders: any[], authUid?: string, isPrivileged = false) {
+  if (!isPrivileged && !authUid) {
+    return [];
+  }
   const client = supabaseAdmin || supabase;
   if (client) {
     try {

@@ -1105,14 +1105,21 @@ create policy "Product Q&A threads are publicly readable"
 
 create policy "Authenticated users can submit product questions"
   on public.product_questions for insert
-  with check (author_id = public.current_profile_id()::text or auth.uid() is not null);
+  with check (author_id = public.current_profile_id()::text);
 
-create policy "Vendors and admins can answer product questions"
+create policy "Store owners and admins can answer product questions"
   on public.product_questions for update
   using (
-    public.has_role('vendor')
+    public.has_role('moderator')
     or public.has_role('admin')
     or public.has_role('super_admin')
+    or exists (
+      select 1
+      from public.seller_listings sl
+      join public.stores s on s.id = sl.store_id
+      where (sl.id::text = product_questions.product_id or sl.master_product_id::text = product_questions.product_id)
+        and s.owner_id = public.current_profile_id()
+    )
   );
 
 create policy "Customers and admins can view their own prescription uploads"
@@ -1127,7 +1134,6 @@ create policy "Customers can submit prescription or grocery list uploads"
   on public.prescription_uploads for insert
   with check (
     customer_id = public.current_profile_id()::text
-    or auth.uid() is not null
   );
 
 -- ------------------------------------------------------------------------------
@@ -1139,12 +1145,17 @@ create policy "Shoppers and guests can log engagement analytics events"
     event_type in ('product_view', 'cart_add', 'search_query', 'buy_now')
   );
 
-create policy "Vendors and admins can view engagement analytics insights"
+create policy "Store owners and admins can view engagement analytics insights"
   on public.analytics for select
   using (
-    public.has_role('vendor')
-    or public.has_role('admin')
+    public.has_role('admin')
     or public.has_role('super_admin')
+    or exists (
+      select 1
+      from public.stores s
+      where s.id::text = analytics.store_id
+        and s.owner_id = public.current_profile_id()
+    )
   );
 
 -- ==============================================================================

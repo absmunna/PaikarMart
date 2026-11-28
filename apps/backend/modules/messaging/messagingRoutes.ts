@@ -8,6 +8,7 @@ import {
 } from '../ai/aiServices.js';
 import { isPrivilegedRole, requireFirebaseAuth, type VerifiedFirebaseAuth } from '../../middleware/requireFirebaseAuth.js';
 import { supabaseAdmin } from '../../services/dbService.js';
+import { isSafeMediaUrl } from '../../services/storageService.js';
 import { logger } from '../../services/logger.js';
 
 export const messagingRouter = Router();
@@ -254,7 +255,7 @@ messagingRouter.get('/conversations', async (_req: Request, res: Response) => {
     if (canAccessConversation(c, auth)) visibleMap.set(c.id, c);
   }
 
-  if (supabaseAdmin) {
+  if (supabaseAdmin && /^[a-zA-Z0-9_-]{1,128}$/.test(auth.uid)) {
     try {
       let query = supabaseAdmin.from('conversations').select('*').order('updated_at', { ascending: false }).limit(50);
       if (!isPrivilegedRole(auth)) {
@@ -290,7 +291,12 @@ messagingRouter.get('/thread/:conversationId', async (req: Request, res: Respons
     }
   }
 
-  if (conv && !canAccessConversation(conv, auth)) {
+  if (!conv) {
+    res.status(404).json({ success: false, error: 'Conversation not found.' });
+    return;
+  }
+
+  if (!canAccessConversation(conv, auth)) {
     res.status(403).json({ success: false, error: 'Forbidden: Not authorized to view this conversation.' });
     return;
   }
@@ -312,9 +318,7 @@ messagingRouter.get('/thread/:conversationId', async (req: Request, res: Respons
     }
   }
 
-  if (conv) {
-    conv.unreadCount = 0;
-  }
+  conv.unreadCount = 0;
 
   res.json({ success: true, conversationId, messages });
 });
@@ -405,30 +409,41 @@ messagingRouter.post('/send', async (req: Request, res: Response) => {
     quoteOffer,
     productContext,
     vendorName,
-    senderName = 'PaikarMart User',
-    senderAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&h=150&q=80',
+    senderName: rawSenderName,
+    senderAvatar: rawSenderAvatar,
     role = 'general',
     history = []
   } = req.body;
   const auth = res.locals.auth as VerifiedFirebaseAuth;
   const senderId = auth.uid;
+  const senderName = String(rawSenderName || auth.email?.split('@')[0] || 'PaikarMart User').trim().slice(0, 80);
+  const senderAvatar =
+    isSafeMediaUrl(rawSenderAvatar) ||
+    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&h=150&q=80';
 
-  let activeConvId = conversationId;
+  let activeConvId = typeof conversationId === 'string' ? conversationId.trim() : '';
 
   if (activeConvId) {
     let existingConv = conversations.find((c) => c.id === activeConvId);
     if (!existingConv && supabaseAdmin) {
       const { data } = await supabaseAdmin.from('conversations').select('*').eq('id', activeConvId).maybeSingle();
-      if (data) existingConv = mapDbConversation(data);
+      if (data) {
+        existingConv = mapDbConversation(data);
+        conversations.unshift(existingConv);
+      }
     }
-    if (existingConv && !canAccessConversation(existingConv, auth)) {
+    if (!existingConv) {
+      res.status(404).json({ success: false, error: 'Conversation not found.' });
+      return;
+    }
+    if (!canAccessConversation(existingConv, auth)) {
       res.status(403).json({ success: false, error: 'Forbidden: Not authorized to post to this conversation.' });
       return;
     }
   }
 
   if (!activeConvId) {
-    const targetName = vendorName || 'Vendor Support';
+    const targetName = String(vendorName || 'Vendor Support').trim().slice(0, 120);
     activeConvId = `conv_${Date.now()}`;
     const newConv = {
       id: activeConvId,
@@ -455,7 +470,7 @@ messagingRouter.post('/send', async (req: Request, res: Response) => {
     senderId,
     senderName,
     senderAvatar,
-    text: text || '',
+    text: String(text || '').slice(0, 4000),
     timestamp,
     isRead: true,
     quoteOffer: quoteOffer || undefined
@@ -541,7 +556,14 @@ messagingRouter.post('/ai-copilot', async (req: Request, res: Response) => {
     };
 
     const auth = res.locals.auth as VerifiedFirebaseAuth;
-    const conv = conversationId ? conversations.find(c => c.id === conversationId) : undefined;
+    let conv = conversationId ? conversations.find((c) => c.id === conversationId) : undefined;
+    if (conversationId && !conv && supabaseAdmin) {
+      const { data } = await supabaseAdmin.from('conversations').select('*').eq('id', conversationId).maybeSingle();
+      if (data) conv = mapDbConversation(data);
+    }
+    if (conversationId && !conv) {
+      return res.status(404).json({ success: false, error: 'Conversation not found.' });
+    }
     if (conv && !canAccessConversation(conv, auth)) {
       return res.status(403).json({ success: false, error: 'Forbidden: Not authorized to access this conversation.' });
     }
@@ -566,7 +588,6 @@ messagingRouter.post('/ai-copilot', async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       error: 'AI Co-Pilot analysis failed.',
-      details: error.message
     });
   }
 });
@@ -575,14 +596,21 @@ messagingRouter.post('/ai-copilot', async (req: Request, res: Response) => {
 messagingRouter.patch('/quote/:messageId', (req: Request, res: Response) => {
   const auth = res.locals.auth as VerifiedFirebaseAuth;
   const { messageId } = req.params;
-  const { conversationId, status } = req.body;
+  const { conversationId, status } = req.body || {};
+
+  if (!conversationId || typeof conversationId !== 'string') {
+    return res.status(400).json({ success: false, error: 'conversationId is required.' });
+  }
 
   if (!['accepted', 'declined'].includes(status)) {
     return res.status(400).json({ success: false, error: 'Invalid quote status.' });
   }
 
   const conv = conversations.find((c) => c.id === conversationId);
-  if (conv && !canAccessConversation(conv, auth)) {
+  if (!conv) {
+    return res.status(404).json({ success: false, error: 'Conversation not found.' });
+  }
+  if (!canAccessConversation(conv, auth)) {
     return res.status(403).json({ success: false, error: 'Forbidden: Not authorized to modify this quote.' });
   }
 
@@ -599,6 +627,10 @@ messagingRouter.patch('/quote/:messageId', (req: Request, res: Response) => {
     }
     return m;
   });
+
+  if (!updatedMessage) {
+    return res.status(404).json({ success: false, error: 'Quote message not found.' });
+  }
 
   res.json({ success: true, updatedMessage });
 });

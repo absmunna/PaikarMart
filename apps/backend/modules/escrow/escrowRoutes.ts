@@ -81,6 +81,10 @@ escrowRouter.post('/hold', async (req: Request, res: Response) => {
       financeUnavailable(req, res);
       return;
     }
+    if (code === 'FORBIDDEN') {
+      res.status(403).json({ error: 'Not authorized to lock escrow for this order.' });
+      return;
+    }
     if (code === 'ORDER_OR_PROFILE_NOT_FOUND' || code === 'VENDOR_NOT_FOUND') {
       res.status(404).json({ error: code });
       return;

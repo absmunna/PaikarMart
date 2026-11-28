@@ -305,14 +305,14 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
                     <img
                       src={
                         product.imageUrl ||
-                        '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'
+                        '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'
                       }
                       alt={product.title}
                       referrerPolicy="no-referrer"
                       loading="lazy"
                       onError={(event) => {
                         event.currentTarget.src =
-                          '/src/assets/images/paikarmart_fresh_grocery_1794489814176.jpg';
+                          '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg';
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />

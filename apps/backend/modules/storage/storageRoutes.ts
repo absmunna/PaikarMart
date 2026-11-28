@@ -8,6 +8,7 @@ import {
   deleteFromStorage,
   uploadPrivateDigitalBuffer,
   uploadPublicImageBuffer,
+  verifyFileMagicBytes,
 } from '../../services/storageService.js';
 
 export const storageRouter = Router();
@@ -153,6 +154,10 @@ const handleImageUpload = async (req: Request, res: Response) => {
     res.status(413).json({ error: 'Image size exceeds the 2 MB limit.' });
     return;
   }
+  if (!verifyFileMagicBytes(buffer, contentType)) {
+    res.status(400).json({ error: 'Uploaded image content does not match the declared format.' });
+    return;
+  }
 
   const rawPurpose = String(req.body?.purpose || 'images').trim().toLowerCase();
   const purpose = ALLOWED_PURPOSES.has(rawPurpose) ? rawPurpose : 'images';
@@ -187,8 +192,8 @@ const handleImageUpload = async (req: Request, res: Response) => {
       success: true,
       file: saved,
     });
-  } catch (err: any) {
-    res.status(502).json({ error: err?.message || 'Failed to store uploaded image.' });
+  } catch {
+    res.status(502).json({ error: 'Failed to store uploaded image.' });
   }
 };
 
@@ -216,6 +221,10 @@ storageRouter.post(
     }
     if (buffer.byteLength > MAX_DIGITAL_BYTES) {
       res.status(413).json({ error: 'Digital asset exceeds the 15 MB limit.' });
+      return;
+    }
+    if (!verifyFileMagicBytes(buffer, contentType)) {
+      res.status(400).json({ error: 'Uploaded file contents do not match the declared format.' });
       return;
     }
 
@@ -253,8 +262,8 @@ storageRouter.post(
           url: null,
         },
       });
-    } catch (err: any) {
-      res.status(502).json({ error: err?.message || 'Failed to store private digital asset.' });
+    } catch {
+      res.status(502).json({ error: 'Failed to store private digital asset.' });
     }
   }
 );
@@ -289,8 +298,8 @@ storageRouter.get('/file/:id/signed-url', requireFirebaseAuth, async (req: Reque
       fileName: file.originalName,
       ...signed,
     });
-  } catch (err: any) {
-    res.status(502).json({ error: err?.message || 'Unable to generate signed download URL.' });
+  } catch {
+    res.status(502).json({ error: 'Unable to generate signed download URL.' });
   }
 });
 

@@ -699,6 +699,13 @@ retailRouter.post('/prescriptions', optionalFirebaseAuth, async (req: Request, r
     return;
   }
 
+  const safePreviewDataUrl =
+    previewDataUrl &&
+    previewDataUrl.length < 1_500_000 &&
+    /^data:(image\/(jpeg|jpg|png|webp)|application\/pdf);base64,[a-z0-9+/=]+$/i.test(previewDataUrl.trim())
+      ? previewDataUrl.trim()
+      : undefined;
+
   const prefix = orderType === 'pharmacy_rx' ? 'RX' : 'LST';
   const id = `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
   const orderId = `ORD-${prefix}-${Math.floor(10000 + Math.random() * 90000)}`;
@@ -716,7 +723,7 @@ retailRouter.post('/prescriptions', optionalFirebaseAuth, async (req: Request, r
     fileName,
     mimeType,
     fileSizeBytes,
-    previewDataUrl: previewDataUrl && previewDataUrl.length < 1_500_000 ? previewDataUrl : undefined,
+    previewDataUrl: safePreviewDataUrl,
     status: orderType === 'pharmacy_rx' ? 'pharmacist_review' : 'submitted',
     createdAt: new Date().toISOString(),
   };
