@@ -1,26 +1,32 @@
 services:
-  # Render Free Web Service for Node.js Express Backend (Zero Billing Required)
+  # Render Free Web Service — Node Express API (no billing card required)
   - type: web
     name: paikarmart-backend
-    env: node
+    runtime: node
     plan: free
     healthCheckPath: /api/health
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --legacy-peer-deps && npm run build:server
     startCommand: node server.js
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
+      - key: FIREBASE_PROJECT_ID
+        value: gen-lang-client-0609196204
+      - key: PAYMENT_SANDBOX_MODE
+        value: "false"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: FIREBASE_PROJECT_ID
-        value: gen-lang-client-0609196204
+      - key: DATABASE_URL
+        sync: false
       - key: CORS_ORIGINS
+        sync: false
+      - key: APP_URL
         sync: false
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false

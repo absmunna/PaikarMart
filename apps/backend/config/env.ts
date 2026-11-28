@@ -13,6 +13,26 @@ export const backendEnv = {
   courierWebhookSecret: process.env.COURIER_WEBHOOK_SECRET || '',
 };
 
+/** Log non-secret configuration gaps once at boot (production). */
+export function assertProductionConfig(): string[] {
+  const warnings: string[] = [];
+  if (!backendEnv.isProduction) return warnings;
+
+  if (!backendEnv.corsOriginsRaw) {
+    warnings.push('CORS_ORIGINS / APP_URL is empty — browser calls from Vercel may be blocked.');
+  }
+  if (!backendEnv.supabaseUrl || !backendEnv.supabaseServiceRoleKey) {
+    warnings.push('Supabase admin not fully configured — SQL/storage features degrade.');
+  }
+  if (!backendEnv.paymentWebhookSecret) {
+    warnings.push('PAYMENT_WEBHOOK_SECRET missing — persistent payment webhooks disabled.');
+  }
+  if (process.env.PAYMENT_SANDBOX_MODE === 'true') {
+    warnings.push('PAYMENT_SANDBOX_MODE=true in production is unsafe; force-disabled by isPaymentSandboxAllowed().');
+  }
+  return warnings;
+}
+
 export function getConfiguredCorsOrigins(): Set<string> {
   return new Set(
     backendEnv.corsOriginsRaw
@@ -34,6 +54,7 @@ export function isCourierWebhookConfigured(): boolean {
   return Boolean(backendEnv.courierWebhookSecret);
 }
 
+/** Never allow payment sandbox in production. */
 export function isPaymentSandboxAllowed(): boolean {
   if (process.env.NODE_ENV === 'production') return false;
   if (process.env.PAYMENT_SANDBOX_MODE === 'true') return true;
@@ -61,4 +82,3 @@ export function isNagadConfigured(): boolean {
 export function isSslcommerzConfigured(): boolean {
   return Boolean(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWORD);
 }
-

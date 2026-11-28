@@ -9,7 +9,8 @@ import {
   getConfiguredCorsOrigins,
   isCourierWebhookConfigured,
   isLiveDatabaseConfigured,
-  isPersistentFinanceEnabled
+  isPersistentFinanceEnabled,
+  assertProductionConfig,
 } from './config/env.js';
 import { aiRouter } from './modules/ai/aiRoutes.js';
 import { messagingRouter } from './modules/messaging/messagingRoutes.js';
@@ -43,13 +44,12 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = backendEnv.port;
 
-// Trust first proxy hop (Render / Cloud Run / AI Studio reverse proxy) for accurate rate-limiting IP resolution
+// Trust first proxy hop (Render / Cloud Run reverse proxy) for accurate rate-limiting IP resolution
 app.set('trust proxy', 1);
 
-// Iframe-safe hardened security headers (intentionally omits X-Frame-Options to preserve AI Studio preview iframe)
+// Hardened security headers (no restrictive frame-ancestors so AI Studio preview still works in dev)
 app.use(securityHeadersMiddleware);
 
-// Restrict browser API access to configured app origins, same-host requests, and local development.
 const configuredOrigins = getConfiguredCorsOrigins();
 
 app.use((req, res, next) => {
@@ -59,8 +59,8 @@ app.use((req, res, next) => {
       const isLocalDevelopment = Boolean(origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
       const isSameHost = Boolean(
         origin &&
-        reqHost &&
-        (origin === `https://${reqHost}` || origin === `http://${reqHost}`)
+          reqHost &&
+          (origin === `https://${reqHost}` || origin === `http://${reqHost}`)
       );
       if (!origin || isLocalDevelopment || isSameHost || configuredOrigins.has(origin)) {
         callback(null, true);
@@ -77,8 +77,8 @@ app.use((req, res, next) => {
       'X-Payment-Signature',
       'X-Webhook-Signature',
       'X-Courier-Secret',
-      'X-Payment-Secret'
-    ]
+      'X-Payment-Secret',
+    ],
   });
   corsMiddleware(req, res, next);
 });
@@ -88,23 +88,21 @@ app.use(
     limit: '10mb',
     verify: (req, _res, buf) => {
       (req as Request & { rawBody?: Buffer }).rawBody = buf;
-    }
+    },
   })
 );
 
-// Static serving for frontend assets referenced via /src/assets/
 const assetCandidates = [
   path.resolve(__dirname, 'apps/frontend/src/assets'),
   path.resolve(__dirname, '../frontend/src/assets'),
   path.resolve(process.cwd(), 'apps/frontend/src/assets'),
-  path.resolve(process.cwd(), 'src/assets')
+  path.resolve(process.cwd(), 'src/assets'),
 ];
 const assetPath = assetCandidates.find((c) => fs.existsSync(c));
 if (assetPath) {
   app.use('/src/assets', express.static(assetPath));
 }
 
-// Sanitize JSON/query inputs, audit security/mutation routes, and apply tiered rate limits across API routes
 app.use('/api', sanitizeApiInputs);
 app.use('/api', auditMiddleware);
 app.use('/api', generalRateLimiter);
@@ -128,7 +126,7 @@ app.use('/api/forecasting', rfqRouter);
 app.use('/api/identity', identityRouter);
 app.use('/api/storage', storageRouter);
 
-// Versioned /api/v1/* aliases for seamless compatibility with PaikarMart-web production clients
+// Versioned aliases for PaikarMart-web clients
 app.use('/api/v1/ai', aiRateLimiter, aiRouter);
 app.use('/api/v1/messages', messagingRouter);
 app.use('/api/v1/wholesale', wholesaleRouter);
@@ -151,16 +149,16 @@ app.use('/api/v1/storage', storageRouter);
 app.use('/api/feed', socialRouter);
 app.use('/api/v1/feed', socialRouter);
 
-// REST API Endpoints
 const handleHealthCheck = async (_req: Request, res: Response) => {
   const dbStatus = await checkDatabaseConnection();
+  const configWarnings = assertProductionConfig();
 
   res.json({
     status: 'ok',
     version: '1.7.0',
     environment: process.env.NODE_ENV || 'development',
     architecture: {
-      backend: 'Render / Cloud Run Web Service (Node.js/Express)',
+      backend: 'Render Web Service (Node.js/Express)',
       database: dbStatus,
       prismaConfigured: Boolean(process.env.DATABASE_URL),
       supabaseAdminConfigured: Boolean(supabaseAdmin) && isLiveDatabaseConfigured(),
@@ -169,36 +167,43 @@ const handleHealthCheck = async (_req: Request, res: Response) => {
       firebaseProject: resolveFirebaseProjectId() || backendEnv.firebaseProjectId,
       storageBackend: supabaseAdmin ? 'Supabase Storage (Signed Assets)' : 'Filename Fallback (No Cloud Bucket)',
       auth: 'Firebase Authentication (Spark Free Tier)',
-      frontend: 'Vercel (Vite React SPA)'
-    }
+      frontend: 'Vercel (Vite React SPA)',
+      firebaseHostingRequired: false,
+    },
+    configWarnings,
   });
 };
 
 app.get(['/api/health', '/api/v1/health'], handleHealthCheck);
 
 async function startServer() {
+  const bootWarnings = assertProductionConfig();
+  for (const w of bootWarnings) {
+    logger.info(`[config] ${w}`, { module: 'server' });
+  }
+
   if (process.env.NODE_ENV === 'production') {
-    // Resolve frontend dist whether executed from root bundled `server.js` or `apps/backend/server.ts`
     const distCandidates = [
       path.resolve(__dirname, 'apps/frontend/dist'),
       path.resolve(__dirname, '../frontend/dist'),
-      path.resolve(process.cwd(), 'apps/frontend/dist')
+      path.resolve(process.cwd(), 'apps/frontend/dist'),
     ];
     const distPath = distCandidates.find((candidate) => fs.existsSync(candidate)) || distCandidates[0];
-    app.use(express.static(distPath));
-    app.get('*', (req: Request, res: Response) => {
-      if (req.path.startsWith('/api/')) {
-        res.status(404).json({ error: 'API route not found.' });
-        return;
-      }
-      res.sendFile(path.resolve(distPath, 'index.html'));
-    });
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.get('*', (req: Request, res: Response) => {
+        if (req.path.startsWith('/api/')) {
+          res.status(404).json({ error: 'API route not found.' });
+          return;
+        }
+        res.sendFile(path.resolve(distPath, 'index.html'));
+      });
+    }
   } else {
-    // Vite Dev Server middleware for local preview
     const frontendCandidates = [
       path.resolve(__dirname, '../frontend'),
       path.resolve(__dirname, 'apps/frontend'),
-      path.resolve(process.cwd(), 'apps/frontend')
+      path.resolve(process.cwd(), 'apps/frontend'),
     ];
     const frontendRoot = frontendCandidates.find((c) => fs.existsSync(c)) || frontendCandidates[0];
     const configFile = path.resolve(frontendRoot, 'vite.config.ts');
@@ -217,7 +222,6 @@ async function startServer() {
       appType: 'spa',
     });
 
-    // Prevent Vite 8 @vite/client from opening a WebSocket (e.g. port 24678) when HMR/WS is disabled
     app.use(async (req: Request, res: Response, next) => {
       if (req.method === 'GET' && req.path === '/@vite/client') {
         try {
@@ -237,7 +241,7 @@ async function startServer() {
             return;
           }
         } catch {
-          // Fall through to Vite middleware if transformRequest fails
+          // Fall through
         }
       }
       next();
