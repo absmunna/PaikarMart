@@ -126,7 +126,7 @@ app.use('/api/forecasting', rfqRouter);
 app.use('/api/identity', identityRouter);
 app.use('/api/storage', storageRouter);
 
-// Versioned aliases for PaikarMart-web clients
+// Versioned /api/v1/* aliases for SPA and external API clients
 app.use('/api/v1/ai', aiRateLimiter, aiRouter);
 app.use('/api/v1/messages', messagingRouter);
 app.use('/api/v1/wholesale', wholesaleRouter);
