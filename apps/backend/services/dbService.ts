@@ -1,11 +1,153 @@
 import { supabase, supabaseAdmin } from '../config/supabaseAdmin.js';
+import { isSafeMediaUrl } from './storageService.js';
 
 export { supabase, supabaseAdmin };
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuidString(value?: string | null): boolean {
   return Boolean(value && UUID_REGEX.test(value.trim()));
+}
+
+function isMissingColumnError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const msg = String(error.message || '').toLowerCase();
+  return (
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    msg.includes('schema cache') ||
+    (msg.includes('column') && msg.includes('does not exist'))
+  );
+}
+
+export function mapDbPostTypeToFrontend(raw?: string | null): 'regular' | 'demand' | 'sale' | 'story' | 'offer_promo' {
+  switch (String(raw || '').toLowerCase()) {
+    case 'demand':
+    case 'demand_post':
+      return 'demand';
+    case 'story':
+      return 'story';
+    case 'offer_promo':
+      return 'offer_promo';
+    case 'sale':
+      return 'sale';
+    default:
+      return 'regular';
+  }
+}
+
+export function mapFrontendPostTypeToDb(raw?: string | null): 'general' | 'story' | 'offer_promo' | 'demand_post' | 'reel' {
+  switch (String(raw || '').toLowerCase()) {
+    case 'demand':
+    case 'demand_post':
+      return 'demand_post';
+    case 'story':
+      return 'story';
+    case 'offer_promo':
+    case 'sale':
+      return 'offer_promo';
+    case 'reel':
+      return 'reel';
+    default:
+      return 'general';
+  }
+}
+
+export function computePostExpiresAt(postType?: string | null, baseTimeIso?: string): string | undefined {
+  const baseMs = baseTimeIso ? Date.parse(baseTimeIso) : Date.now();
+  const safeBaseMs = Number.isNaN(baseMs) ? Date.now() : baseMs;
+  const normalized = String(postType || '').toLowerCase();
+  if (normalized === 'story') {
+    return new Date(safeBaseMs + 24 * 60 * 60 * 1000).toISOString();
+  }
+  if (normalized === 'demand' || normalized === 'demand_post') {
+    return new Date(safeBaseMs + 48 * 60 * 60 * 1000).toISOString();
+  }
+  if (normalized === 'offer_promo' || normalized === 'sale') {
+    return new Date(safeBaseMs + 72 * 60 * 60 * 1000).toISOString();
+  }
+  return undefined;
+}
+
+function formatRelativeTimestamp(rawDate?: string | null): string {
+  if (!rawDate) return 'Just now';
+  const parsed = Date.parse(rawDate);
+  if (Number.isNaN(parsed)) return String(rawDate);
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - parsed) / 1000));
+  if (diffSeconds < 60) return 'Just now';
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(parsed).toLocaleDateString();
+}
+
+export function mapDbFeedPostRow(row: Record<string, any>) {
+  const author = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles || row.author;
+  const product = Array.isArray(row.products) ? row.products[0] : row.products || row.tagged_product;
+  const productStore = product
+    ? Array.isArray(product.stores)
+      ? product.stores[0]
+      : product.stores || product.store
+    : null;
+
+  const createdAt = String(row.created_at || new Date().toISOString());
+  const postType = mapDbPostTypeToFrontend(row.post_type || row.postType);
+  const expiresAt = row.expires_at
+    ? String(row.expires_at)
+    : computePostExpiresAt(postType, createdAt);
+
+  return {
+    id: String(row.id),
+    authorId: String(author?.auth_uid || row.author_id || 'paikarmart_member'),
+    authorName: String(author?.name || author?.full_name || row.author_name || 'PaikarMart Member'),
+    authorHandle: author?.handle ? String(author.handle) : undefined,
+    authorAvatar:
+      isSafeMediaUrl(author?.avatar_url) ||
+      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&h=150&q=80',
+    authorVerified: Boolean(author?.is_verified),
+    timestamp: formatRelativeTimestamp(createdAt),
+    createdAt,
+    ...(expiresAt ? { expiresAt } : {}),
+    content: String(row.content || ''),
+    mediaUrl: isSafeMediaUrl(row.media_url) || undefined,
+    postType,
+    citizenCategory: (row.citizen_category || 'general') as
+      | 'general'
+      | 'homemade'
+      | 'bid'
+      | 'property_rent'
+      | 'used_goods',
+    aiSafetyVerified: String(row.ai_safety_status || 'safe') !== 'high_risk_flagged',
+    aiRiskAssessment: (row.ai_safety_status === 'high_risk_flagged' || row.ai_safety_status === 'low_risk'
+      ? row.ai_safety_status
+      : 'safe') as 'safe' | 'low_risk' | 'high_risk_flagged',
+    taggedProduct: product
+      ? {
+          id: String(product.id),
+          title: String(product.title || 'Featured Product'),
+          price: Number(product.price ?? 0),
+          image:
+            isSafeMediaUrl(product.image_url) ||
+            'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80',
+          category: String(product.category || 'retail'),
+          storeName: String(productStore?.store_name || 'PaikarMart Store'),
+          storeHandle: productStore?.handle ? String(productStore.handle) : undefined,
+          type: (product.type || 'retail') as 'retail' | 'wholesale' | 'food' | 'service' | 'rides' | 'grocery',
+        }
+      : undefined,
+    reactionsCount: {
+      like: Number(row.likes_count ?? 0),
+      love: 0,
+      care: 0,
+    },
+    sharesCount: Number(row.shares_count ?? 0),
+    comments: [],
+    isSponsored: Boolean(row.is_sponsored),
+    adNetwork: row.ad_network || undefined,
+  };
 }
 
 export async function checkDatabaseConnection(): Promise<string> {
@@ -28,16 +170,172 @@ export async function checkDatabaseConnection(): Promise<string> {
   }
 }
 
+const FEED_JOIN_SELECT = `
+  *,
+  profiles:author_id (*),
+  products:tagged_product_id (
+    id,
+    title,
+    price,
+    image_url,
+    category,
+    type,
+    stores:store_id (
+      store_name,
+      handle
+    )
+  )
+`;
+
+async function hydrateAuthorsFromPublicView(
+  client: NonNullable<typeof supabase>,
+  rows: any[]
+): Promise<Map<string, any>> {
+  const authorIds = Array.from(new Set(rows.map((r) => r.author_id).filter(isUuidString)));
+  const profileMap = new Map<string, any>();
+  if (authorIds.length === 0) return profileMap;
+
+  const { data: privProfiles } = await client
+    .from('profiles')
+    .select('*')
+    .in('id', authorIds);
+  for (const prof of privProfiles || []) {
+    profileMap.set(String(prof.id), prof);
+  }
+
+  let missingIds = authorIds.filter((id) => !profileMap.has(id));
+  if (missingIds.length > 0) {
+    const { data: publicProfiles } = await client
+      .from('public_handle_profiles')
+      .select('id, name, handle, avatar_url, is_verified')
+      .in('id', missingIds);
+    for (const pub of publicProfiles || []) {
+      profileMap.set(String(pub.id), pub);
+    }
+  }
+
+  missingIds = authorIds.filter((id) => !profileMap.has(id));
+  if (missingIds.length > 0) {
+    const { data: ownerStores } = await client
+      .from('stores')
+      .select('owner_id, store_name, handle, banner_url, is_verified')
+      .in('owner_id', missingIds);
+    for (const st of ownerStores || []) {
+      if (st.owner_id && !profileMap.has(String(st.owner_id))) {
+        profileMap.set(String(st.owner_id), {
+          id: st.owner_id,
+          name: st.store_name,
+          handle: st.handle,
+          avatar_url: st.banner_url,
+          is_verified: st.is_verified,
+        });
+      }
+    }
+  }
+
+  return profileMap;
+}
+
+async function hydrateFeedRowsFallback(client: NonNullable<typeof supabase>, rows: any[]) {
+  const productIds = Array.from(new Set(rows.map((r) => r.tagged_product_id).filter(isUuidString)));
+
+  const [profileMap, productsRes] = await Promise.all([
+    hydrateAuthorsFromPublicView(client, rows),
+    productIds.length > 0
+      ? client
+          .from('products')
+          .select('id, title, price, image_url, category, type, store_id')
+          .in('id', productIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  const productList = productsRes.data || [];
+  const storeIds = Array.from(new Set(productList.map((p: any) => p.store_id).filter(isUuidString)));
+  const storeMap = new Map<string, any>();
+  if (storeIds.length > 0) {
+    const storesRes = await client.from('stores').select('id, store_name, handle').in('id', storeIds);
+    for (const store of storesRes.data || []) {
+      storeMap.set(String(store.id), store);
+    }
+  }
+
+  const productMap = new Map<string, any>();
+  for (const prod of productList) {
+    productMap.set(String(prod.id), {
+      ...prod,
+      stores: storeMap.get(String(prod.store_id)) || null,
+    });
+  }
+
+  return rows.map((row) =>
+    mapDbFeedPostRow({
+      ...row,
+      profiles: profileMap.get(String(row.author_id)) || null,
+      products: productMap.get(String(row.tagged_product_id)) || null,
+    })
+  );
+}
+
+function hasEmbeddedAuthor(profilesField: any): boolean {
+  if (Array.isArray(profilesField)) {
+    return profilesField.length > 0 && Boolean(profilesField[0]?.name || profilesField[0]?.full_name);
+  }
+  return Boolean(profilesField && (profilesField.name || profilesField.full_name));
+}
+
 export async function getStoredFeedPosts(fallbackPosts: any[]) {
-  if (supabase) {
+  const client = supabaseAdmin || supabase;
+  if (client) {
     try {
-      const { data, error } = await supabase
+      const nowIso = new Date().toISOString();
+      let { data, error } = await client
         .from('social_posts')
-        .select('*')
+        .select(FEED_JOIN_SELECT)
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
         .order('created_at', { ascending: false })
         .limit(30);
-      if (!error && data && data.length > 0) {
-        return data;
+
+      if (error && isMissingColumnError(error)) {
+        ({ data, error } = await client
+          .from('social_posts')
+          .select(FEED_JOIN_SELECT)
+          .order('created_at', { ascending: false })
+          .limit(30));
+      }
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const needsAuthorHydration = data.some((row: any) => !hasEmbeddedAuthor(row.profiles));
+        if (!needsAuthorHydration) {
+          return data.map(mapDbFeedPostRow);
+        }
+        const authorMap = await hydrateAuthorsFromPublicView(client, data);
+        return data.map((row: any) =>
+          mapDbFeedPostRow({
+            ...row,
+            profiles: hasEmbeddedAuthor(row.profiles)
+              ? row.profiles
+              : authorMap.get(String(row.author_id)) || null,
+          })
+        );
+      }
+
+      if (error) {
+        // Fallback when PostgREST embedded relation cache is unavailable
+        const plainRes = await client
+          .from('social_posts')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(30);
+        if (!plainRes.error && Array.isArray(plainRes.data) && plainRes.data.length > 0) {
+          const activeRows = plainRes.data.filter((row: any) => {
+            if (!row.expires_at) return true;
+            const expMs = Date.parse(String(row.expires_at));
+            return Number.isNaN(expMs) || expMs > Date.now();
+          });
+          if (activeRows.length > 0) {
+            return await hydrateFeedRowsFallback(client, activeRows);
+          }
+        }
       }
     } catch (e) {
       console.warn('Supabase feed fetch fallback to memory:', e);
@@ -63,6 +361,80 @@ export async function resolveProfileUuidByAuthUid(authUid?: string): Promise<str
   } catch {
     return null;
   }
+}
+
+export async function ensureProfileUuidForAuth(params: {
+  authUid?: string;
+  email?: string | null;
+  name?: string | null;
+  avatar?: string | null;
+  phone?: string | null;
+}): Promise<string | null> {
+  const client = supabaseAdmin || supabase;
+  const authUid = String(params.authUid || '').trim();
+  if (!client || !authUid) return null;
+
+  const existingByUid = await resolveProfileUuidByAuthUid(authUid);
+  if (existingByUid) return existingByUid;
+
+  const cleanEmail = String(params.email || '').trim().toLowerCase();
+  if (cleanEmail) {
+    try {
+      const { data: byEmail } = await client
+        .from('profiles')
+        .select('id')
+        .ilike('email', cleanEmail)
+        .maybeSingle();
+      if (byEmail?.id) {
+        await client.from('profiles').update({ auth_uid: authUid }).eq('id', byEmail.id);
+        return String(byEmail.id);
+      }
+    } catch {
+      // Continue to auto-provision minimal consumer profile
+    }
+  }
+
+  try {
+    const safeName = String(params.name || 'PaikarMart User').trim().slice(0, 100) || 'PaikarMart User';
+    const rawSlug = (cleanEmail.includes('@') ? cleanEmail.split('@')[0] : authUid.slice(0, 10))
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 32) || 'member';
+    const handle = `@${rawSlug}_${authUid.slice(-4).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
+    const fallbackEmail = cleanEmail || `firebase_${authUid.slice(0, 16)}@paikarmart.local`;
+
+    const { data: inserted, error } = await client
+      .from('profiles')
+      .insert({
+        auth_uid: authUid,
+        email: fallbackEmail,
+        name: safeName,
+        handle,
+        avatar_url: isSafeMediaUrl(params.avatar),
+        phone: params.phone ? String(params.phone).slice(0, 32) : null,
+        role: 'consumer',
+        active_roles: ['consumer'],
+        location: 'Dhaka, Bangladesh',
+        trust_level: 1,
+        wallet_balance: 0,
+        reward_points: 0,
+      })
+      .select('id')
+      .single();
+
+    if (!error && inserted?.id) {
+      return String(inserted.id);
+    }
+
+    if (error?.code === '23505') {
+      return await resolveProfileUuidByAuthUid(authUid);
+    }
+  } catch (err: any) {
+    console.warn('Supabase auto-profile provisioning notice:', err?.message || err);
+  }
+
+  return null;
 }
 
 export async function resolveOrderUuidByOrderKey(orderKey?: string): Promise<string | null> {
@@ -108,25 +480,131 @@ export async function resolveOrderUuidByOrderKey(orderKey?: string): Promise<str
   return null;
 }
 
-export async function insertStoredPost(post: { authorId?: string; content: string; mediaUrl?: string }) {
+export async function insertStoredPost(post: {
+  authorId?: string;
+  authorEmail?: string;
+  authorName?: string;
+  authorAvatar?: string;
+  content: string;
+  mediaUrl?: string;
+  fileAssetId?: string;
+  taggedProductId?: string;
+  postType?: string;
+  expiresAt?: string;
+  citizenCategory?: string;
+  aiSafetyStatus?: string;
+}) {
   const client = supabaseAdmin || supabase;
-  if (client) {
-    try {
-      const authorUuid = await resolveProfileUuidByAuthUid(post.authorId);
-      if (!authorUuid) return;
-      const { error } = await client.from('social_posts').insert({
+  if (!client) return null;
+  try {
+    const authorUuid = await ensureProfileUuidForAuth({
+      authUid: post.authorId,
+      email: post.authorEmail,
+      name: post.authorName,
+      avatar: post.authorAvatar,
+    });
+    if (!authorUuid) return null;
+
+    const dbPostType = mapFrontendPostTypeToDb(post.postType);
+    const expiresAt = post.expiresAt || computePostExpiresAt(post.postType);
+    const validCitizenCategory = ['general', 'homemade', 'bid', 'property_rent', 'used_goods'].includes(
+      String(post.citizenCategory || '')
+    )
+      ? String(post.citizenCategory)
+      : 'general';
+    const validSafetyStatus = ['safe', 'low_risk', 'high_risk_flagged', 'pending_human_review'].includes(
+      String(post.aiSafetyStatus || '')
+    )
+      ? String(post.aiSafetyStatus)
+      : 'safe';
+
+    const fullPayload: Record<string, any> = {
+      author_id: authorUuid,
+      content: post.content,
+      media_url: isSafeMediaUrl(post.mediaUrl),
+      file_asset_id: isUuidString(post.fileAssetId) ? post.fileAssetId : null,
+      tagged_product_id: isUuidString(post.taggedProductId) ? post.taggedProductId : null,
+      likes_count: 0,
+      shares_count: 0,
+      post_type: dbPostType,
+      expires_at: expiresAt || null,
+      citizen_category: validCitizenCategory,
+      ai_safety_status: validSafetyStatus,
+    };
+
+    let { data, error } = await client
+      .from('social_posts')
+      .insert(fullPayload)
+      .select(FEED_JOIN_SELECT)
+      .single();
+
+    if (error && isMissingColumnError(error)) {
+      const legacyPayload = {
         author_id: authorUuid,
         content: post.content,
-        media_url: post.mediaUrl || null,
+        media_url: isSafeMediaUrl(post.mediaUrl),
+        tagged_product_id: isUuidString(post.taggedProductId) ? post.taggedProductId : null,
         likes_count: 0,
-        shares_count: 0
-      });
-      if (error) {
-        console.warn('Supabase post insert notice:', error.message);
-      }
-    } catch (e) {
-      console.warn('Supabase post insert fallback to memory:', e);
+        shares_count: 0,
+        citizen_category: validCitizenCategory,
+        ai_safety_status: validSafetyStatus,
+      };
+      ({ data, error } = await client
+        .from('social_posts')
+        .insert(legacyPayload)
+        .select(FEED_JOIN_SELECT)
+        .single());
     }
+
+    if (error) {
+      console.warn('Supabase post insert notice:', error.message);
+      return null;
+    }
+
+    if (data) {
+      return mapDbFeedPostRow(data);
+    }
+  } catch (e) {
+    console.warn('Supabase post insert fallback to memory:', e);
+  }
+  return null;
+}
+
+export async function updateStoredPostEngagement(
+  postId: string,
+  deltas: { likesDelta?: number; sharesDelta?: number }
+): Promise<{ likesCount: number; sharesCount: number } | null> {
+  const client = supabaseAdmin || supabase;
+  if (!client || !isUuidString(postId)) return null;
+  try {
+    const { data: existing, error: readErr } = await client
+      .from('social_posts')
+      .select('id, likes_count, shares_count')
+      .eq('id', postId)
+      .maybeSingle();
+
+    if (readErr || !existing) return null;
+
+    const nextLikes = Math.max(0, Number(existing.likes_count ?? 0) + Number(deltas.likesDelta ?? 0));
+    const nextShares = Math.max(0, Number(existing.shares_count ?? 0) + Number(deltas.sharesDelta ?? 0));
+
+    const { error: updErr } = await client
+      .from('social_posts')
+      .update({
+        likes_count: nextLikes,
+        shares_count: nextShares,
+      })
+      .eq('id', postId);
+
+    if (updErr) {
+      console.warn('Supabase post engagement update notice:', updErr.message);
+      return null;
+    }
+
+    return { likesCount: nextLikes, sharesCount: nextShares };
+  } catch (e) {
+    console.warn('Supabase post engagement update error:', e);
+    return null;
   }
 }
 
@@ -170,7 +648,7 @@ export async function getStoredOrders(fallbackOrders: any[], authUid?: string, i
       let query = client.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
       if (!isPrivileged && authUid) {
         const profileUuid = await resolveProfileUuidByAuthUid(authUid);
-        if (!profileUuid) return fallbackOrders;
+        if (!profileUuid) return [];
         query = query.eq('customer_id', profileUuid);
       }
       const { data, error } = await query;
@@ -243,7 +721,12 @@ export async function insertStoredOrder(order: any): Promise<boolean> {
   const client = supabaseAdmin || supabase;
   if (client) {
     try {
-      const customerUuid = await resolveProfileUuidByAuthUid(order.customerId);
+      const customerUuid = await ensureProfileUuidForAuth({
+        authUid: order.customerId,
+        email: order.customerEmail,
+        name: order.buyerName,
+        phone: order.buyerPhone,
+      });
       if (!customerUuid) return false;
       const { error } = await client.from('orders').insert({
         public_order_id: order.id || null,
@@ -261,7 +744,7 @@ export async function insertStoredOrder(order: any): Promise<boolean> {
         items: order.items || [],
         buyer_name: order.buyerName || null,
         buyer_phone: order.buyerPhone || null,
-        store_id: order.storeId || null,
+        store_id: isUuidString(order.storeId) ? order.storeId : null,
         store_name: order.storeName || null,
         updated_at: order.updatedAt || new Date().toISOString(),
       });

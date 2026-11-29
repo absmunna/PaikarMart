@@ -83,7 +83,7 @@ export const PurchasesOrdersTab: React.FC<PurchasesOrdersTabProps> = ({
   return (
     <div className="space-y-4 animate-fade-in">
       {/* Top Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--pm-card)] p-3 sm:p-4 rounded-2xl sm:rounded-[2rem] border border-[var(--pm-border)] shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--pm-card)] p-3 sm:p-4 rounded-[22px] border border-[var(--pm-border)] shadow-xs">
         <div className="relative flex-1">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--pm-muted)]" />
           <input
@@ -91,7 +91,7 @@ export const PurchasesOrdersTab: React.FC<PurchasesOrdersTabProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={isBn ? 'অর্ডার আইডি বা প্যাক সামগ্রী খুঁজুন...' : 'Search by order ID or item name...'}
-            className="w-full pl-10 pr-4 py-2 rounded-[2rem] bg-[var(--pm-input)] border border-[var(--pm-border)] text-xs text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:outline-none focus:border-[var(--pm-accent)]"
+            className="w-full pl-10 pr-4 py-2 rounded-full bg-[var(--pm-input)] border border-[var(--pm-border)] text-xs text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:outline-none focus:border-[#315CFF]"
           />
         </div>
 
@@ -106,9 +106,9 @@ export const PurchasesOrdersTab: React.FC<PurchasesOrdersTabProps> = ({
               key={f.id}
               type="button"
               onClick={() => setStatusFilter(f.id as any)}
-              className={`px-3.5 py-1.5 rounded-[2rem] text-xs font-bold whitespace-nowrap transition-all active-scale cursor-pointer ${
+              className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all pm-touch cursor-pointer ${
                 statusFilter === f.id
-                  ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs'
+                  ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20'
                   : 'bg-[var(--pm-surface)] border border-[var(--pm-border)] text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)]'
               }`}
             >
@@ -124,7 +124,7 @@ export const PurchasesOrdersTab: React.FC<PurchasesOrdersTabProps> = ({
           {filteredOrders.map((order) => (
             <div
               key={order.id}
-              className="bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-2xl sm:rounded-[2rem] p-3.5 sm:p-5 shadow-xs space-y-3 sm:space-y-4 hover:border-[var(--pm-accent-border)] transition-all"
+              className="bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-[22px] p-4 sm:p-5 shadow-xs space-y-3 sm:space-y-4 hover:border-[#315CFF]/30 transition-all"
             >
               {/* Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--pm-border)]">
@@ -159,13 +159,13 @@ export const PurchasesOrdersTab: React.FC<PurchasesOrdersTabProps> = ({
                 {order.items.map((item, i) => (
                   <div
                     key={i}
-                    className="flex items-center gap-2 shrink-0 bg-[var(--pm-surface)] p-2 rounded-[1.25rem] border border-[var(--pm-border)] max-w-[240px]"
+                    className="flex items-center gap-2.5 shrink-0 bg-[var(--pm-surface)] p-2 rounded-[16px] border border-[var(--pm-border)] max-w-[240px]"
                   >
                     <img
                       src={item.product.imageUrl}
                       alt={item.product.title}
                       referrerPolicy="no-referrer"
-                      className="w-9 h-9 rounded-[0.75rem] object-cover shrink-0"
+                      className="w-10 h-10 rounded-[12px] object-cover shrink-0"
                     />
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[var(--pm-text)] truncate">
@@ -199,7 +199,7 @@ export const PurchasesOrdersTab: React.FC<PurchasesOrdersTabProps> = ({
                           setReorderingId(null);
                         }
                       }}
-                      className="px-3.5 py-2 rounded-[2rem] bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] font-bold transition-colors active-scale cursor-pointer flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-full bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] font-bold transition-all pm-touch active:scale-95 cursor-pointer flex items-center gap-1.5"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>{reorderingId === order.id ? '...' : isBn ? 'পুনরায়' : 'Reorder'}</span>
@@ -209,7 +209,7 @@ export const PurchasesOrdersTab: React.FC<PurchasesOrdersTabProps> = ({
                   <button
                     type="button"
                     onClick={() => onTrackOrder(order)}
-                    className="px-4 py-2 rounded-[2rem] bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] font-bold transition-colors active-scale cursor-pointer flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+                    className="px-5 py-2 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 text-white font-bold transition-all pm-touch active:scale-95 cursor-pointer flex items-center gap-1.5 shadow-md shadow-[#315CFF]/20 whitespace-nowrap"
                   >
                     <Truck className="w-3.5 h-3.5" />
                     <span>{isBn ? 'ট্র্যাক অর্ডার ও রাইডার' : 'Track Order & Rider'}</span>

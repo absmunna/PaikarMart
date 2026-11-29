@@ -70,11 +70,11 @@ export const OrdersPortal: React.FC<OrdersPortalProps> = ({
       <OrderDashboard orders={orders} />
 
       {/* Header & Segmented Tab Switcher */}
-      <div className="bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-2xl sm:rounded-[2rem] p-4 sm:p-5 shadow-xs space-y-3 sm:space-y-4">
+      <div className="bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-[22px] p-4 sm:p-5 shadow-xs space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--pm-muted)]">
-              <span className="font-bold text-[var(--pm-accent)]">
+              <span className="font-bold text-[#315CFF]">
                 {isBn ? 'অর্ডারস হাব' : 'Orders Hub'}
               </span>
               {currentUser.isVendor && (
@@ -96,43 +96,42 @@ export const OrdersPortal: React.FC<OrdersPortalProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('rides')}
-              className="px-4 py-2 rounded-[2rem] bg-[var(--pm-accent-soft)] hover:opacity-90 border border-[var(--pm-accent-border)] text-[var(--pm-accent)] text-xs font-bold transition-all active-scale cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              className="px-4 py-2 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 text-white text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-sm pm-touch"
             >
               <Truck className="w-3.5 h-3.5" />
               <span>{isBn ? 'ট্রানজিট ও লজিস্টিকস' : 'Transit & Logistics'}</span>
             </button>
-
           </div>
         </div>
 
         {/* Dual-Role Segmented Navigation Switcher */}
-        <div className="flex items-center p-1 bg-[var(--pm-surface)] border border-[var(--pm-border)] rounded-2xl sm:rounded-[2rem] gap-1">
+        <div className="flex items-center p-1 bg-[var(--pm-surface)] border border-[var(--pm-border)] rounded-full gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('purchases')}
-            className={`flex-1 py-2 px-3 sm:py-2.5 sm:px-4 rounded-xl sm:rounded-[2rem] text-xs font-bold transition-all flex items-center justify-center gap-2 active-scale cursor-pointer ${
+            className={`flex-1 py-2 px-3 sm:py-2.5 sm:px-4 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer pm-touch ${
               activeTab === 'purchases'
-                ? 'bg-[var(--pm-card)] text-[var(--pm-accent)] shadow-sm font-black'
+                ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20 font-black'
                 : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
             }`}
           >
             <ShoppingBag className="w-4 h-4" />
             <span>{isBn ? 'আমার ক্রয়সমূহ' : 'My Purchases'}</span>
-            <span className="text-xs font-mono tabular-nums opacity-75">({buyerPurchases.length})</span>
+            <span className="text-xs font-mono tabular-nums opacity-85">({buyerPurchases.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('sales')}
-            className={`flex-1 py-2 px-3 sm:py-2.5 sm:px-4 rounded-xl sm:rounded-[2rem] text-xs font-bold transition-all flex items-center justify-center gap-2 active-scale cursor-pointer ${
+            className={`flex-1 py-2 px-3 sm:py-2.5 sm:px-4 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer pm-touch ${
               activeTab === 'sales'
-                ? 'bg-[var(--pm-card)] text-[var(--pm-success)] shadow-sm font-black'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20 font-black'
                 : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
             }`}
           >
             <Store className="w-4 h-4" />
             <span>{isBn ? 'শপ কাস্টমার সেলস' : 'Store Sales Orders'}</span>
-            <span className="text-xs font-mono tabular-nums opacity-75">({storeSales.length})</span>
+            <span className="text-xs font-mono tabular-nums opacity-85">({storeSales.length})</span>
           </button>
         </div>
       </div>

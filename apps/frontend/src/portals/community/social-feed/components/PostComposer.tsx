@@ -104,7 +104,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
   };
 
   return (
-    <div className={`bg-[var(--pm-card)] text-[var(--pm-text)] border transition-all rounded-3xl p-4 sm:p-5 shadow-sm premium-shadow ${
+    <div className={`bg-[var(--pm-card)] text-[var(--pm-text)] border transition-all rounded-[var(--pm-premium-card-radius,22px)] p-4 sm:p-5 shadow-[0_6px_22px_rgba(0,0,0,0.05)] ${
       postType === 'demand' ? 'border-orange-500/40 ring-1 ring-orange-500/10' : 
       postType === 'sale' ? 'border-[var(--pm-success)]/40 ring-1 ring-[var(--pm-success)]/10' : 
       'border-[var(--pm-border)]'
@@ -119,7 +119,6 @@ export const PostComposer: React.FC<PostComposerProps> = ({
             referrerPolicy="no-referrer"
             className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover ring-2 ring-[var(--pm-border)] shadow-sm"
           />
-          <div className="absolute -right-0.5 -bottom-0.5 w-3.5 h-3.5 bg-[var(--pm-success)] border-2 border-[var(--pm-card)] rounded-full" />
         </div>
         <div className="flex-1 min-w-0">
           <textarea
@@ -299,7 +298,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
           <div
             role="group"
             aria-label={isBn ? 'পোস্টের ধরন' : 'Post type'}
-            className="flex shrink-0 items-center rounded-xl border border-[var(--pm-border)] bg-[var(--pm-surface)] p-1"
+            className="flex shrink-0 items-center rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] p-1"
           >
             {(['regular', 'demand', 'sale'] as PostType[]).map((type) => (
               <button
@@ -307,9 +306,9 @@ export const PostComposer: React.FC<PostComposerProps> = ({
                 type="button"
                 aria-pressed={postType === type}
                 onClick={() => setPostType(type)}
-                className={`min-h-10 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`min-h-9 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer pm-touch ${
                   postType === type 
-                    ? (type === 'demand' ? 'bg-orange-600 text-white shadow-sm' : type === 'sale' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-sm')
+                    ? (type === 'demand' ? 'bg-orange-600 text-white shadow-sm' : type === 'sale' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-sm')
                     : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
                 }`}
               >
@@ -329,7 +328,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
               type="button"
               onClick={() => setShowProductPicker(!showProductPicker)}
               aria-label={isBn ? 'পণ্য ট্যাগ করুন' : 'Tag a product'}
-              className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors active-scale cursor-pointer ${selectedProduct ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]' : 'text-[var(--pm-muted)] hover:bg-[var(--pm-surface)] hover:text-[var(--pm-text)]'}`}
+              className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors active-scale cursor-pointer pm-touch ${selectedProduct ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]' : 'text-[var(--pm-muted)] hover:bg-[var(--pm-surface)] hover:text-[var(--pm-text)]'}`}
               title={isBn ? 'পণ্য ট্যাগ করুন' : 'Tag a product'}
             >
               <Tag className="h-4 w-4" />
@@ -338,7 +337,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
               type="button"
               onClick={() => setMediaPreview(mediaPreview ? null : 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80')}
               aria-label={isBn ? 'ছবির প্রিভিউ যোগ করুন' : 'Add a photo preview'}
-              className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors active-scale cursor-pointer ${mediaPreview ? 'bg-[var(--pm-success-soft)] text-[var(--pm-success)]' : 'text-[var(--pm-muted)] hover:bg-[var(--pm-surface)] hover:text-[var(--pm-text)]'}`}
+              className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors active-scale cursor-pointer pm-touch ${mediaPreview ? 'bg-[var(--pm-success-soft)] text-[var(--pm-success)]' : 'text-[var(--pm-muted)] hover:bg-[var(--pm-surface)] hover:text-[var(--pm-text)]'}`}
               title={isBn ? 'ছবির প্রিভিউ যোগ করুন' : 'Add a photo preview'}
             >
               <Image className="h-4 w-4" />
@@ -350,7 +349,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
           type="button"
           onClick={handleSubmit}
           disabled={!content.trim() && !selectedProduct && !mediaPreview}
-          className="flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--pm-accent)] px-4 text-sm font-bold text-[var(--pm-accent-fg)] transition-colors hover:bg-[var(--pm-accent-hover)] disabled:cursor-not-allowed disabled:opacity-40 active-scale sm:w-auto sm:px-6"
+          className="flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(49,92,255,0.28)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 active-scale sm:w-auto sm:px-6 pm-touch"
         >
           <span>{isBn ? 'শেয়ার করুন' : 'Share post'}</span>
           <Send className="h-4 w-4" />

@@ -84,12 +84,12 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
       : 'text-[var(--pm-muted)]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-      <div className="bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-[2rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+      <div className="bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-[22px] sm:rounded-[26px] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="p-5 border-b border-[var(--pm-border)] flex items-center justify-between shrink-0 bg-[var(--pm-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[1.25rem] bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center shadow-md shrink-0">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center shadow-md shadow-[#315CFF]/20 shrink-0">
               <ShoppingBag className="w-5 h-5" />
             </div>
             <div>
@@ -123,9 +123,9 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5 no-scrollbar">
           {/* 4-Step Order Lifecycle Progress */}
-          <div className="p-4 sm:p-5 rounded-[1.75rem] bg-[var(--pm-surface)] border border-[var(--pm-border)] space-y-4">
+          <div className="p-4 sm:p-5 rounded-[20px] bg-[var(--pm-surface)] border border-[var(--pm-border)] space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[var(--pm-accent)] flex items-center gap-1.5">
+              <span className="text-xs font-bold text-[#315CFF] flex items-center gap-1.5">
                 <Clock className="w-4 h-4" />
                 {isBn ? 'লাইভ অর্ডার স্টেটাস' : 'Order Lifecycle Progress'}
               </span>
@@ -137,7 +137,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             <div className="relative pt-2 pb-4">
               <div className="absolute top-6 left-6 right-6 h-1 bg-[var(--pm-border)] rounded-full z-0" />
               <div
-                className="absolute top-6 left-6 h-1 bg-[var(--pm-accent)] rounded-full z-0 transition-all duration-500"
+                className="absolute top-6 left-6 h-1 bg-gradient-to-r from-[#315CFF] to-[#7557F5] rounded-full z-0 transition-all duration-500"
                 style={{ width: `${((currentStep - 1) / 3) * 100}%` }}
               />
 
@@ -152,7 +152,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <div
                         className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ring-4 ring-[var(--pm-surface)] ${
                           isDone
-                            ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-md'
+                            ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20'
                             : 'bg-[var(--pm-card)] text-[var(--pm-muted)] border border-[var(--pm-border)]'
                         } ${isCurrent ? 'scale-110' : ''}`}
                       >
@@ -299,7 +299,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                     setBusyAction(null);
                   }
                 }}
-                className="px-4 py-2 rounded-[2rem] bg-[var(--pm-card)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] text-xs font-bold flex items-center gap-1.5 active-scale cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[var(--pm-card)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] text-xs font-bold flex items-center gap-1.5 pm-touch active:scale-95 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{busyAction === 'reorder' ? '...' : isBn ? 'পুনরায় অর্ডার' : 'Reorder'}</span>
@@ -318,7 +318,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                     setBusyAction(null);
                   }
                 }}
-                className="px-4 py-2 rounded-[2rem] bg-[var(--pm-success)] hover:opacity-90 text-white text-xs font-bold flex items-center gap-1.5 active-scale cursor-pointer"
+                className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 pm-touch active:scale-95 cursor-pointer shadow-sm"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{busyAction === 'deliver' ? '...' : isBn ? 'ডেলিভারি নিশ্চিত' : 'Confirm Received'}</span>
@@ -329,7 +329,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2 rounded-[2rem] bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] text-xs font-bold transition-all cursor-pointer active-scale"
+            className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 text-white text-xs font-bold transition-all cursor-pointer pm-touch active:scale-95 shadow-md shadow-[#315CFF]/20"
           >
             {isBn ? 'বন্ধ করুন' : 'Close'}
           </button>

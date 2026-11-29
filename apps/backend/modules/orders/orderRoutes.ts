@@ -347,7 +347,10 @@ orderRouter.post('/', optionalFirebaseAuth, async (req: Request, res: Response) 
     updatedAt: nowIso
   };
 
-  const persisted = await insertStoredOrder(newOrder);
+  const persisted = await insertStoredOrder({
+    ...newOrder,
+    ...(auth.email ? { customerEmail: auth.email } : {}),
+  });
   if (!persisted) {
     res.status(503).json({ error: 'We could not save your order. Please try again later.' });
     return;

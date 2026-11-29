@@ -139,11 +139,12 @@ export const validateFirestoreConnection = async (): Promise<void> => {
   if (connectionValidated || !isFirebaseConfigured()) return;
   connectionValidated = true;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration: Firestore client is offline.');
-    }
+    await Promise.race([
+      getDocFromServer(doc(db, 'test', 'connection')),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2000))
+    ]);
+  } catch {
+    // Graceful offline fallback: suppress offline timeout errors in non-blocking connectivity check
   }
 };
 

@@ -12,7 +12,7 @@ export const ContentCard: React.FC<ContentCardProps> = ({
 }) => (
   <article
     {...props}
-    className={`overflow-hidden rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] shadow-xs ${className}`}
+    className={`overflow-hidden rounded-[var(--pm-premium-card-radius,22px)] border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] shadow-[0_6px_22px_rgba(0,0,0,0.05)] ${className}`}
   >
     {children}
   </article>
@@ -89,7 +89,7 @@ export const CardActionButton: React.FC<CardActionButtonProps> = ({
       aria-label={label}
       title={label}
       {...(active === undefined ? {} : { 'aria-pressed': active })}
-      className={`flex min-h-11 min-w-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pm-accent)] ${activeClasses} ${className}`}
+      className={`flex min-h-11 min-w-11 flex-1 items-center justify-center gap-1.5 rounded-full px-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pm-accent)] pm-touch ${activeClasses} ${className}`}
     >
       <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
       {typeof count === 'number' && (

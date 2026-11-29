@@ -134,13 +134,13 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({ service, onClick, hype
               e.stopPropagation();
               navigate('/portal/messages');
             }}
-            className="p-2 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] cursor-pointer transition-colors"
+            className="p-2 rounded-full bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] cursor-pointer transition-all pm-touch active:scale-95"
           >
             <MessageCircle className="w-4 h-4" />
           </button>
           <button
             type="button"
-            className="px-4 py-2 rounded-xl bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] text-[11px] font-bold tracking-wide shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-5 py-2 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 text-white text-xs font-bold tracking-wide shadow-md shadow-[#315CFF]/20 transition-all flex items-center gap-1.5 cursor-pointer pm-touch active:scale-95"
           >
             {getServiceIcon(service.subCategory)}
             <span>Book Slot</span>

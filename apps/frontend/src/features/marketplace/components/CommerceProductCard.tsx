@@ -77,38 +77,38 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
           />
 
           {(item.galleryImages?.length || item.sellerRealPhotos?.length) && (
-            <span className="absolute bottom-2 left-2 rounded-lg bg-black/55 px-2 py-1 text-[9px] font-bold text-white backdrop-blur-sm">
+            <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-0.5 text-[9px] font-bold text-white backdrop-blur-md">
               {(item.galleryImages?.length || 0) + (item.sellerRealPhotos?.length || 0) + 1} photos
             </span>
           )}
 
           <div className="absolute top-2 left-2 flex flex-wrap gap-1">
             {isDemand ? (
-              <span className="pm-glass border border-[var(--pm-border)] px-2 py-0.5 rounded-full text-orange-500 text-[8px] font-black uppercase tracking-wider">
+              <span className="bg-black/60 backdrop-blur-md border border-orange-500/30 px-2.5 py-0.5 rounded-full text-orange-400 text-[9px] font-extrabold uppercase tracking-wider">
                 RFQ
               </span>
             ) : isUsed ? (
-              <span className="pm-glass border border-[var(--pm-border)] px-2 py-0.5 rounded-full text-teal-500 text-[8px] font-black uppercase tracking-wider">
+              <span className="bg-black/60 backdrop-blur-md border border-teal-500/30 px-2.5 py-0.5 rounded-full text-teal-300 text-[9px] font-extrabold uppercase tracking-wider">
                 Used
               </span>
             ) : isWholesale ? (
-              <span className="pm-glass border border-[var(--pm-border)] px-2 py-0.5 rounded-full text-amber-500 text-[8px] font-black uppercase tracking-wider">
+              <span className="bg-black/60 backdrop-blur-md border border-amber-500/30 px-2.5 py-0.5 rounded-full text-amber-300 text-[9px] font-extrabold uppercase tracking-wider">
                 Wholesale
               </span>
             ) : isService ? (
-              <span className="pm-glass border border-[var(--pm-border)] px-2 py-0.5 rounded-full text-purple-500 text-[8px] font-black uppercase tracking-wider">
+              <span className="bg-black/60 backdrop-blur-md border border-purple-500/30 px-2.5 py-0.5 rounded-full text-purple-300 text-[9px] font-extrabold uppercase tracking-wider">
                 Service
               </span>
             ) : (
-              <span className="pm-glass border border-[var(--pm-border)] px-2 py-0.5 rounded-full text-[var(--pm-accent)] text-[8px] font-black uppercase tracking-wider">
+              <span className="bg-black/60 backdrop-blur-md border border-white/20 px-2.5 py-0.5 rounded-full text-white text-[9px] font-extrabold uppercase tracking-wider">
                 Retail
               </span>
             )}
           </div>
 
           {item.rating && (
-            <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-full pm-glass border border-[var(--pm-border)] text-amber-500 text-[8px] font-bold flex items-center gap-0.5">
-              <Star className="w-2 h-2 fill-amber-500" />
+            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-amber-400 text-[9px] font-bold flex items-center gap-0.5">
+              <Star className="w-2.5 h-2.5 fill-amber-400" />
               <span>{item.rating.toFixed(1)}</span>
             </div>
           )}
@@ -202,8 +202,8 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
         </div>
 
         {isWholesale && (
-          <div className="flex items-center justify-between bg-[var(--pm-surface)] p-1.5 rounded-xl border border-[var(--pm-border)]">
-            <span className="text-[8px] font-black text-[var(--pm-muted)] uppercase tracking-tighter">
+          <div className="flex items-center justify-between bg-[var(--pm-surface)] px-3 py-1.5 rounded-full border border-[var(--pm-border)]">
+            <span className="text-[9px] font-bold text-[var(--pm-muted)] uppercase tracking-tight">
               {isBn ? `মিনিমাম: ${item.minWholesaleQty || 25}` : `Min: ${item.minWholesaleQty || 25}`}
             </span>
             <div className="flex items-center gap-1.5">
@@ -213,18 +213,18 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                   e.stopPropagation();
                   onQtyChange(item.id, currentQty - 5, item.minWholesaleQty || 25);
                 }}
-                className="w-5 h-5 rounded-lg bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-text)] flex items-center justify-center cursor-pointer hover:bg-[var(--pm-card-hover)] active-scale"
+                className="w-6 h-6 rounded-full bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-text)] flex items-center justify-center cursor-pointer hover:bg-[var(--pm-card-hover)] active:scale-90"
               >
                 <Minus className="w-2.5 h-2.5" />
               </button>
-              <span className="text-xs font-mono font-black min-w-[20px] text-center">{currentQty}</span>
+              <span className="text-xs font-mono font-black min-w-[22px] text-center">{currentQty}</span>
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onQtyChange(item.id, currentQty + 5, item.minWholesaleQty || 25);
                 }}
-                className="w-5 h-5 rounded-lg bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-text)] flex items-center justify-center cursor-pointer hover:bg-[var(--pm-card-hover)] active-scale"
+                className="w-6 h-6 rounded-full bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-text)] flex items-center justify-center cursor-pointer hover:bg-[var(--pm-card-hover)] active:scale-90"
               >
                 <Plus className="w-2.5 h-2.5" />
               </button>
@@ -252,10 +252,10 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
               aria-pressed={compared}
               aria-label={compared ? (isBn ? 'তুলনা থেকে সরান' : 'Remove from compare') : (isBn ? 'তুলনায় যোগ করুন' : 'Add to compare')}
               title={compared ? (isBn ? 'তুলনা থেকে সরান' : 'Remove from compare') : (isBn ? 'তুলনায় যোগ করুন' : 'Add to compare')}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-[var(--pm-accent)] ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-[var(--pm-accent)] ${
                 compared
-                  ? 'border-transparent bg-[var(--pm-accent)] text-[var(--pm-accent-fg)]'
-                  : 'border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-muted)] hover:text-[var(--pm-accent)]'
+                  ? 'border-transparent bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-sm'
+                  : 'border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-muted)] hover:text-[#315CFF]'
               }`}
             >
               {compared ? <Check className="h-4 w-4" /> : <Scale className="h-4 w-4" />}
@@ -265,18 +265,18 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); }}
-                  className="w-full min-h-10 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-black text-[9px] uppercase tracking-widest shadow-sm transition-all active-scale flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-10 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer pm-touch"
                 >
-                  <MessageSquare className="w-3 h-3" />
+                  <MessageSquare className="w-3.5 h-3.5" />
                   <span>{isBn ? 'প্রস্তাব পাঠান' : 'Send Quote'}</span>
                 </button>
               ) : isUsed ? (
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); }}
-                  className="w-full min-h-10 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-[9px] uppercase tracking-widest shadow-sm transition-all active-scale flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-10 rounded-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer pm-touch"
                 >
-                  <MessageSquare className="w-3 h-3" />
+                  <MessageSquare className="w-3.5 h-3.5" />
                   <span>{isBn ? 'মেসেজ দিন' : 'Message'}</span>
                 </button>
               ) : isService ? (
@@ -286,9 +286,9 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                     e.stopPropagation();
                     if (onSelectTab) onSelectTab('services');
                   }}
-                  className="w-full min-h-10 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-[9px] uppercase tracking-widest shadow-sm transition-all active-scale flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer pm-touch"
                 >
-                  <Wrench className="w-3 h-3" />
+                  <Wrench className="w-3.5 h-3.5" />
                   <span>{isBn ? 'বুকিং দিন' : 'Book Now'}</span>
                 </button>
               ) : (
@@ -299,10 +299,10 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                     onBuyNow(item, isWholesale);
                   }}
                   aria-label={isBn ? 'এখনই কিনুন' : 'Buy product now'}
-                  className={`w-full min-h-10 rounded-xl font-black text-[10px] uppercase tracking-wide shadow-sm transition-all active-scale flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`w-full min-h-10 rounded-full font-bold text-[11px] uppercase tracking-wide shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer pm-touch ${
                     isWholesale
-                      ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-amber-500/30'
-                      : 'bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)]'
+                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 shadow-amber-500/25'
+                      : 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 text-white shadow-[#315CFF]/25'
                   }`}
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />

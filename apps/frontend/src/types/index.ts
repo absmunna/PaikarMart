@@ -276,6 +276,8 @@ export interface SocialPost {
   authorAvatar: string;
   authorVerified?: boolean;
   timestamp: string;
+  createdAt?: string;
+  expiresAt?: string;
   content: string;
   mediaUrl?: string;
   postType?: PostType;

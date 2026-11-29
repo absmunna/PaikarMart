@@ -1,11 +1,17 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { requireFirebaseAuth } from '../../middleware/requireFirebaseAuth.js';
-import { getStoredFeedPosts, insertStoredPost } from '../../services/dbService.js';
+import { optionalFirebaseAuth, requireFirebaseAuth } from '../../middleware/requireFirebaseAuth.js';
+import {
+  computePostExpiresAt,
+  getStoredFeedPosts,
+  insertStoredPost,
+  updateStoredPostEngagement,
+} from '../../services/dbService.js';
+import { isSafeMediaUrl } from '../../services/storageService.js';
 
 export const socialRouter = Router();
 
-const serverPosts = [
+const serverPosts: any[] = [
   {
     id: 'post_srv_1',
     authorName: 'PaikarMart System',
@@ -25,27 +31,138 @@ socialRouter.get('/', async (_req: Request, res: Response) => {
   res.json({ posts });
 });
 
-socialRouter.post('/post', requireFirebaseAuth, async (req: Request, res: Response) => {
+const handleCreatePost = async (req: Request, res: Response) => {
   const content = String(req.body?.content || '').trim().slice(0, 2000);
-  if (!content && !req.body?.mediaUrl && !req.body?.taggedProduct) {
+  const safeMediaUrl = isSafeMediaUrl(req.body?.mediaUrl) || undefined;
+  const taggedProduct = req.body?.taggedProduct && typeof req.body.taggedProduct === 'object'
+    ? req.body.taggedProduct
+    : undefined;
+
+  if (!content && !safeMediaUrl && !taggedProduct) {
     res.status(400).json({ error: 'Post content or media is required.' });
     return;
   }
 
-  const newPost = {
+  const rawPostType = String(req.body?.postType || 'regular').toLowerCase();
+  const postType = (['regular', 'demand', 'sale', 'story', 'offer_promo'].includes(rawPostType)
+    ? rawPostType
+    : rawPostType === 'demand_post'
+      ? 'demand'
+      : 'regular') as 'regular' | 'demand' | 'sale' | 'story' | 'offer_promo';
+
+  const citizenCategory = ['general', 'homemade', 'bid', 'property_rent', 'used_goods'].includes(
+    String(req.body?.citizenCategory || '')
+  )
+    ? String(req.body.citizenCategory)
+    : 'general';
+
+  const aiRiskAssessment = ['safe', 'low_risk', 'high_risk_flagged'].includes(
+    String(req.body?.aiRiskAssessment || '')
+  )
+    ? String(req.body.aiRiskAssessment)
+    : 'safe';
+
+  const nowIso = new Date().toISOString();
+  const expiresAt = computePostExpiresAt(postType, nowIso);
+  const taggedProductId =
+    typeof req.body?.taggedProductId === 'string'
+      ? req.body.taggedProductId
+      : typeof taggedProduct?.id === 'string'
+        ? taggedProduct.id
+        : undefined;
+
+  const persisted = await insertStoredPost({
+    authorId: res.locals.auth.uid,
+    authorEmail: res.locals.auth.email,
+    authorName: String(req.body?.authorName || 'PaikarMart Member').slice(0, 100),
+    authorAvatar: isSafeMediaUrl(req.body?.authorAvatar) || undefined,
+    content,
+    mediaUrl: safeMediaUrl,
+    fileAssetId: typeof req.body?.fileAssetId === 'string' ? req.body.fileAssetId : undefined,
+    taggedProductId,
+    postType,
+    expiresAt,
+    citizenCategory,
+    aiSafetyStatus: aiRiskAssessment === 'safe' ? 'safe' : aiRiskAssessment,
+  });
+
+  const fallbackPost = {
     id: `post_${Date.now()}`,
     authorId: res.locals.auth.uid,
     authorName: String(req.body?.authorName || 'PaikarMart Member').slice(0, 100),
-    authorAvatar: typeof req.body?.authorAvatar === 'string' ? req.body.authorAvatar.slice(0, 512) : undefined,
+    authorHandle: typeof req.body?.authorHandle === 'string' ? req.body.authorHandle.slice(0, 64) : undefined,
+    authorAvatar:
+      isSafeMediaUrl(req.body?.authorAvatar) ||
+      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&h=150&q=80',
     content,
-    mediaUrl: typeof req.body?.mediaUrl === 'string' ? req.body.mediaUrl.slice(0, 512) : undefined,
+    mediaUrl: safeMediaUrl,
+    postType,
+    citizenCategory,
+    aiSafetyVerified: aiRiskAssessment === 'safe',
+    aiRiskAssessment,
+    taggedProduct,
     timestamp: 'Just now',
+    createdAt: nowIso,
+    ...(expiresAt ? { expiresAt } : {}),
     reactionsCount: { like: 0, love: 0, care: 0 },
     sharesCount: 0,
     comments: [],
   };
 
-  await insertStoredPost(newPost);
-  serverPosts.unshift(newPost);
-  res.status(201).json({ success: true, post: newPost });
+  const finalPost = persisted
+    ? {
+        ...persisted,
+        ...(taggedProduct && !persisted.taggedProduct ? { taggedProduct } : {}),
+      }
+    : fallbackPost;
+
+  if (!persisted) {
+    serverPosts.unshift(finalPost);
+  }
+
+  res.status(201).json({
+    success: true,
+    persisted: Boolean(persisted),
+    post: finalPost,
+  });
+};
+
+socialRouter.post('/post', requireFirebaseAuth, handleCreatePost);
+socialRouter.post('/posts', requireFirebaseAuth, handleCreatePost);
+
+socialRouter.post('/:id/react', requireFirebaseAuth, async (req: Request, res: Response) => {
+  const postId = String(req.params.id || '').trim();
+  const rawDelta = Number(req.body?.delta ?? 1);
+  const likesDelta = Number.isFinite(rawDelta) ? Math.max(-1, Math.min(1, Math.trunc(rawDelta))) : 1;
+
+  const dbResult = await updateStoredPostEngagement(postId, { likesDelta });
+  const memoryPost = serverPosts.find((p) => p.id === postId);
+  if (memoryPost) {
+    memoryPost.reactionsCount = {
+      ...memoryPost.reactionsCount,
+      like: Math.max(0, Number(memoryPost.reactionsCount?.like ?? 0) + likesDelta),
+    };
+  }
+
+  res.json({
+    success: true,
+    persisted: Boolean(dbResult),
+    likesCount: dbResult?.likesCount ?? memoryPost?.reactionsCount?.like ?? 0,
+  });
 });
+
+socialRouter.post('/:id/share', optionalFirebaseAuth, async (req: Request, res: Response) => {
+  const postId = String(req.params.id || '').trim();
+  const dbResult = await updateStoredPostEngagement(postId, { sharesDelta: 1 });
+  const memoryPost = serverPosts.find((p) => p.id === postId);
+  if (memoryPost) {
+    memoryPost.sharesCount = Math.max(0, Number(memoryPost.sharesCount ?? 0) + 1);
+  }
+
+  res.json({
+    success: true,
+    persisted: Boolean(dbResult),
+    sharesCount: dbResult?.sharesCount ?? memoryPost?.sharesCount ?? 0,
+  });
+});
+

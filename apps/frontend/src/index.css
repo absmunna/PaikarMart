@@ -161,8 +161,49 @@
     box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.14);
   }
 
+  .pm-floating-glass {
+    background: var(--pm-premium-glass);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid var(--pm-premium-border);
+    box-shadow: var(--pm-premium-shadow);
+  }
+
+  .pm-header-glass {
+    background: var(--pm-header-glass);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--pm-header-border);
+  }
+
+  .pm-premium-gradient {
+    background: var(--pm-premium-gradient);
+  }
+
+  .pm-floating-pill {
+    border-radius: var(--pm-premium-pill-radius);
+  }
+
+  .pm-premium-card {
+    border-radius: var(--pm-premium-card-radius);
+  }
+
+  .pm-touch {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   .active-scale {
     @apply transition-transform active:scale-95;
+  }
+}
+
+@supports (padding: env(safe-area-inset-bottom)) {
+  .pm-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pm-safe-top {
+    padding-top: env(safe-area-inset-top);
   }
 }
 

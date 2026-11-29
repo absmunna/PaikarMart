@@ -609,14 +609,14 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
           </div>
 
           {canUseCashCheckout ? (
-            <div className="mt-auto grid grid-cols-[3rem_minmax(0,1fr)] gap-2 border-t border-[var(--pm-border)] pt-3">
+            <div className="mt-auto grid grid-cols-[3.25rem_minmax(0,1fr)] gap-2.5 border-t border-[var(--pm-border)] pt-4">
               <button
                 type="button"
                 disabled={isOutOfStock}
                 onClick={() => onAddToCart(purchaseProduct, purchaseQuantity, isWholesalePurchase, undefined, selectedVariantLabel || undefined)}
                 aria-label={isBn ? 'ব্যাগে যোগ করুন' : 'Add to bag'}
                 title={isBn ? 'ব্যাগে যোগ করুন' : 'Add to bag'}
-                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[var(--pm-border-strong)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:border-[var(--pm-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-12 items-center justify-center rounded-full border border-[var(--pm-border-strong)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:border-[#315CFF] hover:text-[#315CFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CFF] disabled:cursor-not-allowed disabled:opacity-50 transition-all pm-touch active:scale-95"
               >
                 <ShoppingBag className="w-5 h-5" />
               </button>
@@ -624,10 +624,10 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
                 type="button"
                 disabled={isOutOfStock}
                 onClick={() => onBuyNow(purchaseProduct, purchaseQuantity, isWholesalePurchase, undefined, selectedVariantLabel || undefined)}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--pm-accent)] px-3 py-2 text-[var(--pm-accent-fg)] shadow-sm hover:bg-[var(--pm-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-4 py-2 text-white shadow-lg shadow-[#315CFF]/25 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CFF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all pm-touch active:scale-[0.98]"
               >
-                <span className="text-sm font-bold">{isBn ? 'এখনই কিনুন' : 'Buy now'}</span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium opacity-90">
+                <span className="text-sm font-extrabold">{isBn ? 'এখনই কিনুন' : 'Buy now'}</span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold opacity-90">
                   <Banknote className="h-3.5 w-3.5" />
                   {isBn ? 'ক্যাশ অন ডেলিভারি' : 'Cash on Delivery'}
                 </span>
@@ -744,6 +744,49 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
         currentSellerId={selectedOffer?.id || activeStoreId}
         onSelectSellerListing={(listing) => setSelectedOffer(listing)}
       />
+
+      {/* Mobile Sticky Bottom Action Bar */}
+      {canUseCashCheckout && (
+        <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[var(--pm-card)]/95 backdrop-blur-2xl border-t border-[var(--pm-border)] px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-2xl flex items-center justify-between gap-3 animate-slide-up">
+          <div className="min-w-0">
+            <span className="text-[10px] text-[var(--pm-muted)] font-bold uppercase tracking-wider block leading-none mb-1">
+              {isWholesalePurchase ? (isBn ? 'পাইকারি মোট' : 'Wholesale Total') : (isBn ? 'মোট মূল্য' : 'Total Price')}
+            </span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-lg font-mono font-extrabold text-[var(--pm-text)] leading-none">
+                ৳{(activePrice * purchaseQuantity).toLocaleString()}
+              </span>
+              {purchaseQuantity > 1 && (
+                <span className="text-[10px] font-mono font-bold text-[var(--pm-muted)]">
+                  (x{purchaseQuantity})
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={() => onAddToCart(purchaseProduct, purchaseQuantity, isWholesalePurchase, undefined, selectedVariantLabel || undefined)}
+              aria-label={isBn ? 'ব্যাগে যোগ করুন' : 'Add to bag'}
+              title={isBn ? 'ব্যাগে যোগ করুন' : 'Add to bag'}
+              className="w-11 h-11 rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] flex items-center justify-center text-[var(--pm-text)] shadow-sm active:scale-95 transition-all disabled:opacity-40 pm-touch"
+            >
+              <ShoppingBag className="w-5 h-5 text-[#315CFF]" />
+            </button>
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={() => onBuyNow(purchaseProduct, purchaseQuantity, isWholesalePurchase, undefined, selectedVariantLabel || undefined)}
+              className="min-h-11 px-5 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 text-white font-bold text-xs uppercase tracking-wide shadow-lg shadow-[#315CFF]/30 active:scale-95 transition-all flex items-center gap-1.5 disabled:opacity-50 pm-touch"
+            >
+              <span>{isBn ? 'এখনই কিনুন' : 'Buy Now'}</span>
+              <Banknote className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

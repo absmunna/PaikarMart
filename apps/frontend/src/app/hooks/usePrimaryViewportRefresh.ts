@@ -4,11 +4,13 @@ import type { TouchEvent } from 'react';
 interface UsePrimaryViewportRefreshOptions {
   refreshCatalog: (signal?: AbortSignal) => Promise<void>;
   refreshServerPosts: (signal?: AbortSignal) => Promise<void>;
+  refreshOrders?: (signal?: AbortSignal) => Promise<void>;
 }
 
 export function usePrimaryViewportRefresh({
   refreshCatalog,
   refreshServerPosts,
+  refreshOrders,
 }: UsePrimaryViewportRefreshOptions) {
   const [pullDistance, setPullDistance] = useState(0);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
@@ -19,8 +21,9 @@ export function usePrimaryViewportRefresh({
     await Promise.all([
       refreshCatalog(signal),
       refreshServerPosts(signal),
+      refreshOrders ? refreshOrders(signal) : Promise.resolve(),
     ]);
-  }, [refreshCatalog, refreshServerPosts]);
+  }, [refreshCatalog, refreshServerPosts, refreshOrders]);
 
   useEffect(() => {
     const controller = new AbortController();

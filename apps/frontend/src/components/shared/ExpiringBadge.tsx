@@ -5,6 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ExpiringBadgeProps {
   expiryTimestamp?: string;
+  expiresAt?: string;
   postType?: string;
   className?: string;
 }
@@ -17,12 +18,18 @@ interface ExpiringBadgeProps {
  */
 export const ExpiringBadge: React.FC<ExpiringBadgeProps> = ({
   expiryTimestamp,
+  expiresAt,
   postType = 'story',
   className = '',
 }) => {
   const { language } = useLanguage();
   const isBn = language === 'bn';
-  const { timeLeftLabel, isExpired, totalSecondsRemaining } = useTimeRemaining(expiryTimestamp, postType, isBn);
+  const { timeLeftLabel, isExpired, totalSecondsRemaining } = useTimeRemaining(
+    expiryTimestamp,
+    postType,
+    isBn,
+    expiresAt
+  );
 
   if (isExpired || !timeLeftLabel) {
     return null;

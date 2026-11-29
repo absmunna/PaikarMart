@@ -10,25 +10,35 @@ export interface ExpiryCalculationResult {
  * Calculates remaining time for expiring posts and stories.
  * Stories expire after 24 hours. Demand posts expire after 48 hours (2 days).
  */
-export function calculateTimeRemaining(createdAt?: string, postType?: string, isBn = false): ExpiryCalculationResult {
-  if (!createdAt) {
-    return { timeLeftLabel: '', isExpired: false, totalSecondsRemaining: 0 };
+export function calculateTimeRemaining(
+  createdAt?: string,
+  postType?: string,
+  isBn = false,
+  expiresAt?: string
+): ExpiryCalculationResult {
+  let expiryTime = Number.NaN;
+  if (expiresAt) {
+    expiryTime = new Date(expiresAt).getTime();
   }
 
-  const createdTime = new Date(createdAt).getTime();
-  if (isNaN(createdTime)) {
-    return { timeLeftLabel: '', isExpired: false, totalSecondsRemaining: 0 };
+  if (Number.isNaN(expiryTime)) {
+    if (!createdAt) {
+      return { timeLeftLabel: '', isExpired: false, totalSecondsRemaining: 0 };
+    }
+    const createdTime = new Date(createdAt).getTime();
+    if (isNaN(createdTime)) {
+      return { timeLeftLabel: '', isExpired: false, totalSecondsRemaining: 0 };
+    }
+
+    let durationHours = 24;
+    if (postType === 'demand' || postType === 'demand_post') {
+      durationHours = 48;
+    } else if (postType === 'offer_promo' || postType === 'sale') {
+      durationHours = 72;
+    }
+    expiryTime = createdTime + durationHours * 60 * 60 * 1000;
   }
 
-  // Duration mapping
-  let durationHours = 24; // default for stories
-  if (postType === 'demand') {
-    durationHours = 48; // 2 days for demand posts
-  } else if (postType === 'offer_promo') {
-    durationHours = 72; // 3 days for offer promos
-  }
-
-  const expiryTime = createdTime + durationHours * 60 * 60 * 1000;
   const now = Date.now();
   const diffMs = expiryTime - now;
 
@@ -65,19 +75,24 @@ export function calculateTimeRemaining(createdAt?: string, postType?: string, is
 /**
  * React hook that periodically updates and returns live time remaining for a post or story.
  */
-export function useTimeRemaining(createdAt?: string, postType?: string, isBn = false): ExpiryCalculationResult {
-  const [result, setResult] = useState<ExpiryCalculationResult>(() => 
-    calculateTimeRemaining(createdAt, postType, isBn)
+export function useTimeRemaining(
+  createdAt?: string,
+  postType?: string,
+  isBn = false,
+  expiresAt?: string
+): ExpiryCalculationResult {
+  const [result, setResult] = useState<ExpiryCalculationResult>(() =>
+    calculateTimeRemaining(createdAt, postType, isBn, expiresAt)
   );
 
   useEffect(() => {
-    setResult(calculateTimeRemaining(createdAt, postType, isBn));
+    setResult(calculateTimeRemaining(createdAt, postType, isBn, expiresAt));
     const timer = setInterval(() => {
-      setResult(calculateTimeRemaining(createdAt, postType, isBn));
+      setResult(calculateTimeRemaining(createdAt, postType, isBn, expiresAt));
     }, 30000); // update every 30s
 
     return () => clearInterval(timer);
-  }, [createdAt, postType, isBn]);
+  }, [createdAt, postType, isBn, expiresAt]);
 
   return result;
 }

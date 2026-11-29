@@ -30,7 +30,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
       <div className="flex min-w-max items-center gap-2 px-0.5">
         
         {/* Create Story Card */}
-        <div className="relative flex h-36 w-24 shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-xs group sm:h-48 sm:w-32">
+        <div className="relative flex h-36 w-24 shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-[0_6px_18px_rgba(0,0,0,0.06)] group sm:h-48 sm:w-32 pm-touch">
           <div className="h-24 sm:h-32 w-full overflow-hidden">
             <img
               src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
@@ -43,7 +43,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
             />
           </div>
           <div className="relative h-12 bg-[var(--pm-card)] flex flex-col items-center justify-end pb-1.5 px-1">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center ring-4 ring-[var(--pm-card)] shadow-xs group-hover:bg-[var(--pm-accent-hover)] transition-colors">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center ring-4 ring-[var(--pm-card)] shadow-[0_6px_16px_rgba(49,92,255,0.35)] group-hover:brightness-110 transition-all">
               <Plus className="w-4 h-4" />
             </div>
             <span className="text-[11px] font-bold text-[var(--pm-text)] truncate w-full text-center">
@@ -57,7 +57,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
           <div
             key={story.id}
             onClick={() => onSelectStory && onSelectStory(story)}
-            className="relative w-24 sm:w-32 h-36 sm:h-48 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs shrink-0 group cursor-pointer border border-[var(--pm-border)] transition-all active:scale-[0.98]"
+            className="relative w-24 sm:w-32 h-36 sm:h-48 rounded-[22px] overflow-hidden shadow-[0_6px_18px_rgba(0,0,0,0.08)] shrink-0 group cursor-pointer border border-[var(--pm-border)] transition-all active:scale-[0.98] pm-touch"
           >
             {/* Story Backdrop Image */}
             <div
@@ -89,7 +89,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
                 alt={story.authorName}
                 referrerPolicy="no-referrer"
                 className={`w-9 h-9 rounded-full object-cover ring-2 ${
-                  story.isLive ? 'ring-red-500' : 'ring-[var(--pm-accent)]'
+                  story.isLive ? 'ring-red-500' : 'ring-[#315CFF]'
                 }`}
               />
               {story.isLive && (

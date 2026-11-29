@@ -216,8 +216,8 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
       <div
         className={
           isFullScreen
-            ? 'w-full flex-1 bg-[var(--pm-card)] text-[var(--pm-text)] rounded-[2rem] shadow-sm border border-[var(--pm-border)] overflow-hidden flex flex-col md:flex-row min-h-[78vh]'
-            : 'w-full max-w-6xl bg-[var(--pm-card)] text-[var(--pm-text)] rounded-[2rem] shadow-2xl border border-[var(--pm-border)] overflow-hidden flex flex-col md:flex-row h-[90vh]'
+            ? 'w-full flex-1 bg-[var(--pm-card)] text-[var(--pm-text)] rounded-[22px] sm:rounded-[26px] shadow-sm border border-[var(--pm-border)] overflow-hidden flex flex-col md:flex-row min-h-[78vh]'
+            : 'w-full max-w-6xl bg-[var(--pm-card)] text-[var(--pm-text)] rounded-[22px] sm:rounded-[26px] shadow-2xl border border-[var(--pm-border)] overflow-hidden flex flex-col md:flex-row h-[90vh]'
         }
         onClick={(e) => e.stopPropagation()}
       >
@@ -230,7 +230,7 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
           {/* Header */}
           <div className="p-4 border-b border-[var(--pm-border)] flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-[1.25rem] bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center font-bold shadow-sm shrink-0">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center font-bold shadow-md shadow-[#315CFF]/20 shrink-0">
                 <MessageSquare className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -246,7 +246,7 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 md:hidden rounded-full bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-muted)] hover:text-[var(--pm-text)] flex items-center justify-center active-scale cursor-pointer"
+              className="w-8 h-8 md:hidden rounded-full bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-muted)] hover:text-[var(--pm-text)] flex items-center justify-center active:scale-95 cursor-pointer"
               aria-label="Close Messaging Center"
             >
               <X className="w-4 h-4" />
@@ -262,7 +262,7 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
                 placeholder="Search vendor, AI, or product..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-[2rem] bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] outline-none focus:border-[var(--pm-accent)]"
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-full bg-[var(--pm-input)] border border-[var(--pm-border)] text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] outline-none focus:border-[#315CFF]"
               />
             </div>
           </div>
@@ -279,9 +279,9 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setActiveFilter(f.id as 'all' | 'ai' | 'vendor' | 'technician')}
-                className={`flex-1 py-1.5 px-2 rounded-[2rem] text-[10px] font-bold transition-all active-scale cursor-pointer ${
+                className={`flex-1 py-1.5 px-2 rounded-full text-[10px] font-bold transition-all pm-touch cursor-pointer ${
                   activeFilter === f.id
-                    ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs'
+                    ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20'
                     : 'text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)]'
                 }`}
               >
@@ -557,12 +557,12 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
 
                   <div className="max-w-[82%] space-y-2">
                     <div
-                      className={`p-3.5 rounded-[1.5rem] text-xs shadow-xs leading-relaxed ${
+                      className={`p-3.5 rounded-[20px] text-xs shadow-xs leading-relaxed ${
                         isMe
-                          ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] rounded-tr-sm'
+                          ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white rounded-tr-xs shadow-md shadow-[#315CFF]/20'
                           : isAiMessage
-                          ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-text)] border border-[var(--pm-accent-border)] rounded-tl-sm'
-                          : 'bg-[var(--pm-surface)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-tl-sm'
+                          ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-text)] border border-[var(--pm-accent-border)] rounded-tl-xs'
+                          : 'bg-[var(--pm-surface)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-tl-xs'
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{msg.text}</p>
@@ -675,7 +675,7 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
                 key={idx}
                 type="button"
                 onClick={() => void handleSendMessage(chip)}
-                className="px-3 py-1 rounded-[2rem] bg-[var(--pm-card)] border border-[var(--pm-border)] text-[10px] font-bold text-[var(--pm-text)] hover:border-[var(--pm-accent)] whitespace-nowrap transition-colors active-scale cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-[var(--pm-card)] border border-[var(--pm-border)] text-[10px] font-bold text-[var(--pm-text)] hover:border-[#315CFF] whitespace-nowrap transition-all pm-touch active:scale-95 cursor-pointer shadow-xs"
               >
                 {chip}
               </button>
@@ -694,7 +694,7 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsOfferModalOpen(true)}
-                className="w-10 h-10 rounded-full bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-success)] flex items-center justify-center shrink-0 active-scale cursor-pointer"
+                className="w-10 h-10 rounded-full bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-emerald-500 flex items-center justify-center shrink-0 pm-touch active:scale-95 cursor-pointer"
                 title="Create Custom Price Offer"
               >
                 <DollarSign className="w-4 h-4" />
@@ -710,13 +710,13 @@ export const MessagingCenterModal: React.FC<MessagingCenterModalProps> = ({
                   ? 'Ask PaikarMart AI Assistant anything...'
                   : 'Type message or open AI Co-Pilot for smart bilingual replies...'
               }
-              className="flex-1 px-4 py-2.5 text-xs rounded-[2rem] bg-[var(--pm-input)] text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] border border-[var(--pm-border)] outline-none focus:border-[var(--pm-accent)]"
+              className="flex-1 px-4 py-2.5 text-xs rounded-full bg-[var(--pm-input)] text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] border border-[var(--pm-border)] outline-none focus:border-[#315CFF]"
             />
 
             <button
               type="submit"
               disabled={!inputMessage.trim() || isAiLoading}
-              className="w-10 h-10 rounded-full bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] disabled:opacity-40 text-[var(--pm-accent-fg)] transition-all shadow-md shrink-0 flex items-center justify-center active-scale cursor-pointer"
+              className="w-10 h-10 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 disabled:opacity-40 text-white transition-all shadow-md shadow-[#315CFF]/25 shrink-0 flex items-center justify-center pm-touch active:scale-95 cursor-pointer"
               aria-label="Send message"
             >
               <Send className="w-4 h-4" />

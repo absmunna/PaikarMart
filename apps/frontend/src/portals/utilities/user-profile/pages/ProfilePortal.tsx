@@ -107,30 +107,40 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
         actions={(
           <Link
             to={`/u/${encodeURIComponent(normalizeHandle(currentUser.vendorProfile?.handle || currentUser.vendorProfile?.storeName || currentUser.handle || currentUser.name))}`}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--pm-surface)] px-4 text-sm font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] px-4 text-xs font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] hover:border-[#315CFF]/30 transition-all pm-touch active:scale-95 shadow-sm"
           >
-            <Eye className="h-4 w-4" />
+            <Eye className="h-4 w-4 text-[#315CFF]" />
             <span>{isBn ? 'পাবলিক প্রোফাইল' : 'View public profile'}</span>
           </Link>
         )}
         stats={(
-          <div className="flex min-h-12 items-center gap-4 text-sm text-[var(--pm-muted)]">
-            <span><strong className="text-[var(--pm-text)]">{userPosts.length}</strong> {isBn ? 'পোস্ট' : userPosts.length === 1 ? 'post' : 'posts'}</span>
-            <span><strong className="text-[var(--pm-text)]">{userPhotos.length}</strong> {isBn ? 'ছবি' : 'photos'}</span>
+          <div className="flex min-h-12 items-center gap-6 text-xs text-[var(--pm-muted)]">
+            <span className="flex items-center gap-1.5">
+              <strong className="text-sm font-extrabold text-[var(--pm-text)]">{userPosts.length}</strong>
+              <span>{isBn ? 'পোস্ট' : userPosts.length === 1 ? 'post' : 'posts'}</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <strong className="text-sm font-extrabold text-[var(--pm-text)]">{userPhotos.length}</strong>
+              <span>{isBn ? 'ছবি' : 'photos'}</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <strong className="text-sm font-extrabold text-[var(--pm-text)]">{orders.length}</strong>
+              <span>{isBn ? 'অর্ডার' : 'orders'}</span>
+            </span>
           </div>
         )}
         tabs={(
-          <div className="flex gap-1 overflow-x-auto px-3 no-scrollbar sm:px-6" role="group" aria-label={isBn ? 'প্রোফাইল বিভাগ' : 'Profile sections'}>
+          <div className="flex gap-2 overflow-x-auto px-4 py-2 no-scrollbar sm:px-6" role="group" aria-label={isBn ? 'প্রোফাইল বিভাগ' : 'Profile sections'}>
             {profileTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 aria-pressed={activeTab === tab.id}
-                className={`min-h-12 shrink-0 border-b-[3px] px-4 text-sm font-semibold transition-colors ${
+                className={`min-h-10 shrink-0 rounded-full px-4 text-xs font-bold transition-all pm-touch ${
                   activeTab === tab.id
-                    ? 'border-[var(--pm-accent)] text-[var(--pm-accent)]'
-                    : 'border-transparent text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)]'
+                    ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20'
+                    : 'text-[var(--pm-muted)] hover:bg-[var(--pm-surface)] hover:text-[var(--pm-text)]'
                 }`}
               >
                 {tab.label}
@@ -143,7 +153,7 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
       {activeTab === 'posts' && (
         <div className="grid gap-4 lg:grid-cols-[minmax(240px,0.85fr)_minmax(0,1.35fr)]">
           <aside className="space-y-4">
-            <section className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-4">
+            <section className="rounded-[22px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-5 shadow-sm">
               <h2 className="text-lg font-bold text-[var(--pm-text)]">{isBn ? 'পরিচিতি' : 'Intro'}</h2>
               <p className="mt-2 text-sm leading-6 text-[var(--pm-muted)]">
                 {currentUser.bio || (isBn ? 'এখনও কোনো পরিচিতি যোগ করা হয়নি।' : 'No introduction added yet.')}

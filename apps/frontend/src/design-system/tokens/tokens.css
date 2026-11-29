@@ -31,6 +31,21 @@
   --pm-warning-soft: rgba(227, 177, 69, 0.16);
   --pm-brand-green: #006a4e;
   --pm-brand-red: #f42a41;
+
+  /* PaikarMart Premium Mobile Design System Tokens */
+  --pm-premium-blue: #315CFF;
+  --pm-premium-purple: #7557F5;
+  --pm-premium-gradient: linear-gradient(135deg, #315CFF 0%, #7557F5 100%);
+  --pm-premium-glass: rgba(23, 25, 35, 0.90);
+  --pm-premium-glass-light: rgba(255, 255, 255, 0.78);
+  --pm-premium-border: rgba(255, 255, 255, 0.14);
+  --pm-premium-border-light: rgba(22, 39, 30, 0.10);
+  --pm-premium-shadow: 0 12px 35px rgba(0, 0, 0, 0.18);
+  --pm-premium-radius: 22px;
+  --pm-premium-card-radius: 22px;
+  --pm-premium-pill-radius: 999px;
+  --pm-header-glass: rgba(255, 255, 255, 0.78);
+  --pm-header-border: rgba(22, 39, 30, 0.10);
 }
 
 .dark,
@@ -60,6 +75,8 @@
   --pm-brand-gold-soft: rgba(242, 193, 78, 0.16);
   --pm-warning: var(--pm-brand-gold);
   --pm-warning-soft: rgba(251, 191, 36, 0.14);
+  --pm-header-glass: rgba(11, 26, 20, 0.82);
+  --pm-header-border: rgba(190, 220, 201, 0.14);
 }
 
 .deepDark,
@@ -89,6 +106,8 @@
   --pm-brand-gold-soft: rgba(242, 193, 78, 0.16);
   --pm-warning: var(--pm-brand-gold);
   --pm-warning-soft: rgba(251, 191, 36, 0.14);
+  --pm-header-glass: rgba(8, 17, 12, 0.86);
+  --pm-header-border: rgba(201, 221, 207, 0.12);
 }
 
 .nakshiLight,
@@ -118,6 +137,8 @@
   --pm-brand-gold-soft: rgba(227, 177, 69, 0.16);
   --pm-warning: var(--pm-brand-gold);
   --pm-warning-soft: rgba(180, 83, 9, 0.14);
+  --pm-header-glass: rgba(255, 251, 235, 0.84);
+  --pm-header-border: rgba(67, 83, 54, 0.14);
 }
 
 .greenField,
@@ -147,4 +168,6 @@
   --pm-brand-gold-soft: rgba(242, 193, 78, 0.16);
   --pm-warning: var(--pm-brand-gold);
   --pm-warning-soft: rgba(251, 191, 36, 0.16);
+  --pm-header-glass: rgba(5, 34, 25, 0.84);
+  --pm-header-border: rgba(52, 211, 153, 0.18);
 }

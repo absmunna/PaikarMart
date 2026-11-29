@@ -172,7 +172,7 @@ function AppInner() {
     handleClearAllNotifications,
   } = useNotificationsStore(Boolean(firebaseUser));
 
-  const { orders, addOrder, updateOrder } = useOrdersStore();
+  const { orders, refreshOrders, addOrder, updateOrder } = useOrdersStore(Boolean(firebaseUser));
 
   const {
     posts,
@@ -290,7 +290,7 @@ function AppInner() {
     handleViewportTouchStart,
     handleViewportTouchMove,
     handleViewportTouchEnd,
-  } = usePrimaryViewportRefresh({ refreshCatalog, refreshServerPosts });
+  } = usePrimaryViewportRefresh({ refreshCatalog, refreshServerPosts, refreshOrders });
 
   const { bookings, addBooking } = useBookingsStore();
 
@@ -479,7 +479,7 @@ function AppInner() {
       />
 
       {/* 2. Main Viewport: 3-Column Facebook Layout (Routing managed inside Center Column) */}
-      <div className={`${isProductDetailsRoute ? 'max-w-none' : 'max-w-7xl'} mx-auto w-full px-3 sm:px-4 lg:px-6 pt-4 sm:pt-5 md:pt-6 pb-24 md:pb-8 flex-1 flex justify-center gap-4 lg:gap-6 overflow-x-clip relative z-10`}>
+      <div className={`${isProductDetailsRoute ? 'max-w-none' : 'max-w-7xl'} mx-auto w-full px-3 sm:px-4 lg:px-6 pt-3 sm:pt-5 md:pt-6 pb-4 md:pb-8 flex-1 flex justify-center gap-4 lg:gap-6 overflow-x-clip relative z-10`}>
           <ScrollToTop />
           
           {/* Left Column (Desktop Shortcuts & Portal Switcher) */}
@@ -505,7 +505,11 @@ function AppInner() {
             onTouchStart={handleViewportTouchStart}
             onTouchMove={handleViewportTouchMove}
             onTouchEnd={handleViewportTouchEnd}
-            className={`w-full ${isProductDetailsRoute ? 'max-w-none' : 'max-w-2xl space-y-4 md:space-y-6'} flex-1 pb-12 relative z-10`}
+            className={`min-w-0 w-full ${
+              isProductDetailsRoute
+                ? 'max-w-none pb-8'
+                : 'max-w-2xl space-y-4 md:space-y-6 pb-[calc(100px+env(safe-area-inset-bottom))] md:pb-8'
+            } flex-1 relative z-10`}
           >
             {/* Pull-to-Refresh Visual Indicator */}
             {(pullDistance > 0 || isPullRefreshing) && (
@@ -659,15 +663,17 @@ function AppInner() {
 
       </div>
 
-      {/* 3. Mobile Bottom App Bar (Thumb-zone navigation) */}
-      <BottomNav
-        currentTab={currentTab}
-        onSelectTab={setCurrentTab}
-        onOpenHub={() => setCurrentTab('explore')}
-        onOpenCart={() => setIsCartOpen(true)}
-        cartCount={cartCount}
-        currentUser={currentUser}
-      />
+      {/* 3. Mobile Bottom App Bar (Floating glass thumb-zone navigation, hidden on focused product detail view) */}
+      {!isProductDetailsRoute && (
+        <BottomNav
+          currentTab={currentTab}
+          onSelectTab={setCurrentTab}
+          onOpenHub={() => setCurrentTab('explore')}
+          onOpenCart={() => setIsCartOpen(true)}
+          cartCount={cartCount}
+          currentUser={currentUser}
+        />
+      )}
 
       {/* 4. Full-Screen Super App Portal Hub Modal */}
       <SuperAppHubModal

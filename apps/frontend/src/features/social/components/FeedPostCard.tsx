@@ -11,7 +11,9 @@ import {
   ShoppingCart, 
   MoreHorizontal,
   Send,
-  Sparkles
+  Sparkles,
+  Eye,
+  ArrowRight
 } from 'lucide-react';
 import { formatDisplayHandle, normalizeHandle } from '@paikarmart/shared';
 import { SocialPost, ReactionType, User, CommerceItem } from '@/types';
@@ -22,6 +24,7 @@ import { ExpiringBadge } from '@/components/shared/ExpiringBadge';
 import { ImageLightbox } from '@/components/shared/ImageLightbox';
 import { CardActionBar, CardActionButton, ContentCard, ContentCardMedia } from '@/components/shared/CardPrimitives';
 import { Badge } from '@/components/shared/Badge';
+import { shareSocialPostApi } from '../services/socialFeedApiClient';
 
 interface FeedPostCardProps {
   post: SocialPost;
@@ -55,6 +58,8 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [persistedSharesCount, setPersistedSharesCount] = useState<number | null>(null);
+  const effectiveSharesCount = persistedSharesCount ?? post.sharesCount;
 
   const totalReactions = 
     post.reactionsCount.like + 
@@ -76,9 +81,13 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
       if (navigator.share) {
         await navigator.share({ title: post.authorName, text: post.content, url: url.toString() });
         setShareStatus('shared');
+        const res = await shareSocialPostApi(post.id);
+        if (typeof res?.sharesCount === 'number') setPersistedSharesCount(res.sharesCount);
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(url.toString());
         setShareStatus('copied');
+        const res = await shareSocialPostApi(post.id);
+        if (typeof res?.sharesCount === 'number') setPersistedSharesCount(res.sharesCount);
       } else {
         setShareStatus('unavailable');
       }
@@ -152,7 +161,11 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               {(post.postType === 'story' || post.postType === 'demand') && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <ExpiringBadge expiryTimestamp={(post as any).createdAt || new Date().toISOString()} postType={post.postType} />
+                  <ExpiringBadge
+                    expiryTimestamp={post.createdAt || new Date().toISOString()}
+                    expiresAt={post.expiresAt}
+                    postType={post.postType}
+                  />
                 </>
               )}
             </div>
@@ -257,19 +270,19 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               <span>{post.comments.length} {isBn ? 'মন্তব্য' : post.comments.length === 1 ? 'comment' : 'comments'}</span>
             </>
           )}
-          {post.sharesCount > 0 && (
+          {effectiveSharesCount > 0 && (
             <>
               {(totalReactions > 0 || post.comments.length > 0) && <span>·</span>}
-              <span>{post.sharesCount} {isBn ? 'শেয়ার' : post.sharesCount === 1 ? 'share' : 'shares'}</span>
+              <span>{effectiveSharesCount} {isBn ? 'শেয়ার' : effectiveSharesCount === 1 ? 'share' : 'shares'}</span>
             </>
           )}
-          {totalReactions === 0 && post.comments.length === 0 && post.sharesCount === 0 && (
+          {totalReactions === 0 && post.comments.length === 0 && effectiveSharesCount === 0 && (
             <span>{isBn ? 'কোনো প্রতিক্রিয়া নেই' : 'No interactions yet'}</span>
           )}
         </div>
-        <div className="flex items-center gap-1 text-[11px] font-mono">
-          <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>👁 {Math.max(12, (totalReactions * 5) + (post.comments.length * 12) + 42)} {isBn ? 'বার দেখা হয়েছে' : 'views'}</span>
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--pm-muted)]">
+          <Eye className="w-3.5 h-3.5 opacity-70" />
+          <span>{Math.max(12, (totalReactions * 5) + (post.comments.length * 12) + 42)} {isBn ? 'ভিউ' : 'views'}</span>
         </div>
       </div>
 
@@ -277,7 +290,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
         {showReactionPicker && (
           <div
             onMouseLeave={() => setShowReactionPicker(false)}
-            className="absolute -top-12 left-2 z-20 flex items-center gap-3 rounded-full border border-[var(--pm-border)] px-2 py-1.5 shadow-2xl pm-glass animate-scale-in"
+            className="absolute -top-12 left-2 z-20 flex items-center gap-3 rounded-full border border-[var(--pm-border)] px-3 py-1.5 shadow-2xl pm-floating-glass animate-scale-in"
           >
             {(['like', 'love', 'care', 'haha', 'wow'] as ReactionType[]).map((rx) => (
               <button
@@ -332,7 +345,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
             : shareStatus === 'failed'
               ? (isBn ? 'শেয়ার করা যায়নি' : 'Could not share')
               : (isBn ? 'শেয়ার করুন' : 'Share post')}
-          count={post.sharesCount}
+          count={effectiveSharesCount}
           onClick={handleShare}
         />
       </CardActionBar>
@@ -352,22 +365,22 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
       {post.taggedProduct && (
         <div 
           onClick={handleProductClick}
-          className="rounded-2xl p-3 sm:p-4 bg-[var(--pm-surface)] border border-[var(--pm-border)] flex items-center justify-between gap-3 sm:gap-4 shadow-sm hover:shadow-md hover:border-[var(--pm-accent)] transition-all cursor-pointer group active-scale"
+          className="rounded-[20px] p-3 sm:p-3.5 bg-[var(--pm-surface)] border border-[var(--pm-border)] flex items-center justify-between gap-3 shadow-sm hover:shadow-md hover:border-[#315CFF]/40 transition-all cursor-pointer group active:scale-[0.99]"
         >
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl overflow-hidden shrink-0 shadow-sm ring-1 ring-[var(--pm-border)]">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[16px] overflow-hidden shrink-0 shadow-sm ring-1 ring-[var(--pm-border)]">
               <img
                 src={safeMediaSrc(post.taggedProduct.image, DEFAULT_PRODUCT_IMAGE_URL)}
                 alt={post.taggedProduct.title}
                 referrerPolicy="no-referrer"
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
             </div>
-            <div className="truncate">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 mb-0.5">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[var(--pm-accent)]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#315CFF]">
                   {post.taggedProduct.category}
                 </span>
                 <span aria-hidden="true" className="text-[var(--pm-muted)] text-[10px]">·</span>
@@ -377,20 +390,40 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                     e.stopPropagation();
                     navigate(`/u/${normalizeHandle(post.taggedProduct?.storeHandle || post.taggedProduct?.storeName)}`);
                   }}
-                  className="text-[10px] font-bold text-[var(--pm-muted)] hover:text-[var(--pm-accent)] hover:underline cursor-pointer truncate"
+                  className="text-[10px] font-bold text-[var(--pm-muted)] hover:text-[#315CFF] hover:underline cursor-pointer truncate max-w-[140px]"
                 >
                   {post.taggedProduct.storeName}
                 </button>
               </div>
-              <h5 className="text-[14px] font-black text-[var(--pm-text)] truncate group-hover:text-[var(--pm-accent)] transition-colors">
+              <h5 className="text-[13px] font-bold text-[var(--pm-text)] truncate group-hover:text-[#315CFF] transition-colors">
                 {post.taggedProduct.title}
               </h5>
-              <p className="text-[13px] font-mono font-black text-[var(--pm-text)] mt-0.5">
+              <p className="text-[13px] font-mono font-extrabold text-[var(--pm-text)] mt-0.5">
                 ৳{post.taggedProduct.price.toLocaleString()}
               </p>
             </div>
           </div>
 
+          <div className="shrink-0 flex items-center gap-1.5">
+            {linkedProduct && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToCart(linkedProduct);
+                }}
+                className="p-2 sm:px-3 sm:py-1.5 rounded-full bg-[var(--pm-surface-subtle)] hover:bg-[var(--pm-surface-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+                title={isBn ? 'কার্টে যোগ করুন' : 'Add to cart'}
+              >
+                <ShoppingCart className="w-3.5 h-3.5 text-[#315CFF]" />
+                <span className="hidden sm:inline">{isBn ? 'কার্টে নিন' : 'Add'}</span>
+              </button>
+            )}
+            <span className="px-3 py-1.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#315CFF] to-[#7557F5] shadow-sm flex items-center gap-1 group-hover:shadow-md transition-all">
+              <span>{isBn ? 'দেখুন' : 'View'}</span>
+              <ArrowRight className="w-3 h-3" />
+            </span>
+          </div>
         </div>
       )}
 
@@ -477,7 +510,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                 type="submit"
                 disabled={!commentInput.trim()}
                 aria-label={isBn ? 'মন্তব্য পাঠান' : 'Send comment'}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center disabled:opacity-20 transition-all active-scale shadow-sm cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center disabled:opacity-30 transition-all active:scale-90 shadow-sm cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>

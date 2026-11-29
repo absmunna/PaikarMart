@@ -51,6 +51,11 @@ app.set('trust proxy', 1);
 app.use(securityHeadersMiddleware);
 
 const configuredOrigins = getConfiguredCorsOrigins();
+const canonicalFrontendOrigins = new Set([
+  'https://www.paikarmart.com',
+  'https://paikarmart.com',
+  'https://paikarmart-web.vercel.app',
+]);
 
 app.use((req, res, next) => {
   const reqHost = req.get('host');
@@ -62,7 +67,13 @@ app.use((req, res, next) => {
           reqHost &&
           (origin === `https://${reqHost}` || origin === `http://${reqHost}`)
       );
-      if (!origin || isLocalDevelopment || isSameHost || configuredOrigins.has(origin)) {
+      if (
+        !origin ||
+        isLocalDevelopment ||
+        isSameHost ||
+        canonicalFrontendOrigins.has(origin) ||
+        configuredOrigins.has(origin)
+      ) {
         callback(null, true);
         return;
       }
@@ -147,7 +158,9 @@ app.use('/api/v1/identity', identityRouter);
 app.use('/api/v1/verifications', identityRouter);
 app.use('/api/v1/storage', storageRouter);
 app.use('/api/feed', socialRouter);
+app.use('/api/social', socialRouter);
 app.use('/api/v1/feed', socialRouter);
+app.use('/api/v1/social', socialRouter);
 
 const handleHealthCheck = async (_req: Request, res: Response) => {
   const dbStatus = await checkDatabaseConnection();

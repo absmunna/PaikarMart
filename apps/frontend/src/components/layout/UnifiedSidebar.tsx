@@ -91,9 +91,9 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     appSettings: boolean;
     help: boolean;
   }>({
-    portals: true,
+    portals: false,
     mokams: false,
-    account: true,
+    account: false,
     business: false,
     appSettings: false,
     help: false,
@@ -257,16 +257,16 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     <div className="flex flex-col h-full text-[var(--pm-text)] select-none">
       {/* 1. Header Bar (Drawer Mode) */}
       {mode === 'drawer' && (
-        <div className="p-4 border-b border-[var(--pm-border)] bg-[var(--pm-surface)] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center font-black text-lg shadow-sm">
+        <div className="px-5 py-4 pm-safe-top border-b border-[var(--pm-border)] bg-[var(--pm-surface)] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center font-black text-lg shadow-[0_6px_20px_rgba(49,92,255,0.35)]">
               P
             </div>
             <div>
-              <h3 className="text-sm font-black text-[var(--pm-text)] leading-tight">
+              <h3 className="text-sm font-black text-[var(--pm-text)] tracking-tight leading-tight">
                 {isBn ? 'পাইকারমার্ট সুপার অ্যাপ' : 'PaikarMart Super App'}
               </h3>
-              <p className="text-[11px] text-[var(--pm-muted)]">
+              <p className="text-[11px] text-[var(--pm-muted)] font-medium">
                 {isBn ? 'অল-ইন-ওয়ান মার্কেটপ্লেস ও মোকাম' : 'All-in-One Super Marketplace'}
               </p>
             </div>
@@ -275,18 +275,18 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="p-2 rounded-xl text-[var(--pm-muted)] hover:text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
+            className="w-10 h-10 rounded-full border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] flex items-center justify-center transition-all duration-200 active:scale-95 shadow-sm cursor-pointer pm-touch"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5 text-[var(--pm-text)]" />
           </button>
         </div>
       )}
 
       {/* 2. Scrollable Navigation Body */}
-      <div className={`flex-1 overflow-y-auto no-scrollbar overscroll-contain space-y-4 ${mode === 'drawer' ? 'p-4' : 'pr-2'}`}>
+      <div className={`flex-1 overflow-y-auto no-scrollbar overscroll-contain space-y-4 ${mode === 'drawer' ? 'p-5' : 'pr-2'}`}>
         
         {/* User Profile / Guest State Card */}
-        <div className="p-3.5 rounded-2xl bg-[var(--pm-card)] border border-[var(--pm-border)] shadow-xs space-y-3">
+        <div className="p-3.5 rounded-[var(--pm-premium-card-radius,22px)] bg-[var(--pm-card)] border border-[var(--pm-border)] shadow-[0_4px_16px_rgba(0,0,0,0.04)] space-y-3">
           {firebaseUser ? (
             <>
               <div className="flex items-center justify-between gap-3">
@@ -296,9 +296,8 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
                       alt={currentUser.name}
                       referrerPolicy="no-referrer"
-                      className="w-11 h-11 rounded-full object-cover ring-2 ring-[var(--pm-accent)]/30"
+                      className="w-11 h-11 rounded-full object-cover ring-2 ring-[#315CFF]/30"
                     />
-                    <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--pm-card)]" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -360,8 +359,8 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
             <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${openSections.portals ? 'rotate-180' : ''}`} />
           </button>
 
-          {openSections.portals && (
-            <div className="space-y-1 pt-0.5">
+          <div className={`grid transition-all duration-300 ease-in-out ${openSections.portals ? 'grid-rows-[1fr] opacity-100 pt-0.5' : 'grid-rows-[0fr] opacity-0 overflow-hidden'}`}>
+            <div className="overflow-hidden space-y-1">
               {visiblePortals.map((portal) => {
                 const Icon = portal.icon;
                 const isActive = currentTab === portal.id;
@@ -408,7 +407,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                 </button>
               )}
             </div>
-          )}
+          </div>
         </div>
 
         <div className="border-t border-[var(--pm-border)]" />
@@ -428,8 +427,8 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
             <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${openSections.mokams ? 'rotate-180' : ''}`} />
           </button>
 
-          {openSections.mokams && (
-            <div className="grid grid-cols-1 gap-1.5 pt-0.5">
+          <div className={`grid transition-all duration-300 ease-in-out ${openSections.mokams ? 'grid-rows-[1fr] opacity-100 pt-0.5' : 'grid-rows-[0fr] opacity-0 overflow-hidden'}`}>
+            <div className="overflow-hidden grid grid-cols-1 gap-1.5">
               {commercialMokams.map((mokam) => {
                 const Icon = mokam.icon;
                 return (
@@ -457,7 +456,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                 );
               })}
             </div>
-          )}
+          </div>
         </div>
 
         <div className="border-t border-[var(--pm-border)]" />
@@ -476,8 +475,8 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
             <ChevronDown className={`w-4 h-4 transition-transform ${openSections.account ? 'rotate-180' : ''}`} />
           </button>
 
-          {openSections.account && (
-            <div className="space-y-1 pl-2">
+          <div className={`grid transition-all duration-300 ease-in-out ${openSections.account ? 'grid-rows-[1fr] opacity-100 pt-1' : 'grid-rows-[0fr] opacity-0 overflow-hidden'}`}>
+            <div className="overflow-hidden space-y-1 pl-2">
               {firebaseUser ? (
                 <>
                   <button
@@ -548,7 +547,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                 </div>
               )}
             </div>
-          )}
+          </div>
         </div>
 
         <div className="border-t border-[var(--pm-border)]" />
@@ -832,11 +831,12 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
       {/* App version footer */}
       <div
         className={`shrink-0 border-t border-[var(--pm-border)] bg-[var(--pm-surface)] ${
-          mode === 'drawer' ? 'p-4' : 'p-3 mt-3 rounded-2xl border'
+          mode === 'drawer' ? 'px-5 py-4 pm-safe-bottom' : 'p-3 mt-3 rounded-2xl border'
         }`}
       >
-        <div className="flex items-center justify-between text-[10px] text-[var(--pm-muted)]">
-          <span>PaikarMart v2.6 · Bangladesh</span>
+        <div className="flex items-center justify-between text-[11px] font-medium text-[var(--pm-muted)]">
+          <span>PaikarMart · Bangladesh</span>
+          <span className="font-mono text-[10px]">v3.2 PRO</span>
         </div>
       </div>
     </div>
@@ -844,9 +844,9 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
 
   if (mode === 'drawer') {
     return (
-      <div className="fixed inset-0 z-50 flex justify-start bg-black/70 backdrop-blur-xs animate-fadeIn">
+      <div className="fixed inset-0 z-[60] flex justify-start bg-black/65 backdrop-blur-xl animate-fade-in transition-all duration-300">
         <div
-          className="relative w-full max-w-xs sm:max-w-sm h-full bg-[var(--pm-surface)] border-r border-[var(--pm-border)] shadow-2xl overflow-hidden flex flex-col"
+          className="relative w-[88vw] max-w-[340px] h-full rounded-r-[28px] bg-[var(--pm-card)] border-r border-[var(--pm-border)] shadow-[0_25px_60px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {innerContent}

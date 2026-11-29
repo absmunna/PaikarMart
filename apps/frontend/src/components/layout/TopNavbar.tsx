@@ -121,6 +121,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchContainerRef = useRef<HTMLDivElement>(null);
 
+  // Close mobile search bar & dropdown cleanly on route transitions
+  useEffect(() => {
+    setIsSearchFocused(false);
+    setIsMobileSearchOpen(false);
+  }, [pathname]);
+
   // Global Cmd+K / Ctrl+K listener to launch MegaSearch
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -594,7 +600,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     <>
     <header className="sticky top-0 z-[45] w-full transition-all duration-300">
       {/* Separate glass layer so backdrop-filter does not trap position:fixed popovers inside header */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 pm-glass border-b border-[var(--pm-border)] shadow-sm" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 pm-header-glass shadow-[0_6px_24px_rgba(0,0,0,0.06)]"
+      />
         {/* ============================================================ */}
         {/* 1. DESKTOP NAVBAR (hidden md:flex) */}
         {/* ============================================================ */}
