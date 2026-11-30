@@ -372,7 +372,7 @@ export const BrandShopsPortal: React.FC<MarketplacePortalBaseProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="grid grid-cols-1 min-[350px]:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   {group.brands.map((brand) => {
                     const count = items.filter((item) => matchesBrand(item, brand)).length;
                     return (
@@ -466,7 +466,7 @@ export const BrandShopsPortal: React.FC<MarketplacePortalBaseProps> = ({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 min-[350px]:grid-cols-2 lg:grid-cols-3 gap-4">
             {storeProducts.map(({ item, offers, winner }) => {
               const currentQty = wholesaleQtyMap[item.id] || 1;
               const unitPrice = item.price;

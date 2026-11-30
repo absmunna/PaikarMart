@@ -15,6 +15,7 @@ import { TopNavLocationMenu } from '@/components/layout/TopNavLocationMenu';
 import { Button, IconButton } from '@/components/shared/Button';
 
 export type MobileHeaderConfig =
+  | { mode: 'hidden' }
   | { mode: 'feed' }
   | { mode: 'commerce'; placeholder: string; showBack?: boolean }
   | {
@@ -80,6 +81,10 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
   onMobileBack,
   renderDropdown,
 }) => {
+  if (mobileConfig.mode === 'hidden') {
+    return null;
+  }
+
   const showBackButton = mobileConfig.mode !== 'feed' && mobileConfig.showBack !== false;
 
   const glassIconClass =

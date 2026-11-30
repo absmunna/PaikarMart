@@ -38,9 +38,11 @@ export const SecuritySettingsPage: React.FC = () => {
 
       <div
         role="status"
-        className="flex items-start gap-3 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)] p-4"
+        className="flex items-start gap-3 rounded-[var(--pm-premium-card-radius,22px)] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-4"
       >
-        <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--pm-accent)]" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]">
+          <Clock className="h-5 w-5" />
+        </div>
         <div>
           <p className="text-sm font-semibold text-[var(--pm-text)]">
             {isBn ? 'নিরাপত্তা নিয়ন্ত্রণগুলো শীঘ্রই আসছে' : 'Security controls are coming soon'}
@@ -53,15 +55,17 @@ export const SecuritySettingsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] divide-y divide-[var(--pm-border)]">
+      <div className="overflow-hidden rounded-[var(--pm-premium-card-radius,22px)] border border-[var(--pm-border)] bg-[var(--pm-card)] divide-y divide-[var(--pm-border)]">
         {options.map(({ icon: Icon, label, description }) => (
-          <div key={label} className="flex items-center gap-3 p-4">
-            <Icon className="h-5 w-5 shrink-0 text-[var(--pm-muted)]" />
+          <div key={label} className="flex min-h-14 items-center gap-3 p-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--pm-surface)] text-[var(--pm-muted)]">
+              <Icon className="h-4 w-4" />
+            </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-[var(--pm-text)]">{label}</p>
               <p className="mt-0.5 text-xs leading-4 text-[var(--pm-muted)]">{description}</p>
             </div>
-            <span className="shrink-0 rounded-full bg-[var(--pm-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--pm-muted)]">
+            <span className="shrink-0 text-xs font-medium text-[var(--pm-muted)] whitespace-nowrap">
               {isBn ? 'শীঘ্রই' : 'Coming soon'}
             </span>
           </div>

@@ -6,3 +6,5 @@ export * from './notifications-center';
 export * from './settings-center';
 export * from './guide';
 export * from './explore';
+export * from './ai-maps-studio';
+

@@ -31,6 +31,7 @@ export type SettingsSectionId =
   | 'account_addresses'
   | 'account_payments'
   | 'account_notifications'
+  | 'ai_connect'
   | 'vendor_store'
   | 'vendor_kyc'
   | 'vendor_payout'

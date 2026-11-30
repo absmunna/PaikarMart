@@ -3,7 +3,9 @@ import {
   generateChatbotResponse,
   runSearchGrounding,
   runMapsGrounding,
-  transcribeAudio
+  transcribeAudio,
+  generateAiImage,
+  generateAiVideo
 } from './aiServices.js';
 import { requireFirebaseAuth, requireRole } from '../../middleware/requireFirebaseAuth.js';
 import { logger } from '../../services/logger.js';
@@ -87,6 +89,37 @@ aiRouter.post('/transcribe', requireFirebaseAuth, async (req: Request, res: Resp
     });
   }
 });
+
+// Image Generation Route (gemini-nano-banana-2.1)
+aiRouter.post('/generate-image', requireFirebaseAuth, async (req: Request, res: Response) => {
+  try {
+    const { prompt, aspectRatio = '1:1' } = req.body;
+    if (!prompt || typeof prompt !== 'string') {
+      return res.status(400).json({ error: 'Prompt string is required.' });
+    }
+    const result = await generateAiImage(prompt, aspectRatio);
+    return res.json(result);
+  } catch (error: any) {
+    logger.error('ai.generate_image_failed', { module: 'ai', error: error?.message || String(error) });
+    return res.status(500).json({ error: 'Image generation failed.' });
+  }
+});
+
+// Video Generation Route (gemini-omni-1.2-flash)
+aiRouter.post('/generate-video', requireFirebaseAuth, async (req: Request, res: Response) => {
+  try {
+    const { prompt, aspectRatio = '16:9' } = req.body;
+    if (!prompt || typeof prompt !== 'string') {
+      return res.status(400).json({ error: 'Prompt string is required.' });
+    }
+    const result = await generateAiVideo(prompt, aspectRatio);
+    return res.json(result);
+  } catch (error: any) {
+    logger.error('ai.generate_video_failed', { module: 'ai', error: error?.message || String(error) });
+    return res.status(500).json({ error: 'Video generation failed.' });
+  }
+});
+
 
 // 5. Citizen Classified Post Safety & AI Moderation (Fail-Safe)
 aiRouter.post('/moderate-post', requireFirebaseAuth, async (req: Request, res: Response) => {

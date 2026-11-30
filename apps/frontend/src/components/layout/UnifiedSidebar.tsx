@@ -82,7 +82,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
   const locationSummary =
     formatAdministrativeArea(activeArea, isBn) || activeLocation?.trim() || 'Dhaka, Bangladesh';
 
-  // Collapsible category section states
+  // Collapsible category section states (closed by default)
   const [openSections, setOpenSections] = useState<{
     portals: boolean;
     mokams: boolean;
@@ -253,114 +253,146 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
     },
   ];
 
+  const sectionHeaderClass =
+    'w-full min-h-[44px] px-3 py-2 flex items-center justify-between text-[13px] font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] rounded-xl transition-colors cursor-pointer pm-touch';
+
+  const accordionWrapperClass = (open: boolean) =>
+    `grid transition-all duration-200 ease-out ${
+      open ? 'grid-rows-[1fr] opacity-100 pt-1' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+    }`;
+
   const innerContent = (
     <div className="flex flex-col h-full text-[var(--pm-text)] select-none">
       {/* 1. Header Bar (Drawer Mode) */}
       {mode === 'drawer' && (
-        <div className="px-5 py-4 pm-safe-top border-b border-[var(--pm-border)] bg-[var(--pm-surface)] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center font-black text-lg shadow-[0_6px_20px_rgba(49,92,255,0.35)]">
+        <div className="px-4 sm:px-5 py-3.5 pm-safe-top border-b border-[var(--pm-border)] bg-[var(--pm-surface)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center font-black text-lg shadow-[0_6px_18px_rgba(49,92,255,0.32)] shrink-0">
               P
             </div>
-            <div>
-              <h3 className="text-sm font-black text-[var(--pm-text)] tracking-tight leading-tight">
-                {isBn ? 'পাইকারমার্ট সুপার অ্যাপ' : 'PaikarMart Super App'}
+            <div className="min-w-0">
+              <h3 className="text-sm font-black text-[var(--pm-text)] tracking-tight leading-tight truncate">
+                {isBn ? 'পাইকারমার্ট' : 'PaikarMart'}
               </h3>
-              <p className="text-[11px] text-[var(--pm-muted)] font-medium">
-                {isBn ? 'অল-ইন-ওয়ান মার্কেটপ্লেস ও মোকাম' : 'All-in-One Super Marketplace'}
+              <p className="text-[11px] text-[var(--pm-muted)] font-medium truncate">
+                {isBn ? 'সুপার মার্কেটপ্লেস ও মোকাম' : 'Marketplace & Trade Hub'}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close menu"
-            className="w-10 h-10 rounded-full border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] flex items-center justify-center transition-all duration-200 active:scale-95 shadow-sm cursor-pointer pm-touch"
+            aria-label={isBn ? 'মেনু বন্ধ করুন' : 'Close menu'}
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] hover:border-[var(--pm-border-strong)] flex items-center justify-center transition-all duration-150 active:scale-95 shadow-xs cursor-pointer pm-touch shrink-0"
           >
-            <X className="w-5 h-5 text-[var(--pm-text)]" />
+            <X className="w-5 h-5" />
           </button>
         </div>
       )}
 
       {/* 2. Scrollable Navigation Body */}
-      <div className={`flex-1 overflow-y-auto no-scrollbar overscroll-contain space-y-4 ${mode === 'drawer' ? 'p-5' : 'pr-2'}`}>
-        
+      <div
+        className={`flex-1 overflow-y-auto no-scrollbar overscroll-contain space-y-3.5 ${
+          mode === 'drawer' ? 'p-4 sm:p-5' : 'pr-2'
+        }`}
+      >
         {/* User Profile / Guest State Card */}
-        <div className="p-3.5 rounded-[var(--pm-premium-card-radius,22px)] bg-[var(--pm-card)] border border-[var(--pm-border)] shadow-[0_4px_16px_rgba(0,0,0,0.04)] space-y-3">
+        <div className="p-4 rounded-[22px] bg-[var(--pm-card)] border border-[var(--pm-border)] shadow-xs">
           {firebaseUser ? (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative shrink-0">
-                    <img
-                      src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
-                      alt={currentUser.name}
-                      referrerPolicy="no-referrer"
-                      className="w-11 h-11 rounded-full object-cover ring-2 ring-[#315CFF]/30"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-black text-[var(--pm-text)] truncate">
-                        {currentUser.name}
-                      </span>
-                      {currentUser.isVendor && (
-                        <ShieldCheck className="w-3.5 h-3.5 text-[var(--pm-accent)] shrink-0" />
-                      )}
-                    </div>
-                    <span className="text-[10px] text-[var(--pm-muted)] block truncate">
-                      {currentUser.isVendor
-                        ? isBn
-                          ? 'ভেরিফাইড মার্চেন্ট'
-                          : 'Verified Merchant'
-                        : isBn
-                          ? 'রেগুলার মেম্বার'
-                          : 'General Buyer'}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-[2px] rounded-full bg-gradient-to-tr from-[#315CFF] via-[#7557F5] to-pink-500 shrink-0">
+                  <img
+                    src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
+                    alt={currentUser.name}
+                    referrerPolicy="no-referrer"
+                    className="w-11 h-11 rounded-full object-cover border-2 border-[var(--pm-card)] bg-[var(--pm-card)]"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs sm:text-sm font-extrabold text-[var(--pm-text)] truncate">
+                      {currentUser.name}
                     </span>
-                    <span className="text-[11px] text-[var(--pm-accent)] font-mono font-bold block truncate">
-                      ৳{currentUser.balance.toLocaleString()} {isBn ? 'ব্যালেন্স' : 'Balance'}
-                    </span>
+                    {currentUser.isVendor && (
+                      <ShieldCheck className="w-3.5 h-3.5 text-[var(--pm-success)] shrink-0" />
+                    )}
                   </div>
+                  <p className="text-[11px] text-[var(--pm-muted)] truncate">
+                    {currentUser.isVendor
+                      ? isBn
+                        ? 'ভেরিফাইড মার্চেন্ট'
+                        : 'Verified Merchant'
+                      : isBn
+                        ? 'রেগুলার মেম্বার'
+                        : 'Member'}
+                  </p>
+                  <span className="text-xs text-[#315CFF] font-mono tabular-nums font-bold block truncate mt-0.5">
+                    ৳{currentUser.balance.toLocaleString()} {isBn ? 'ব্যালেন্স' : 'Balance'}
+                  </span>
                 </div>
               </div>
-
-            </>
+              <button
+                type="button"
+                onClick={() => navigateAndClose('profile')}
+                aria-label={isBn ? 'প্রোফাইল খুলুন' : 'Open profile'}
+                className="w-9 h-9 rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-muted)] hover:text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] flex items-center justify-center shrink-0 transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           ) : (
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-full bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] flex items-center justify-center font-bold shrink-0">
                   <UserIcon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs font-black text-[var(--pm-text)]">
+                  <h4 className="text-xs font-extrabold text-[var(--pm-text)] truncate">
                     {isBn ? 'স্বাগতম গেস্ট ইউজার!' : 'Welcome, Guest!'}
                   </h4>
-                  <p className="text-[10px] text-[var(--pm-muted)]">
-                    {isBn ? 'অর্ডার, ওয়ালেট ও মেসেজ অ্যাক্সেস করতে লগইন করুন' : 'Sign in to access orders, wallet & messaging'}
+                  <p className="text-[11px] text-[var(--pm-muted)] line-clamp-2">
+                    {isBn ? 'অর্ডার ও মেসেজ অ্যাক্সেস করতে সাইন ইন করুন' : 'Sign in for orders, wallet & chat'}
                   </p>
                 </div>
               </div>
+              {onOpenAuthModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.();
+                    onOpenAuthModal('login');
+                  }}
+                  className="shrink-0 min-h-[36px] px-3 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white text-[11px] font-bold shadow-xs hover:opacity-95"
+                >
+                  {isBn ? 'লগইন' : 'Sign in'}
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        {/* SECTION 1: Core Super App Portals (সুপার অ্যাপ পোর্টাল) */}
+        {/* SECTION 1: Super App Portals */}
         <div className="space-y-1">
           <button
             type="button"
             onClick={() => toggleSection('portals')}
             aria-expanded={openSections.portals}
-            className="w-full px-2 py-1.5 flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-[var(--pm-muted)] hover:text-[var(--pm-text)] transition-colors cursor-pointer"
+            className={sectionHeaderClass}
           >
-            <span className="flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-[var(--pm-accent)]" />
+            <span className="flex items-center gap-2.5">
+              <Layers className="w-4 h-4 text-[#315CFF] shrink-0" />
               <span>{isBn ? 'সুপার অ্যাপ পোর্টালসমূহ' : 'Super App Portals'}</span>
             </span>
-            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${openSections.portals ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--pm-muted)] transition-transform duration-200 ${
+                openSections.portals ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
-          <div className={`grid transition-all duration-300 ease-in-out ${openSections.portals ? 'grid-rows-[1fr] opacity-100 pt-0.5' : 'grid-rows-[0fr] opacity-0 overflow-hidden'}`}>
-            <div className="overflow-hidden space-y-1">
+          <div className={accordionWrapperClass(openSections.portals)}>
+            <div className="overflow-hidden space-y-1 pl-1">
               {visiblePortals.map((portal) => {
                 const Icon = portal.icon;
                 const isActive = currentTab === portal.id;
@@ -370,17 +402,17 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     type="button"
                     onClick={() => navigateAndClose(portal.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-bold text-left transition-all cursor-pointer active:scale-[0.98] ${
+                    className={`w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-left transition-all cursor-pointer active:scale-[0.99] ${
                       isActive
-                        ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] border border-[var(--pm-accent)]/30 shadow-2xs'
+                        ? 'bg-[#315CFF]/10 text-[#315CFF] border border-[#315CFF]/25'
                         : 'text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`p-1.5 rounded-xl transition-colors shrink-0 ${
+                        className={`p-1.5 rounded-lg transition-colors shrink-0 ${
                           isActive
-                            ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs'
+                            ? 'bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white'
                             : 'bg-[var(--pm-surface)] border border-[var(--pm-border)] text-[var(--pm-muted)]'
                         }`}
                       >
@@ -396,14 +428,18 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                   type="button"
                   onClick={() => setShowAllPortals((expanded) => !expanded)}
                   aria-expanded={showAllPortals}
-                  className="flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-xs font-bold text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)]"
+                  className="flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 text-xs font-bold text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)]"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--pm-surface)]">
-                    <ChevronDown className={`h-4 w-4 transition-transform ${showAllPortals ? 'rotate-180' : ''}`} />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--pm-surface)] border border-[var(--pm-border)]">
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAllPortals ? 'rotate-180' : ''}`} />
                   </span>
                   {showAllPortals
-                    ? isBn ? 'কম দেখান' : 'See less'
-                    : isBn ? 'আরও দেখুন' : 'See more'}
+                    ? isBn
+                      ? 'কম দেখান'
+                      : 'See less'
+                    : isBn
+                      ? 'আরও দেখুন'
+                      : 'See more'}
                 </button>
               )}
             </div>
@@ -412,23 +448,27 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
 
         <div className="border-t border-[var(--pm-border)]" />
 
-        {/* SECTION 2: Popular BD Mokam & Categories (জনপ্রিয় মোকাম ও ক্যাটাগরি) */}
+        {/* SECTION 2: BD Trade Mokams & Markets */}
         <div className="space-y-1">
           <button
             type="button"
             onClick={() => toggleSection('mokams')}
             aria-expanded={openSections.mokams}
-            className="w-full px-2 py-1.5 flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-[var(--pm-muted)] hover:text-[var(--pm-text)] transition-colors cursor-pointer"
+            className={sectionHeaderClass}
           >
-            <span className="flex items-center gap-1.5">
-              <Store className="w-3.5 h-3.5 text-amber-500" />
-              <span>{isBn ? 'জনপ্রিয় মোকাম ও ক্যাটাগরি' : 'BD Trade Mokams & Markets'}</span>
+            <span className="flex items-center gap-2.5">
+              <Store className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>{isBn ? 'জনপ্রিয় মোকাম ও ক্যাটাগরি' : 'Trade Mokams & Markets'}</span>
             </span>
-            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${openSections.mokams ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--pm-muted)] transition-transform duration-200 ${
+                openSections.mokams ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
-          <div className={`grid transition-all duration-300 ease-in-out ${openSections.mokams ? 'grid-rows-[1fr] opacity-100 pt-0.5' : 'grid-rows-[0fr] opacity-0 overflow-hidden'}`}>
-            <div className="overflow-hidden grid grid-cols-1 gap-1.5">
+          <div className={accordionWrapperClass(openSections.mokams)}>
+            <div className="overflow-hidden grid grid-cols-1 gap-1.5 pl-1">
               {commercialMokams.map((mokam) => {
                 const Icon = mokam.icon;
                 return (
@@ -436,14 +476,14 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     key={mokam.id}
                     type="button"
                     onClick={() => handleQuickCategoryJump(mokam.query, mokam.targetTab)}
-                    className="w-full p-2 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] hover:border-[var(--pm-accent-border)] transition-all text-left flex items-center justify-between gap-2.5 cursor-pointer group"
+                    className="w-full p-2.5 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] hover:border-[var(--pm-border-strong)] transition-all text-left flex items-center justify-between gap-2.5 cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className={`p-1.5 rounded-lg border shrink-0 ${mokam.accentColor}`}>
                         <Icon className="w-3.5 h-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <span className="text-xs font-bold text-[var(--pm-text)] group-hover:text-[var(--pm-accent)] transition-colors block truncate">
+                        <span className="text-xs font-bold text-[var(--pm-text)] group-hover:text-[#315CFF] transition-colors block truncate">
                           {isBn ? mokam.titleBn : mokam.titleEn}
                         </span>
                         <span className="text-[10px] text-[var(--pm-muted)] block truncate">
@@ -451,7 +491,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         </span>
                       </div>
                     </div>
-                    <ChevronRight className="w-3.5 h-3.5 text-[var(--pm-muted)] group-hover:text-[var(--pm-accent)] shrink-0 transition-transform group-hover:translate-x-0.5" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--pm-muted)] group-hover:text-[#315CFF] shrink-0 transition-transform group-hover:translate-x-0.5" />
                   </button>
                 );
               })}
@@ -461,21 +501,26 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
 
         <div className="border-t border-[var(--pm-border)]" />
 
+        {/* SECTION 3: My Account */}
         <div className="space-y-1">
           <button
             type="button"
             onClick={() => toggleSection('account')}
             aria-expanded={openSections.account}
-            className="w-full px-2 py-2 flex items-center justify-between text-sm font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] rounded-xl transition-colors cursor-pointer"
+            className={sectionHeaderClass}
           >
             <span className="flex items-center gap-2.5">
-              <UserIcon className="w-4 h-4 text-sky-500" />
+              <UserIcon className="w-4 h-4 text-sky-500 shrink-0" />
               <span>{isBn ? 'আমার অ্যাকাউন্ট' : 'My Account'}</span>
             </span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${openSections.account ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--pm-muted)] transition-transform duration-200 ${
+                openSections.account ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
-          <div className={`grid transition-all duration-300 ease-in-out ${openSections.account ? 'grid-rows-[1fr] opacity-100 pt-1' : 'grid-rows-[0fr] opacity-0 overflow-hidden'}`}>
+          <div className={accordionWrapperClass(openSections.account)}>
             <div className="overflow-hidden space-y-1 pl-2">
               {firebaseUser ? (
                 <>
@@ -483,7 +528,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     type="button"
                     onClick={() => navigateAndClose('profile')}
                     aria-current={currentTab === 'profile' ? 'page' : undefined}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
+                    className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
                   >
                     <span>{isBn ? 'প্রোফাইল দেখুন' : 'Profile overview'}</span>
                     <ChevronRight className="w-3.5 h-3.5 text-[var(--pm-muted)]" />
@@ -499,7 +544,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => openAccountTarget(item.id)}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer"
+                      className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer"
                     >
                       <span>{item.label}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -511,14 +556,14 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       await signOut();
                       onClose?.();
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                   >
                     <span>{isBn ? 'সাইন আউট' : 'Sign out'}</span>
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
                 </>
               ) : (
-                <div className="rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] p-3 space-y-2">
+                <div className="rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] p-3.5 space-y-2.5">
                   <p className="text-xs text-[var(--pm-muted)]">
                     {isBn ? 'অ্যাকাউন্ট তৈরি বা সেটিংস দেখতে সাইন ইন করুন।' : 'Sign in or create an account to manage your details.'}
                   </p>
@@ -529,7 +574,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         onClose?.();
                         onOpenAuthModal?.('login');
                       }}
-                      className="rounded-lg bg-[var(--pm-card)] border border-[var(--pm-border)] px-2 py-2 text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+                      className="min-h-[38px] rounded-xl bg-[var(--pm-card)] border border-[var(--pm-border)] px-2 py-2 text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
                     >
                       {isBn ? 'সাইন ইন' : 'Sign in'}
                     </button>
@@ -539,7 +584,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         onClose?.();
                         onOpenAuthModal?.('register');
                       }}
-                      className="rounded-lg bg-[var(--pm-accent)] px-2 py-2 text-xs font-semibold text-[var(--pm-accent-fg)] hover:bg-[var(--pm-accent-hover)]"
+                      className="min-h-[38px] rounded-xl bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-2 py-2 text-xs font-semibold text-white hover:opacity-95"
                     >
                       {isBn ? 'অ্যাকাউন্ট খুলুন' : 'Create account'}
                     </button>
@@ -552,22 +597,27 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
 
         <div className="border-t border-[var(--pm-border)]" />
 
+        {/* SECTION 4: My Business */}
         <div className="space-y-1">
           <button
             type="button"
             onClick={() => toggleSection('business')}
             aria-expanded={openSections.business}
-            className="w-full px-2 py-2 flex items-center justify-between text-sm font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] rounded-xl transition-colors cursor-pointer"
+            className={sectionHeaderClass}
           >
             <span className="flex items-center gap-2.5">
-              <Store className="w-4 h-4 text-emerald-500" />
+              <Store className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>{isBn ? 'আমার ব্যবসা' : 'My Business'}</span>
             </span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${openSections.business ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--pm-muted)] transition-transform duration-200 ${
+                openSections.business ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
-          {openSections.business && (
-            <div className="space-y-1 pl-2">
+          <div className={accordionWrapperClass(openSections.business)}>
+            <div className="overflow-hidden space-y-1 pl-2">
               {firebaseUser ? (
                 currentUser.isVendor ? (
                   <>
@@ -575,11 +625,11 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       type="button"
                       onClick={() => navigateAndClose('vendor-dash')}
                       aria-current={currentTab === 'vendor-dash' ? 'page' : undefined}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
+                      className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
                     >
                       <span>{isBn ? 'সেলার সেন্ট্রাল' : 'Seller Central'}</span>
-                      <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                        {currentUser.vendorProfile?.verified ? (isBn ? 'যাচাইকৃত' : 'Verified') : (isBn ? 'KYC বাকি' : 'KYC review')}
+                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                        {currentUser.vendorProfile?.verified ? (isBn ? 'যাচাইকৃত' : 'Verified') : isBn ? 'KYC বাকি' : 'KYC review'}
                       </span>
                     </button>
                     <button
@@ -590,7 +640,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         onOpenSellerInventory();
                       }}
                       disabled={!onOpenSellerInventory}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-[var(--pm-muted)]"
+                      className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-[var(--pm-muted)]"
                     >
                       <span>{isBn ? 'পণ্য ও ইনভেন্টরি' : 'Products & inventory'}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -603,12 +653,14 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         onOpenSellerOrders();
                       }}
                       disabled={!onOpenSellerOrders}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-[var(--pm-muted)]"
+                      className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-[var(--pm-muted)]"
                     >
                       <span>{isBn ? 'বিক্রির অর্ডার' : 'Sales orders'}</span>
-                      {onOpenSellerOrders
-                        ? <ChevronRight className="w-3.5 h-3.5" />
-                        : <span className="text-[10px]">{isBn ? 'শীঘ্রই' : 'Soon'}</span>}
+                      {onOpenSellerOrders ? (
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      ) : (
+                        <span className="text-[10px]">{isBn ? 'শীঘ্রই' : 'Soon'}</span>
+                      )}
                     </button>
                     {[
                       { id: 'vendor_store' as const, label: isBn ? 'দোকানের পরিচিতি' : 'Store profile' },
@@ -621,7 +673,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         key={item.id}
                         type="button"
                         onClick={() => openAccountTarget(item.id)}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer"
+                        className="w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)] transition-colors cursor-pointer"
                       >
                         <span>{item.label}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -629,14 +681,18 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     ))}
                   </>
                 ) : currentUser.vendorProfile ? (
-                  <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-3">
+                  <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-3">
                     <p className="text-xs font-semibold text-[var(--pm-text)]">
                       {isBn ? 'সেলার আবেদন জমা হয়েছে' : 'Seller application received'}
                     </p>
                     <p className="mt-1 text-[11px] text-[var(--pm-muted)]">
                       {currentUser.vendorProfile.status === 'pending'
-                        ? (isBn ? 'KYC যাচাই শেষ হলে জানানো হবে।' : 'We’ll notify you when KYC review is complete.')
-                        : (isBn ? 'আপনার সেলার অ্যাকাউন্ট বর্তমানে সক্রিয় নয়।' : 'Your seller account is not currently active.')}
+                        ? isBn
+                          ? 'KYC যাচাই শেষ হলে জানানো হবে।'
+                          : 'We’ll notify you when KYC review is complete.'
+                        : isBn
+                          ? 'আপনার সেলার অ্যাকাউন্ট বর্তমানে সক্রিয় নয়।'
+                          : 'Your seller account is not currently active.'}
                     </p>
                   </div>
                 ) : (
@@ -646,124 +702,158 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       onClose?.();
                       onOpenVendorModal();
                     }}
-                    className="w-full flex items-center justify-between gap-3 rounded-xl bg-[var(--pm-accent)] px-3 py-3 text-left text-xs font-bold text-[var(--pm-accent-fg)] hover:bg-[var(--pm-accent-hover)] transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-3.5 py-3 text-left text-xs font-bold text-white hover:opacity-95 transition-opacity cursor-pointer"
                   >
                     <span>
                       <span className="block">{isBn ? 'সেলার অ্যাকাউন্ট তৈরি করুন' : 'Create seller account'}</span>
-                      <span className="mt-0.5 block text-[10px] font-normal opacity-80">{isBn ? '৫ ধাপের ব্যবসা যাচাই' : '5-step business verification'}</span>
+                      <span className="mt-0.5 block text-[10px] font-normal opacity-85">
+                        {isBn ? '৫ ধাপের ব্যবসা যাচাই' : '5-step business verification'}
+                      </span>
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0" />
                   </button>
                 )
               ) : (
-                <p className="rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] px-3 py-3 text-xs text-[var(--pm-muted)]">
-                  {isBn ? 'ব্যবসা পরিচালনার আগে আমার অ্যাকাউন্ট থেকে সাইন ইন করুন।' : 'Sign in from My Account before managing a business.'}
+                <p className="rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] px-3.5 py-3 text-xs text-[var(--pm-muted)]">
+                  {isBn
+                    ? 'ব্যবসা পরিচালনার আগে আমার অ্যাকাউন্ট থেকে সাইন ইন করুন।'
+                    : 'Sign in from My Account before managing a business.'}
                 </p>
               )}
             </div>
-          )}
+          </div>
         </div>
 
         <div className="border-t border-[var(--pm-border)]" />
 
+        {/* SECTION 5: App Settings */}
         <div className="space-y-1">
           <button
             type="button"
             onClick={() => toggleSection('appSettings')}
             aria-expanded={openSections.appSettings}
-            className="w-full px-2 py-2 flex items-center justify-between text-sm font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] rounded-xl transition-colors cursor-pointer"
+            className={sectionHeaderClass}
           >
             <span className="flex items-center gap-2.5">
-              <SettingsIcon className="w-4 h-4 text-violet-500" />
+              <SettingsIcon className="w-4 h-4 text-violet-500 shrink-0" />
               <span>{isBn ? 'অ্যাপ সেটিংস' : 'App Settings'}</span>
             </span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${openSections.appSettings ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--pm-muted)] transition-transform duration-200 ${
+                openSections.appSettings ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
-          {openSections.appSettings && (
-            <div className="space-y-3 pl-2 pt-1">
+          <div className={accordionWrapperClass(openSections.appSettings)}>
+            <div className="overflow-hidden space-y-2.5 pl-2 pt-0.5">
               <button
                 type="button"
                 onClick={() => openSettingsTarget('appearance')}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-xs font-bold text-left transition-all cursor-pointer ${
-                currentTab === 'settings'
-                    ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]'
+                className={`w-full min-h-[42px] flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-bold text-left transition-all cursor-pointer ${
+                  currentTab === 'settings'
+                    ? 'bg-[#315CFF]/10 text-[#315CFF]'
                     : 'hover:bg-[var(--pm-card-hover)]'
                 }`}
               >
-                <div className="p-1.5 rounded-xl bg-violet-500/15 text-violet-500 shrink-0">
-                <SettingsIcon className="w-4 h-4" />
+                <div className="p-1.5 rounded-lg bg-violet-500/15 text-violet-500 shrink-0">
+                  <SettingsIcon className="w-4 h-4" />
                 </div>
                 <span className="truncate">{isBn ? 'সেটিংস সেন্টার' : 'Settings center'}</span>
               </button>
 
-              <div className="rounded-xl border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="block text-xs font-semibold text-[var(--pm-text)]">
-                    {isBn ? 'আপনার অবস্থান' : 'Your location'}
-                  </span>
-                  <span className="block truncate text-[10px] text-[var(--pm-muted)]">
-                    {locationSummary}
-                  </span>
+              <button
+                type="button"
+                onClick={() => openSettingsTarget('ai_connect')}
+                className="w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-left transition-all cursor-pointer hover:bg-[var(--pm-card-hover)] text-[var(--pm-text)]"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-500 shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <span className="truncate">{isBn ? 'AI কানেকশন ও BYOK' : 'AI Connect & BYOK'}</span>
                 </div>
-                <MapPin className="h-4 w-4 shrink-0 text-[var(--pm-accent)]" />
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500 font-bold shrink-0">
+                  BYOK
+                </span>
+              </button>
+
+              <div className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="block text-xs font-semibold text-[var(--pm-text)]">
+                      {isBn ? 'আপনার অবস্থান' : 'Your location'}
+                    </span>
+                    <span className="block truncate text-[11px] text-[var(--pm-muted)]">
+                      {locationSummary}
+                    </span>
+                  </div>
+                  <MapPin className="h-4 w-4 shrink-0 text-[#315CFF]" />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose?.();
-                    onOpenLocationModal?.();
-                  }}
-                  className="min-h-11 rounded-lg border border-[var(--pm-border)] bg-[var(--pm-card)] px-2 py-2 text-[10px] font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
-                >
-                  {isBn ? 'অবস্থান বদলান' : 'Change location'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => detectLiveLocation()}
-                  disabled={isLocating}
-                  className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-[var(--pm-border)] bg-[var(--pm-card)] px-2 py-2 text-[10px] font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] disabled:opacity-50"
-                >
-                  {isLocating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Navigation className="h-3 w-3" />}
-                  {isBn ? 'লাইভ লোকেশন' : 'Use live location'}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose?.();
+                      onOpenLocationModal?.();
+                    }}
+                    className="min-h-[40px] rounded-xl border border-[var(--pm-border)] bg-[var(--pm-card)] px-2 py-2 text-[11px] font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+                  >
+                    {isBn ? 'অবস্থান বদলান' : 'Change location'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => detectLiveLocation()}
+                    disabled={isLocating}
+                    className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[var(--pm-border)] bg-[var(--pm-card)] px-2 py-2 text-[11px] font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] disabled:opacity-50"
+                  >
+                    {isLocating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Navigation className="h-3.5 w-3.5" />}
+                    {isBn ? 'লাইভ লোকেশন' : 'Live location'}
+                  </button>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3 space-y-2">
-                <span className="text-xs font-semibold text-[var(--pm-text)]">{isBn ? 'রঙের থিম' : 'Color theme'}</span>
+              <div className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3 space-y-2">
+                <span className="text-xs font-semibold text-[var(--pm-text)] block">
+                  {isBn ? 'রঙের থিম' : 'Color theme'}
+                </span>
                 <div className="grid grid-cols-3 gap-2">
-                {presets.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => setThemeMode(preset.id)}
-                    aria-label={isBn ? preset.nameBn : preset.nameEn}
-                    aria-pressed={themeMode === preset.id}
-                    title={isBn ? preset.nameBn : preset.nameEn}
-                    className={`flex h-8 items-center justify-center rounded-lg border transition-colors ${
-                      themeMode === preset.id
-                        ? 'border-[var(--pm-accent)] ring-2 ring-[var(--pm-accent)]/30'
-                        : 'border-[var(--pm-border)] hover:border-[var(--pm-accent)]'
-                    }`}
-                    style={{ backgroundColor: preset.bgHex }}
-                  >
-                    <span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: preset.accentHex }} />
-                  </button>
-                ))}
+                  {presets.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setThemeMode(preset.id)}
+                      aria-label={isBn ? preset.nameBn : preset.nameEn}
+                      aria-pressed={themeMode === preset.id}
+                      title={isBn ? preset.nameBn : preset.nameEn}
+                      className={`flex h-9 items-center justify-center rounded-xl border transition-all ${
+                        themeMode === preset.id
+                          ? 'border-[#315CFF] ring-2 ring-[#315CFF]/25'
+                          : 'border-[var(--pm-border)] hover:border-[var(--pm-border-strong)]'
+                      }`}
+                      style={{ backgroundColor: preset.bgHex }}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-black/10"
+                        style={{ backgroundColor: preset.accentHex }}
+                      />
+                    </button>
+                  ))}
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setLanguage(language === 'bn' ? 'en' : 'bn')}
-                className="w-full flex items-center justify-between rounded-xl border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 py-2.5 text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+                className="w-full min-h-[42px] flex items-center justify-between rounded-xl border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 py-2 text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
               >
-                <span className="flex items-center gap-2"><Globe className="h-4 w-4 text-[var(--pm-accent)]" />{isBn ? 'অ্যাপের ভাষা' : 'App language'}</span>
+                <span className="flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-[#315CFF]" />
+                  {isBn ? 'অ্যাপের ভাষা' : 'App language'}
+                </span>
                 <span className="text-[var(--pm-muted)]">{isBn ? 'বাংলা' : 'English'}</span>
               </button>
+
               {isSuperAdmin && onOpenSuperAdminModal && (
                 <button
                   type="button"
@@ -771,72 +861,77 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     onClose?.();
                     onOpenSuperAdminModal();
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-purple-600 dark:text-purple-300 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 transition-colors cursor-pointer"
+                  className="w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-purple-600 dark:text-purple-300 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 transition-colors cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
                     <ShieldAlert className="w-4 h-4 text-purple-500 shrink-0" />
                     <span>{isBn ? 'সুপার অ্যাডমিন সেন্টার' : 'Super Admin Center'}</span>
                   </span>
-                  <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold">Admin</span>
+                  <span className="text-[10px] font-bold">Admin</span>
                 </button>
               )}
             </div>
-          )}
+          </div>
         </div>
 
         <div className="border-t border-[var(--pm-border)]" />
 
+        {/* SECTION 6: Help & Guides */}
         <div className="space-y-1">
           <button
             type="button"
             onClick={() => toggleSection('help')}
             aria-expanded={openSections.help}
-            className="w-full px-2 py-2 flex items-center justify-between text-sm font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] rounded-xl transition-colors cursor-pointer"
+            className={sectionHeaderClass}
           >
             <span className="flex items-center gap-2.5">
-              <BookOpen className="w-4 h-4 text-sky-500" />
-              <span>{isBn ? 'সাহায্য ও গাইড' : 'Help & guides'}</span>
+              <BookOpen className="w-4 h-4 text-sky-500 shrink-0" />
+              <span>{isBn ? 'সাহায্য ও গাইড' : 'Help & Guides'}</span>
             </span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${openSections.help ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--pm-muted)] transition-transform duration-200 ${
+                openSections.help ? 'rotate-180' : ''
+              }`}
+            />
           </button>
-          {openSections.help && (
-            <div className="space-y-1 pl-2">
+
+          <div className={accordionWrapperClass(openSections.help)}>
+            <div className="overflow-hidden space-y-1 pl-2">
               <button
                 type="button"
                 onClick={() => navigateAndClose('guide')}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer ${
-                currentTab === 'guide' ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]' : 'hover:bg-[var(--pm-card-hover)]'
+                className={`w-full min-h-[42px] flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer ${
+                  currentTab === 'guide' ? 'bg-[#315CFF]/10 text-[#315CFF]' : 'hover:bg-[var(--pm-card-hover)]'
                 }`}
               >
-                <BookOpen className="w-4 h-4 text-sky-500" />
+                <BookOpen className="w-4 h-4 text-sky-500 shrink-0" />
                 <span>{isBn ? 'ব্যবহারকারী ও সেলার গাইড' : 'User & seller guide'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
-                onClose?.();
-                onOpenCloudGuide();
+                  onClose?.();
+                  onOpenCloudGuide();
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
+                className="w-full min-h-[42px] flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-left hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
               >
-                <Cloud className="w-4 h-4 text-[var(--pm-accent)]" />
+                <Cloud className="w-4 h-4 text-[#315CFF] shrink-0" />
                 <span>{isBn ? 'মাল্টি-ক্লাউড ডিপ্লয় গাইড' : 'Multi-cloud deploy guide'}</span>
               </button>
             </div>
-          )}
+          </div>
         </div>
-
       </div>
 
-      {/* App version footer */}
+      {/* Quiet Footer */}
       <div
         className={`shrink-0 border-t border-[var(--pm-border)] bg-[var(--pm-surface)] ${
-          mode === 'drawer' ? 'px-5 py-4 pm-safe-bottom' : 'p-3 mt-3 rounded-2xl border'
+          mode === 'drawer' ? 'px-5 py-3.5 pm-safe-bottom' : 'p-3 mt-3 rounded-2xl border'
         }`}
       >
         <div className="flex items-center justify-between text-[11px] font-medium text-[var(--pm-muted)]">
           <span>PaikarMart · Bangladesh</span>
-          <span className="font-mono text-[10px]">v3.2 PRO</span>
+          <span>{isBn ? 'সুরক্ষিত বাণিজ্য' : 'Trusted Trade'}</span>
         </div>
       </div>
     </div>
@@ -844,9 +939,12 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
 
   if (mode === 'drawer') {
     return (
-      <div className="fixed inset-0 z-[60] flex justify-start bg-black/65 backdrop-blur-xl animate-fade-in transition-all duration-300">
+      <div className="fixed inset-0 z-[60] flex justify-start bg-slate-950/60 backdrop-blur-md animate-fade-in transition-opacity duration-200">
         <div
-          className="relative w-[88vw] max-w-[340px] h-full rounded-r-[28px] bg-[var(--pm-card)] border-r border-[var(--pm-border)] shadow-[0_25px_60px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isBn ? 'নেভিগেশন মেনু' : 'Navigation menu'}
+          className="relative w-[86vw] max-w-[336px] h-full rounded-r-[26px] bg-[var(--pm-card)] border-r border-[var(--pm-border)] shadow-2xl overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {innerContent}

@@ -415,3 +415,92 @@ export async function transcribeAudio(base64Audio: string, mimeType: string = 'a
     transcription: 'Wholesale Samsung S24 Ultra deals in Dhaka'
   };
 }
+
+/**
+ * Image Generation using gemini-nano-banana-2.1
+ */
+export async function generateAiImage(prompt: string, aspectRatio: string = '1:1') {
+  try {
+    if (process.env.GEMINI_API_KEY) {
+      const response = await ai.models.generateContent({
+        model: 'gemini-nano-banana-2.1',
+        contents: prompt,
+        config: {
+          imageConfig: {
+            aspectRatio,
+            imageSize: '1K'
+          }
+        }
+      });
+
+      const candidate = response.candidates?.[0];
+      const part = candidate?.content?.parts?.[0];
+      if (part && (part as any).inlineData) {
+        const mime = (part as any).inlineData.mimeType || 'image/png';
+        const data = (part as any).inlineData.data;
+        return {
+          imageUrl: `data:${mime};base64,${data}`
+        };
+      }
+      if (response.text) {
+        return {
+          imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+          note: response.text
+        };
+      }
+    }
+  } catch (err) {
+    logger.error('Gemini Image Generation error', {
+      module: 'ai',
+      action: 'generate-image',
+      error: err instanceof Error ? err.message : String(err)
+    });
+  }
+
+  return {
+    imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+    fallback: true
+  };
+}
+
+/**
+ * Video Generation using gemini-omni-1.2-flash
+ */
+export async function generateAiVideo(prompt: string, aspectRatio: '16:9' | '9:16' = '16:9') {
+  try {
+    if (process.env.GEMINI_API_KEY) {
+      const response = await ai.models.generateContent({
+        model: 'gemini-omni-1.2-flash',
+        contents: prompt,
+        config: {
+          videoConfig: {
+            aspectRatio,
+            durationSeconds: 5
+          }
+        }
+      });
+
+      const candidate = response.candidates?.[0];
+      const part = candidate?.content?.parts?.[0];
+      if (part && (part as any).inlineData) {
+        const mime = (part as any).inlineData.mimeType || 'video/mp4';
+        const data = (part as any).inlineData.data;
+        return {
+          videoUrl: `data:${mime};base64,${data}`
+        };
+      }
+    }
+  } catch (err) {
+    logger.error('Gemini Video Generation error', {
+      module: 'ai',
+      action: 'generate-video',
+      error: err instanceof Error ? err.message : String(err)
+    });
+  }
+
+  return {
+    videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-with-a-green-screen-42998-large.mp4',
+    fallback: true
+  };
+}
+

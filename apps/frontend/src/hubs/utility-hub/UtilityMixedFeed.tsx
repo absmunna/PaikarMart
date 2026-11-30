@@ -9,6 +9,7 @@ import {
   Store,
   User as UserIcon,
   Wallet,
+  Sparkles,
 } from 'lucide-react';
 import type { Order, PortalTab, User } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -22,6 +23,7 @@ const UTILITY_ICONS: Record<string, React.ComponentType<{ className?: string }>>
   bell: Bell,
   settings: Settings,
   book: BookOpen,
+  sparkles: Sparkles,
 };
 
 interface UtilityMixedFeedProps {

@@ -112,4 +112,20 @@ export const utilityPortals: HubPortalDefinition[] = [
     enabled: true,
     order: 7,
   },
+  {
+    id: 'ai-studio',
+    hubId: 'utility',
+    businessCategory: 'digital',
+    labelEn: 'AI & Maps Studio',
+    labelBn: 'এআই ও ম্যাপস স্টুডিও',
+    entryRoute: '/portal/ai-studio',
+    iconName: 'sparkles',
+    feedKinds: ['offer', 'seller'],
+    categories: [
+      { id: 'maps', labelEn: 'Maps Grounding', labelBn: 'ম্যাপস গ্রাউন্ডিং', filterKey: 'maps' },
+      { id: 'generation', labelEn: 'Image & Video AI', labelBn: 'এআই ইমেজ ও ভিডিও', filterKey: 'generation' },
+    ],
+    enabled: true,
+    order: 8,
+  },
 ];

@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CommerceItem, Order, PortalTab, User } from '@/types';
 import { type PortalFilterType } from '@/features/marketplace';
-import { ComingSoonNotice } from '@/components/shared/ComingSoonNotice';
 import { findRegisteredPortal } from '@/hubs/shared/portalRegistry';
 import {
   MarketplaceCategoryPortal,
   type MarketplacePortalBaseProps,
 } from '@/portals/marketplaces/shared/MarketplaceCategoryPortal';
 import { RetailPortal } from '@/portals/marketplaces/retail';
+import { WholesalePortal } from '@/portals/marketplaces/wholesale';
 import { GroceryPortal } from '@/portals/marketplaces/grocery';
 import { PharmacyPortal } from '@/portals/marketplaces/pharmacy';
 import { BrandShopsPortal } from '@/portals/marketplaces/brand-shops';
@@ -17,6 +17,7 @@ export type { PortalFilterType };
 
 const MARKETPLACE_CHILD_VIEWS: Record<string, React.ComponentType<MarketplacePortalBaseProps>> = {
   retail: RetailPortal,
+  wholesale: WholesalePortal,
   grocery: GroceryPortal,
   pharmacy: PharmacyPortal,
   'brand-shops': BrandShopsPortal,
@@ -126,10 +127,6 @@ export const MarketplaceMixedFeed: React.FC<MarketplacePortalProps> = ({
   const normalizedPortalId = activeChildPortalId.replace(/^c-/, '').replace(/-home$/, '');
   const registeredPortal = normalizedPortalId !== 'all' ? findRegisteredPortal(normalizedPortalId) : undefined;
 
-  if (registeredPortal?.id === 'wholesale') {
-    return <ComingSoonNotice featureName="Wholesale and B2B" />;
-  }
-
   const ChildPortalComponent = registeredPortal ? MARKETPLACE_CHILD_VIEWS[registeredPortal.id] : undefined;
   if (ChildPortalComponent) {
     return <ChildPortalComponent {...sharedPortalProps} />;
@@ -148,6 +145,7 @@ export const MarketplaceMixedFeed: React.FC<MarketplacePortalProps> = ({
         subtitleEn: 'Browse all marketplace portals together or pick a category tile above to enter its dedicated portal.',
         subtitleBn: 'সব মার্কেটপ্লেস পণ্য একসাথে দেখুন অথবা উপরের টাইলস থেকে নির্দিষ্ট পোর্টালে প্রবেশ করুন।',
         accentGradient: 'from-indigo-600 via-sky-600 to-teal-600',
+        showFlashDeals: true,
       }}
     />
   );

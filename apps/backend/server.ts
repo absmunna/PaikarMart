@@ -13,6 +13,7 @@ import {
   assertProductionConfig,
 } from './config/env.js';
 import { aiRouter } from './modules/ai/aiRoutes.js';
+import { aiConnectRouter } from './modules/ai-connect/routes/aiConnectRoutes.js';
 import { messagingRouter } from './modules/messaging/messagingRoutes.js';
 import { wholesaleRouter } from './modules/wholesale/wholesaleRoutes.js';
 import { walletRouter } from './modules/wallet/walletRoutes.js';
@@ -119,6 +120,7 @@ app.use('/api', auditMiddleware);
 app.use('/api', generalRateLimiter);
 
 app.use('/api/ai', aiRateLimiter, aiRouter);
+app.use('/api/ai/connect', aiRateLimiter, aiConnectRouter);
 app.use('/api/messages', messagingRouter);
 app.use('/api/wholesale', wholesaleRouter);
 app.use('/api/wallet', walletRouter);

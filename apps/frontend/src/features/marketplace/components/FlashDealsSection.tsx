@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, Flame, ShoppingBag, Check } from 'lucide-react';
 import { CommerceItem } from '@/types';
+import { DEFAULT_PRODUCT_IMAGE_URL, safeMediaSrc } from '@/shared/utils';
 
 export interface FlashDealEntry {
   id: string;
@@ -167,9 +168,13 @@ export const FlashDealsSection: React.FC<FlashDealsSectionProps> = ({
               className="p-3 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] hover:border-[var(--pm-accent)] transition-all flex gap-3 cursor-pointer group"
             >
               <img
-                src={deal.imageUrl || '/assets/images/paikarmart_fresh_grocery_1794489814176.jpg'}
+                src={safeMediaSrc(deal.imageUrl, DEFAULT_PRODUCT_IMAGE_URL)}
                 alt={deal.title}
+                referrerPolicy="no-referrer"
                 loading="lazy"
+                onError={(event) => {
+                  event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                }}
                 className="w-20 h-20 rounded-xl object-cover shrink-0 bg-[var(--pm-card)] border border-[var(--pm-border)]"
               />
               <div className="min-w-0 flex-1 flex flex-col justify-between gap-1.5">
@@ -203,7 +208,7 @@ export const FlashDealsSection: React.FC<FlashDealsSectionProps> = ({
                         e.stopPropagation();
                         handleAddDeal(deal);
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                      className={`min-h-9 px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
                         isAdded
                           ? 'bg-[var(--pm-success)] text-white'
                           : 'bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)]'

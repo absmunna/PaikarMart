@@ -426,12 +426,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       matchPath({ path: ROUTE_PATHS.PUBLIC_STORE, end: true }, pathname)
     );
     if (publicHandleMatch || isPublicStoreRoute) {
-      const handle = publicHandleMatch?.params.handle;
       return {
-        mode: 'detail' as const,
-        title: handle ? `@${handle}` : (isBn ? 'স্টোরফ্রন্ট' : 'Storefront'),
-        subtitle: isBn ? 'পাবলিক প্রোফাইল' : 'Public profile',
-        action: 'cart' as const,
+        mode: 'hidden' as const,
       };
     }
 
@@ -598,7 +594,11 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   return (
     <>
-    <header className="sticky top-0 z-[45] w-full transition-all duration-300">
+    <header
+      className={`sticky top-0 z-[45] w-full transition-all duration-300 ${
+        mobileConfig.mode === 'hidden' ? 'hidden md:block' : ''
+      }`}
+    >
       {/* Separate glass layer so backdrop-filter does not trap position:fixed popovers inside header */}
       <div
         aria-hidden="true"

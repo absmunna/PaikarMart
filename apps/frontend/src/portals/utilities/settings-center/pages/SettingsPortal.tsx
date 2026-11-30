@@ -40,7 +40,8 @@ import {
   SecuritySettingsPage,
   SavedAddressesPage,
   PaymentMethodsPage,
-  NotificationPreferencesPage
+  NotificationPreferencesPage,
+  AiConnectSettingsPage
 } from '@/portals/utilities/user-profile/components/account';
 
 // Vendor Merchant Pages
@@ -173,6 +174,14 @@ export const SettingsPortal: React.FC<SettingsPortalProps> = ({
           desc: isBn ? 'অর্ডার ট্র্যাকিং এসএমএস, রাইডার আপডেট ও প্রোমো' : 'Order tracking SMS, email alerts & deals',
           icon: Bell,
           accentColor: 'text-amber-500 bg-amber-500/10 dark:bg-amber-500/20',
+        },
+        {
+          id: 'ai_connect',
+          label: isBn ? 'AI কানেকশন ও BYOK হাব' : 'AI Connect & BYOK Hub',
+          desc: isBn ? 'Gemini ও OpenAI কী সংযোগ, ফ্রি কোটা ও লিমিটেশন' : 'Connect Gemini/OpenAI keys, quotas & limits',
+          icon: Sparkles,
+          badge: 'BYOK',
+          accentColor: 'text-indigo-500 bg-indigo-500/10 dark:bg-indigo-500/20',
         },
       ],
     },
@@ -720,6 +729,10 @@ export const SettingsPortal: React.FC<SettingsPortalProps> = ({
 
               {activeSection === 'account_notifications' && (
                 <NotificationPreferencesPage />
+              )}
+
+              {activeSection === 'ai_connect' && (
+                <AiConnectSettingsPage />
               )}
 
               {/* VENDOR MERCHANT PAGES */}

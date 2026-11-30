@@ -1,7 +1,7 @@
 import React from 'react';
 
 export const PortalSkeleton = () => (
-  <div className="space-y-6 animate-pulse pm-shimmer p-4">
+  <div className="space-y-6 animate-pulse p-4">
     <div className="h-48 bg-[var(--pm-surface)] border border-[var(--pm-border)] rounded-3xl w-full" />
     <div className="flex gap-2 overflow-x-auto pb-2">
       {[1, 2, 3, 4].map(i => (
@@ -21,7 +21,7 @@ export const PortalSkeleton = () => (
 );
 
 export const FeedSkeleton = () => (
-  <div className="space-y-6 animate-pulse pm-shimmer">
+  <div className="space-y-6 animate-pulse">
     <div className="flex gap-3 overflow-x-auto pb-2">
       {[1, 2, 3, 4, 5].map(i => (
         <div key={i} className="w-28 sm:w-32 h-44 sm:h-48 bg-[var(--pm-surface)] border border-[var(--pm-border)] rounded-3xl shrink-0" />
@@ -44,7 +44,7 @@ export const FeedSkeleton = () => (
 );
 
 export const ProductDetailsSkeleton = () => (
-  <div className="max-w-5xl mx-auto space-y-6 pb-28 animate-pulse pm-shimmer px-2 sm:px-4 mt-4">
+  <div className="max-w-5xl mx-auto space-y-6 pb-28 animate-pulse px-2 sm:px-4 mt-4">
     <div className="flex items-center justify-between py-2">
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 bg-[var(--pm-surface)] rounded-full" />
@@ -100,7 +100,7 @@ export const MarketplaceCardSkeleton: React.FC<MarketplaceCardSkeletonProps> = (
     return (
       <div
         aria-hidden="true"
-        className="bg-[var(--pm-card)] rounded-2xl border border-[var(--pm-border)] overflow-hidden flex flex-col animate-pulse pm-shimmer shadow-xs"
+        className="bg-[var(--pm-card)] rounded-2xl border border-[var(--pm-border)] overflow-hidden flex flex-col animate-pulse shadow-xs"
       >
         <div className="relative aspect-4/3 bg-[var(--pm-surface)]">
           <div className="absolute top-2.5 left-2.5 h-6 w-28 rounded-lg bg-[var(--pm-card)]/70 border border-[var(--pm-border)]" />
@@ -135,7 +135,7 @@ export const MarketplaceCardSkeleton: React.FC<MarketplaceCardSkeletonProps> = (
   return (
     <div
       aria-hidden="true"
-      className="p-2.5 rounded-[2rem] bg-[var(--pm-card)] border border-[var(--pm-border)] flex flex-col justify-between space-y-2.5 animate-pulse pm-shimmer"
+      className="p-2.5 rounded-[2rem] bg-[var(--pm-card)] border border-[var(--pm-border)] flex flex-col justify-between space-y-2.5 animate-pulse"
     >
       <div className="space-y-2.5">
         <div className="relative aspect-[4/3] rounded-[1.5rem] bg-[var(--pm-surface)] overflow-hidden">
@@ -192,7 +192,7 @@ export const MarketplaceGridSkeleton: React.FC<MarketplaceGridSkeletonProps> = (
     className={
       variant === 'wholesale'
         ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5'
-        : 'grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4'
+        : 'grid grid-cols-1 min-[350px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4'
     }
   >
     <span className="sr-only">Loading marketplace catalog...</span>
@@ -211,7 +211,7 @@ export const SocialPostSkeleton: React.FC<SocialPostSkeletonProps> = ({
 }) => (
   <article
     aria-hidden="true"
-    className="bg-[var(--pm-card)] border border-[var(--pm-border)] rounded-3xl sm:rounded-[2.5rem] p-4 sm:p-6 shadow-sm space-y-4 animate-pulse pm-shimmer"
+    className="bg-[var(--pm-card)] border border-[var(--pm-border)] rounded-3xl sm:rounded-[2.5rem] p-4 sm:p-6 shadow-sm space-y-4 animate-pulse"
   >
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -268,7 +268,7 @@ export const SocialFeedListSkeleton: React.FC<SocialFeedListSkeletonProps> = ({
 );
 
 export const HubDirectorySkeleton: React.FC = () => (
-  <div className="space-y-6 animate-pulse pm-shimmer p-4 max-w-7xl mx-auto">
+  <div className="space-y-6 animate-pulse p-4 max-w-7xl mx-auto">
     <div className="h-36 bg-[var(--pm-surface)] rounded-3xl w-full border border-[var(--pm-border)]" />
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {[1, 2, 3, 4, 5, 6].map(i => (
@@ -279,7 +279,7 @@ export const HubDirectorySkeleton: React.FC = () => (
 );
 
 export const NotificationsListSkeleton: React.FC = () => (
-  <div className="space-y-3 animate-pulse pm-shimmer p-4 max-w-3xl mx-auto">
+  <div className="space-y-3 animate-pulse p-4 max-w-3xl mx-auto">
     {[1, 2, 3, 4].map(i => (
       <div key={i} className="h-20 bg-[var(--pm-surface)] rounded-2xl border border-[var(--pm-border)] w-full" />
     ))}
@@ -287,7 +287,7 @@ export const NotificationsListSkeleton: React.FC = () => (
 );
 
 export const OrdersListSkeleton: React.FC = () => (
-  <div className="space-y-4 animate-pulse pm-shimmer p-4 max-w-4xl mx-auto">
+  <div className="space-y-4 animate-pulse p-4 max-w-4xl mx-auto">
     {[1, 2, 3].map(i => (
       <div key={i} className="h-32 bg-[var(--pm-surface)] rounded-3xl border border-[var(--pm-border)] w-full" />
     ))}
@@ -295,14 +295,14 @@ export const OrdersListSkeleton: React.FC = () => (
 );
 
 export const ProfileViewSkeleton: React.FC = () => (
-  <div className="space-y-6 animate-pulse pm-shimmer p-4 max-w-4xl mx-auto">
+  <div className="space-y-6 animate-pulse p-4 max-w-4xl mx-auto">
     <div className="h-48 bg-[var(--pm-surface)] rounded-3xl w-full border border-[var(--pm-border)]" />
     <div className="h-64 bg-[var(--pm-surface)] rounded-3xl w-full border border-[var(--pm-border)]" />
   </div>
 );
 
 export const RouteCenterSkeleton: React.FC<{ pathname?: string; currentTab?: string }> = () => (
-  <div className="space-y-6 animate-pulse pm-shimmer p-6 max-w-7xl mx-auto">
+  <div className="space-y-6 animate-pulse p-6 max-w-7xl mx-auto">
     <div className="h-20 bg-[var(--pm-surface)] rounded-2xl w-full border border-[var(--pm-border)]" />
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
       <div className="h-64 bg-[var(--pm-surface)] rounded-3xl border border-[var(--pm-border)] md:col-span-2" />
@@ -312,7 +312,7 @@ export const RouteCenterSkeleton: React.FC<{ pathname?: string; currentTab?: str
 );
 
 export const WalletViewSkeleton: React.FC = () => (
-  <div className="space-y-6 animate-pulse pm-shimmer p-4 max-w-3xl mx-auto">
+  <div className="space-y-6 animate-pulse p-4 max-w-3xl mx-auto">
     <div className="h-44 bg-[var(--pm-surface)] rounded-3xl w-full border border-[var(--pm-border)]" />
     <div className="h-56 bg-[var(--pm-surface)] rounded-3xl w-full border border-[var(--pm-border)]" />
   </div>

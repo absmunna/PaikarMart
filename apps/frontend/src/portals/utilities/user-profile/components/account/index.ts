@@ -3,3 +3,4 @@ export * from '@/portals/utilities/user-profile/components/account/SecuritySetti
 export * from '@/portals/utilities/user-profile/components/account/SavedAddressesPage';
 export * from '@/portals/utilities/user-profile/components/account/PaymentMethodsPage';
 export * from '@/portals/utilities/user-profile/components/account/NotificationPreferencesPage';
+export * from '@/portals/utilities/user-profile/components/account/AiConnectSettingsPage';

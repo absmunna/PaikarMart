@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { normalizeHandle } from '@paikarmart/shared';
 import {
   ArrowLeft,
   AlertCircle,
@@ -13,7 +14,10 @@ import {
   Info,
   ListChecks,
   MessageCircle,
+  Minus,
+  Plus,
   Scale,
+  Share2,
   ShoppingBag,
   Star,
   Store,
@@ -22,6 +26,7 @@ import {
 import { CommerceItem, ProductVariantOption, User, SellerListing } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ProductDetailsSkeleton } from '@/design-system/components';
+import { DEFAULT_PRODUCT_IMAGE_URL, safeMediaSrc } from '@/shared/utils';
 import { useEngagementAnalytics } from '@/shared/hooks/useEngagementAnalytics';
 import { ProductEngagementSection } from '@/features/marketplace/components/ProductEngagementSection';
 import {
@@ -131,6 +136,8 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
   const [activeImageFailed, setActiveImageFailed] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'specifications' | 'feedback'>('overview');
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
+  const [selectedQty, setSelectedQty] = useState<number>(1);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     setSelectedOffer(null);
@@ -202,6 +209,14 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
   useEffect(() => {
     setActiveImageFailed(false);
   }, [product?.id, selectedOffer?.id, activeImageIndex]);
+
+  useEffect(() => {
+    const isWholesale = (selectedOffer?.tradeMode || product?.tradeMode) === 'wholesale';
+    const baseQty = isWholesale
+      ? Math.max(1, selectedOffer?.minWholesaleQty || product?.minWholesaleQty || 1)
+      : 1;
+    setSelectedQty(baseQty);
+  }, [product?.id, product?.tradeMode, product?.minWholesaleQty, selectedOffer?.id, selectedOffer?.tradeMode, selectedOffer?.minWholesaleQty]);
 
   React.useEffect(() => {
     if (!product || typeof document === 'undefined') return;
@@ -275,16 +290,27 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
 
   if (!product) {
     return (
-      <div className="p-12 text-center space-y-4">
+      <div className="p-8 sm:p-12 text-center space-y-4">
         <AlertCircle className="w-12 h-12 text-[var(--pm-muted)] mx-auto" />
-        <h2 className="text-xl font-bold text-[var(--pm-text)]">Product Not Found</h2>
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="hidden md:inline-flex min-h-11 items-center text-[var(--pm-accent)] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)]"
-        >
-          Go Back
-        </button>
+        <h2 className="text-xl font-bold text-[var(--pm-text)]">
+          {isBn ? 'পণ্যটি পাওয়া যায়নি' : 'Product Not Found'}
+        </h2>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] px-5 text-xs font-bold text-[var(--pm-text)] hover:border-[var(--pm-accent)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] pm-touch"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>{isBn ? 'ফিরে যান' : 'Go Back'}</span>
+          </button>
+          <Link
+            to="/hub/marketplace"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs font-bold text-white shadow-sm hover:opacity-95 pm-touch"
+          >
+            {isBn ? 'মার্কেটপ্লেসে ফিরুন' : 'Browse Marketplace'}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -316,9 +342,30 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
   ].filter((image): image is string => Boolean(image))));
   const activeImage = productImages[activeImageIndex] || product.imageUrl;
   const isWholesalePurchase = (selectedOffer?.tradeMode || product.tradeMode) === 'wholesale';
-  const purchaseQuantity = isWholesalePurchase
+  const minPurchaseQty = isWholesalePurchase
     ? Math.max(1, selectedOffer?.minWholesaleQty || product.minWholesaleQty || 1)
     : 1;
+  const purchaseQuantity = Math.max(minPurchaseQty, selectedQty);
+  const storeHandleSlug = normalizeHandle(product.storeHandle || activeStoreName || 'paikarmart');
+  const relatedProducts = commerceItems
+    .filter((item) => item.id !== product.id && item.category === product.category)
+    .slice(0, 4);
+  const handleShareProduct = async () => {
+    const url = typeof window !== 'undefined' ? window.location.href : '';
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: product.title, url });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard && url) {
+        await navigator.clipboard.writeText(url);
+        setCopiedLink(true);
+        window.setTimeout(() => setCopiedLink(false), 1800);
+      }
+    } catch {
+      // ignore user-cancelled share dialog
+    }
+  };
   const canUseCashCheckout =
     product.type !== 'service' &&
     product.type !== 'rides' &&
@@ -364,7 +411,7 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
             ) : (
               <img
                 key={activeImage}
-                src={activeImage}
+                src={safeMediaSrc(activeImage, DEFAULT_PRODUCT_IMAGE_URL)}
                 alt={`${product.title} — ${activeImageIndex + 1} of ${productImages.length}`}
                 referrerPolicy="no-referrer"
                 onError={() => setActiveImageFailed(true)}
@@ -408,7 +455,15 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
                     activeImageIndex === index ? 'border-[var(--pm-accent)]' : 'border-[var(--pm-border)]'
                   }`}
                 >
-                  <img src={image} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  <img
+                    src={safeMediaSrc(image, DEFAULT_PRODUCT_IMAGE_URL)}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={(event) => {
+                      event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                    }}
+                    className="w-full h-full object-cover"
+                  />
                 </button>
               ))}
             </div>
@@ -438,10 +493,13 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
                   <ArrowLeft className="h-4 w-4" />
                   <span>{isBn ? 'ফিরে যান' : 'Back'}</span>
                 </button>
-                <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs font-semibold text-[var(--pm-muted)]">
+                <Link
+                  to={`/u/${encodeURIComponent(storeHandleSlug)}`}
+                  className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs font-semibold text-[var(--pm-muted)] hover:text-[var(--pm-accent)] transition-colors"
+                >
                   <Store className="h-3.5 w-3.5 shrink-0 text-[var(--pm-accent)]" />
                   <span className="truncate">{activeStoreName}</span>
-                </span>
+                </Link>
               </div>
               {product.badge && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pm-accent-soft)] px-2 py-1 text-[10px] font-bold text-[var(--pm-accent)]">
@@ -464,14 +522,14 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
                 {product.inStock ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
                 {product.inStock ? (isBn ? 'স্টকে আছে' : 'In stock') : (isBn ? 'স্টক নেই' : 'Out of stock')}
               </span>
-              <span className="ml-auto inline-flex shrink-0 items-center gap-1">
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product)}
                   aria-pressed={isWishlisted(product.id)}
                   aria-label={isWishlisted(product.id) ? (isBn ? 'সেভ করা হয়েছে' : 'Remove from wishlist') : (isBn ? 'উইশলিস্টে রাখুন' : 'Add to wishlist')}
                   title={isWishlisted(product.id) ? (isBn ? 'সেভ করা হয়েছে' : 'Saved') : (isBn ? 'উইশলিস্টে রাখুন' : 'Save')}
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] ${
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] pm-touch ${
                     isWishlisted(product.id)
                       ? 'border-rose-500 bg-rose-500 text-white'
                       : 'border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:border-rose-500 hover:text-rose-500'
@@ -485,13 +543,22 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
                   aria-pressed={isCompared(product.id)}
                   aria-label={isCompared(product.id) ? (isBn ? 'তুলনা থেকে সরান' : 'Remove from compare') : (isBn ? 'তুলনা করুন' : 'Compare product')}
                   title={isCompared(product.id) ? (isBn ? 'তুলনায় যুক্ত' : 'In compare') : (isBn ? 'তুলনা করুন' : 'Compare')}
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] ${
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] pm-touch ${
                     isCompared(product.id)
                       ? 'border-transparent bg-[var(--pm-accent)] text-[var(--pm-accent-fg)]'
                       : 'border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-accent)] hover:border-[var(--pm-accent)]'
                   }`}
                 >
                   {isCompared(product.id) ? <Check className="h-4 w-4" /> : <Scale className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareProduct}
+                  aria-label={copiedLink ? (isBn ? 'লিংক কপি হয়েছে' : 'Link copied') : (isBn ? 'পণ্য শেয়ার করুন' : 'Share product')}
+                  title={copiedLink ? (isBn ? 'লিংক কপি হয়েছে' : 'Copied') : (isBn ? 'শেয়ার করুন' : 'Share')}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:border-[var(--pm-accent)] hover:text-[var(--pm-accent)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] pm-touch"
+                >
+                  {copiedLink ? <Check className="h-4 w-4 text-[var(--pm-success)]" /> : <Share2 className="h-4 w-4" />}
                 </button>
               </span>
             </div>
@@ -572,9 +639,41 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
                     : (isBn ? `ডেলিভারি ৳${activeShippingFee.toLocaleString()}` : `Delivery ৳${activeShippingFee.toLocaleString()}`)}
                 </p>
               </div>
-              <div className="mt-2 flex items-center gap-1.5 border-t border-[var(--pm-border)] pt-2 text-[11px] text-[var(--pm-muted)]">
-                <Truck className="w-3.5 h-3.5 text-[var(--pm-accent)]" />
-                <span>{isBn ? 'পৌঁছাবে' : 'Arrives'} {activeEta}</span>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--pm-border)] pt-2 text-[11px] text-[var(--pm-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 text-[var(--pm-accent)]" />
+                  <span>{isBn ? 'পৌঁছাবে' : 'Arrives'} {activeEta}</span>
+                </span>
+                {canUseCashCheckout && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="font-semibold text-[var(--pm-muted)]">
+                      {isBn ? 'পরিমাণ' : 'Qty'}
+                    </span>
+                    <div className="inline-flex items-center rounded-full border border-[var(--pm-border)] bg-[var(--pm-card)] p-0.5">
+                      <button
+                        type="button"
+                        disabled={purchaseQuantity <= minPurchaseQty}
+                        onClick={() => setSelectedQty((q) => Math.max(minPurchaseQty, q - 1))}
+                        aria-label={isBn ? 'পরিমাণ কমান' : 'Decrease quantity'}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--pm-text)] hover:bg-[var(--pm-surface)] disabled:opacity-35 cursor-pointer"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="min-w-[26px] text-center text-xs font-bold tabular-nums text-[var(--pm-text)]">
+                        {purchaseQuantity}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isOutOfStock}
+                        onClick={() => setSelectedQty((q) => q + 1)}
+                        aria-label={isBn ? 'পরিমাণ বাড়ান' : 'Increase quantity'}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--pm-text)] hover:bg-[var(--pm-surface)] disabled:opacity-35 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -733,6 +832,58 @@ export const ProductDetailsLanding: React.FC<ProductDetailsLandingProps> = ({
           )}
         </div>
       </section>
+
+      {relatedProducts.length > 0 && (
+        <section aria-label={isBn ? 'সম্পর্কিত পণ্য' : 'Related products'} className="space-y-3 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-extrabold text-[var(--pm-text)]">
+              {isBn ? 'আরও সম্পর্কিত পণ্য' : 'Related products'}
+            </h2>
+            <Link
+              to="/hub/marketplace"
+              className="text-xs font-bold text-[var(--pm-accent)] hover:underline"
+            >
+              {isBn ? 'সব দেখুন' : 'View all'}
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {relatedProducts.map((rel) => (
+              <Link
+                key={rel.id}
+                to={`/hub/marketplace/product/${encodeURIComponent(rel.id)}`}
+                className="group rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] overflow-hidden shadow-xs hover:border-[var(--pm-accent)]/50 transition-colors"
+              >
+                <div className="aspect-[4/3] bg-[var(--pm-surface)] overflow-hidden">
+                  <img
+                    src={safeMediaSrc(rel.imageUrl, DEFAULT_PRODUCT_IMAGE_URL)}
+                    alt={rel.title}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    onError={(event) => {
+                      event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                    }}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                  />
+                </div>
+                <div className="p-2.5 sm:p-3 space-y-1">
+                  <h3 className="text-xs font-bold text-[var(--pm-text)] line-clamp-2 min-h-[32px] leading-snug">
+                    {rel.title}
+                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-black text-[var(--pm-accent)] tabular-nums">
+                      ৳{rel.price.toLocaleString()}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-500 tabular-nums">
+                      <Star className="w-3 h-3 fill-current" />
+                      {rel.rating.toFixed(1)}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <OtherSellersModal
         isOpen={isCompareSellersOpen}

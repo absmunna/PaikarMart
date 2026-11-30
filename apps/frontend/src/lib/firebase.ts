@@ -23,6 +23,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
   doc,
   setDoc,
   updateDoc,
@@ -95,17 +96,49 @@ export const isFirebaseConfigured = (): boolean => {
 // Initialize Firebase App
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
+const targetDatabaseId =
+  firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
+    ? firebaseConfig.firestoreDatabaseId
+    : undefined;
+
+function createFirestoreClient() {
+  if (typeof window !== 'undefined') {
+    try {
+      return initializeFirestore(
+        app,
+        {
+          experimentalForceLongPolling: true,
+          experimentalLongPollingOptions: { timeoutSeconds: 20 },
+          ignoreUndefinedProperties: true,
+        },
+        targetDatabaseId
+      );
+    } catch {
+      // Reuse already-initialized Firestore instance during HMR/re-imports
+    }
+  }
+  return targetDatabaseId ? getFirestore(app, targetDatabaseId) : getFirestore(app);
+}
+
 // Initialize Auth & Firestore (bound strictly to provisioned firestoreDatabaseId)
 export const auth = getAuth(app);
-export const db =
-  firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
-    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-    : getFirestore(app);
+export const db = createFirestoreClient();
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
   prompt: 'select_account',
 });
+
+function isTransientOfflineError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return (
+    code === 'unavailable' ||
+    message.includes('the client is offline') ||
+    message.includes('could not reach cloud firestore backend') ||
+    message.includes('code=unavailable')
+  );
+}
 
 export function handleFirestoreError(
   error: unknown,
@@ -129,7 +162,11 @@ export function handleFirestoreError(
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  if (isTransientOfflineError(error)) {
+    console.warn('Firestore Offline/Unavailable Notice: ', JSON.stringify(errInfo));
+  } else {
+    console.error('Firestore Error: ', JSON.stringify(errInfo));
+  }
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -137,14 +174,17 @@ let connectionValidated = false;
 
 export const validateFirestoreConnection = async (): Promise<void> => {
   if (connectionValidated || !isFirebaseConfigured()) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   connectionValidated = true;
   try {
     await Promise.race([
       getDocFromServer(doc(db, 'test', 'connection')),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))
     ]);
-  } catch {
-    // Graceful offline fallback: suppress offline timeout errors in non-blocking connectivity check
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.warn('Firestore client is offline; operating with local fallback.');
+    }
   }
 };
 

@@ -1,17 +1,31 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { normalizeHandle } from '@paikarmart/shared';
-import { DEFAULT_AVATAR_URL, safeMediaSrc } from '@/shared/utils';
-import { 
-  User as UserType, 
-  SocialPost, 
-  Order, 
+import { DEFAULT_PRODUCT_IMAGE_URL, safeMediaSrc } from '@/shared/utils';
+import {
+  User as UserType,
+  SocialPost,
+  Order,
   ServiceBooking,
+  CommerceItem,
 } from '@/types';
-import { ShieldCheck, Wrench, Eye, Briefcase, GraduationCap, MapPin, Image as ImageIcon } from 'lucide-react';
+import {
+  ShieldCheck,
+  Wrench,
+  Eye,
+  Briefcase,
+  GraduationCap,
+  MapPin,
+  Image as ImageIcon,
+  Settings,
+  BarChart2,
+  Share2,
+  Check,
+  Package,
+  Star,
+} from 'lucide-react';
 import { FeedPostCard } from '@/features/social';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { BarChart2 } from 'lucide-react';
 import { ProfileHeader } from '@/portals/utilities/user-profile/components/ProfileHeader';
 
 interface ProfilePortalProps {
@@ -24,10 +38,10 @@ interface ProfilePortalProps {
   onAddComment: (postId: string, commentText: string) => void;
   onToggleSavedPost: (postId: string) => void;
   onAddToCart: (item: any) => void;
-  commerceItems: any[];
+  commerceItems: CommerceItem[];
 }
 
-type ProfileTab = 'posts' | 'about' | 'photos' | 'bookings' | 'analytics';
+type ProfileTab = 'posts' | 'products' | 'about' | 'photos' | 'bookings' | 'analytics';
 
 const SpendingAnalyticsDashboard = React.lazy(() =>
   import('@/portals/utilities/user-profile/components/SpendingAnalyticsDashboard').then((module) => ({
@@ -75,16 +89,52 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
   const isBn = language === 'bn';
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('posts');
-  
-  const userPosts = posts.filter(p => p.authorId === currentUser.id || p.authorName === currentUser.name);
+  const [copiedProfile, setCopiedProfile] = useState(false);
+
+  const userPosts = posts.filter((p) => p.authorId === currentUser.id || p.authorName === currentUser.name);
   const userPhotos = userPosts.filter((post) => Boolean(post.mediaUrl));
+  const userProducts = commerceItems.filter(
+    (item) =>
+      item.storeId === currentUser.id ||
+      (currentUser.vendorProfile?.storeName && item.storeName === currentUser.vendorProfile.storeName)
+  );
   const profileTabs: { id: ProfileTab; label: string }[] = [
     { id: 'posts', label: isBn ? `পোস্ট (${userPosts.length})` : `Posts (${userPosts.length})` },
+    ...(currentUser.isVendor || userProducts.length > 0
+      ? [{ id: 'products' as const, label: isBn ? `পণ্য (${userProducts.length})` : `Products (${userProducts.length})` }]
+      : []),
     { id: 'about', label: isBn ? 'পরিচিতি' : 'About' },
     { id: 'photos', label: isBn ? `ছবি (${userPhotos.length})` : `Photos (${userPhotos.length})` },
     { id: 'bookings', label: isBn ? `বুকিং (${bookings.length})` : `Bookings (${bookings.length})` },
     { id: 'analytics', label: isBn ? 'ইনসাইটস' : 'Insights' },
   ];
+
+  const publicProfileSlug = normalizeHandle(
+    currentUser.vendorProfile?.handle ||
+      currentUser.vendorProfile?.storeName ||
+      currentUser.handle ||
+      currentUser.name
+  );
+
+  const handleShareProfile = async () => {
+    const shareUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/u/${encodeURIComponent(publicProfileSlug)}`
+        : '';
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: currentUser.name, url: shareUrl });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard && shareUrl) {
+        await navigator.clipboard.writeText(shareUrl);
+        setCopiedProfile(true);
+        window.setTimeout(() => setCopiedProfile(false), 1800);
+      }
+    } catch {
+      // ignore user-cancelled share dialog
+    }
+  };
 
   return (
     <div className="space-y-4 pb-24 sm:space-y-5">
@@ -96,69 +146,113 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
         location={currentUser.location}
         bio={currentUser.bio}
         verifiedLabel={currentUser.vendorProfile?.verified ? (isBn ? 'ভেরিফাইড বিক্রেতা' : 'Verified seller') : undefined}
-        badge={currentUser.isVendor && !currentUser.vendorProfile?.verified ? (
-          <span className="rounded-full bg-[var(--pm-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--pm-muted)]">
-            {isBn ? 'বিক্রেতা প্রোফাইল' : 'Seller profile'}
-          </span>
-        ) : undefined}
-        secondaryMeta={currentUser.profession && (
-          <span>{currentUser.profession}</span>
-        )}
-        actions={(
-          <Link
-            to={`/u/${encodeURIComponent(normalizeHandle(currentUser.vendorProfile?.handle || currentUser.vendorProfile?.storeName || currentUser.handle || currentUser.name))}`}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] px-4 text-xs font-bold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] hover:border-[#315CFF]/30 transition-all pm-touch active:scale-95 shadow-sm"
+        badge={
+          currentUser.isVendor && !currentUser.vendorProfile?.verified ? (
+            <span className="text-xs font-semibold text-[var(--pm-muted)]">
+              · {isBn ? 'বিক্রেতা প্রোফাইল' : 'Seller profile'}
+            </span>
+          ) : undefined
+        }
+        secondaryMeta={currentUser.profession ? <span>{currentUser.profession}</span> : undefined}
+        actions={
+          <div className="flex items-center gap-3">
+            <Link
+              to={`/u/${encodeURIComponent(publicProfileSlug)}`}
+              className="flex-1 sm:flex-initial sm:min-w-[210px] inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-[#315CFF]/25 hover:opacity-95 transition-all pm-touch active:scale-[0.98]"
+            >
+              <Eye className="h-4 w-4 shrink-0" />
+              <span>{isBn ? 'পাবলিক প্রোফাইল দেখুন' : 'View Public Profile'}</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleShareProfile}
+              aria-label={copiedProfile ? (isBn ? 'লিংক কপি হয়েছে' : 'Profile link copied') : (isBn ? 'প্রোফাইল শেয়ার করুন' : 'Share profile')}
+              title={copiedProfile ? (isBn ? 'লিংক কপি হয়েছে' : 'Copied') : (isBn ? 'শেয়ার করুন' : 'Share profile')}
+              className="w-[46px] h-[46px] min-w-[46px] min-h-[46px] rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-text)] flex items-center justify-center shadow-xs hover:border-[#315CFF] transition-all pm-touch active:scale-95 shrink-0 cursor-pointer"
+            >
+              {copiedProfile ? <Check className="h-4 w-4 text-[var(--pm-success)]" /> : <Share2 className="h-4 w-4" />}
+            </button>
+
+            <Link
+              to="/settings"
+              aria-label={isBn ? 'প্রোফাইল ও সেটিংস সম্পাদনা করুন' : 'Edit profile & settings'}
+              title={isBn ? 'সেটিংস' : 'Settings'}
+              className="w-[46px] h-[46px] min-w-[46px] min-h-[46px] rounded-full bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center shadow-md hover:opacity-90 transition-all pm-touch active:scale-95 shrink-0"
+            >
+              <Settings className="h-5 w-5" />
+            </Link>
+          </div>
+        }
+        stats={
+          <div className="grid grid-cols-3 gap-2 py-3 px-3 sm:px-5 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] text-center">
+            <div className="flex flex-col items-center justify-center">
+              <strong className="text-sm sm:text-base font-black text-[var(--pm-text)] font-mono tabular-nums">
+                {userPosts.length}
+              </strong>
+              <span className="text-[11px] font-medium text-[var(--pm-muted)] mt-0.5">
+                {isBn ? 'পোস্ট' : userPosts.length === 1 ? 'Post' : 'Posts'}
+              </span>
+            </div>
+            <div className="flex flex-col items-center justify-center border-x border-[var(--pm-border)]">
+              <strong className="text-sm sm:text-base font-black text-[var(--pm-text)] font-mono tabular-nums">
+                {userPhotos.length}
+              </strong>
+              <span className="text-[11px] font-medium text-[var(--pm-muted)] mt-0.5">
+                {isBn ? 'ছবি' : 'Photos'}
+              </span>
+            </div>
+            <div className="flex flex-col items-center justify-center">
+              <strong className="text-sm sm:text-base font-black text-[var(--pm-text)] font-mono tabular-nums">
+                {orders.length}
+              </strong>
+              <span className="text-[11px] font-medium text-[var(--pm-muted)] mt-0.5">
+                {isBn ? 'অর্ডার' : 'Orders'}
+              </span>
+            </div>
+          </div>
+        }
+        tabs={
+          <div
+            className="flex items-center justify-between sm:justify-start sm:gap-6 overflow-x-auto no-scrollbar pt-1"
+            role="tablist"
+            aria-label={isBn ? 'প্রোফাইল বিভাগ' : 'Profile sections'}
           >
-            <Eye className="h-4 w-4 text-[#315CFF]" />
-            <span>{isBn ? 'পাবলিক প্রোফাইল' : 'View public profile'}</span>
-          </Link>
-        )}
-        stats={(
-          <div className="flex min-h-12 items-center gap-6 text-xs text-[var(--pm-muted)]">
-            <span className="flex items-center gap-1.5">
-              <strong className="text-sm font-extrabold text-[var(--pm-text)]">{userPosts.length}</strong>
-              <span>{isBn ? 'পোস্ট' : userPosts.length === 1 ? 'post' : 'posts'}</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <strong className="text-sm font-extrabold text-[var(--pm-text)]">{userPhotos.length}</strong>
-              <span>{isBn ? 'ছবি' : 'photos'}</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <strong className="text-sm font-extrabold text-[var(--pm-text)]">{orders.length}</strong>
-              <span>{isBn ? 'অর্ডার' : 'orders'}</span>
-            </span>
+            {profileTabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`min-h-[44px] px-2 pb-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 relative transition-colors pm-touch ${
+                    isActive
+                      ? 'text-[var(--pm-text)]'
+                      : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {isActive && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#315CFF] to-[#7557F5] rounded-full" />
+                  )}
+                </button>
+              );
+            })}
           </div>
-        )}
-        tabs={(
-          <div className="flex gap-2 overflow-x-auto px-4 py-2 no-scrollbar sm:px-6" role="group" aria-label={isBn ? 'প্রোফাইল বিভাগ' : 'Profile sections'}>
-            {profileTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                aria-pressed={activeTab === tab.id}
-                className={`min-h-10 shrink-0 rounded-full px-4 text-xs font-bold transition-all pm-touch ${
-                  activeTab === tab.id
-                    ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20'
-                    : 'text-[var(--pm-muted)] hover:bg-[var(--pm-surface)] hover:text-[var(--pm-text)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
+        }
       />
 
       {activeTab === 'posts' && (
         <div className="grid gap-4 lg:grid-cols-[minmax(240px,0.85fr)_minmax(0,1.35fr)]">
           <aside className="space-y-4">
-            <section className="rounded-[22px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-5 shadow-sm">
-              <h2 className="text-lg font-bold text-[var(--pm-text)]">{isBn ? 'পরিচিতি' : 'Intro'}</h2>
-              <p className="mt-2 text-sm leading-6 text-[var(--pm-muted)]">
+            <section className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-5 shadow-xs">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--pm-text)]">{isBn ? 'পরিচিতি' : 'Intro'}</h2>
+              <p className="mt-2 text-xs sm:text-sm leading-6 text-[var(--pm-muted)]">
                 {currentUser.bio || (isBn ? 'এখনও কোনো পরিচিতি যোগ করা হয়নি।' : 'No introduction added yet.')}
               </p>
-              <div className="mt-4 space-y-3 border-t border-[var(--pm-border)] pt-4 text-sm">
+              <div className="mt-4 space-y-3 border-t border-[var(--pm-border)] pt-4 text-xs sm:text-sm">
                 {currentUser.location && (
                   <p className="flex items-center gap-2 text-[var(--pm-text)]">
                     <MapPin className="h-4 w-4 shrink-0 text-[var(--pm-muted)]" />
@@ -179,42 +273,44 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
                 )}
                 {currentUser.personalVerification?.status === 'verified' && (
                   <p className="flex items-center gap-2 text-[var(--pm-text)]">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--pm-accent)]" />
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--pm-success)]" />
                     <span>{isBn ? 'পরিচয় যাচাই করা হয়েছে' : 'Identity verified'}</span>
                   </p>
                 )}
               </div>
               {currentUser.skills && currentUser.skills.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--pm-border)] pt-4">
-                  {currentUser.skills.map((skill) => (
-                    <span key={skill} className="rounded-full bg-[var(--pm-surface)] px-3 py-1 text-xs text-[var(--pm-muted)]">
-                      {skill}
-                    </span>
-                  ))}
+                <div className="mt-4 border-t border-[var(--pm-border)] pt-4">
+                  <p className="text-xs text-[var(--pm-muted)] leading-relaxed">
+                    {currentUser.skills.join(' · ')}
+                  </p>
                 </div>
               )}
             </section>
 
             {userPhotos.length > 0 && (
-              <section className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-4">
+              <section className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-4 sm:p-5 shadow-xs">
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-[var(--pm-text)]">{isBn ? 'ছবি' : 'Photos'}</h2>
+                  <h2 className="text-base sm:text-lg font-bold text-[var(--pm-text)]">{isBn ? 'ছবি' : 'Photos'}</h2>
                   <button
                     type="button"
                     onClick={() => setActiveTab('photos')}
-                    className="text-sm font-semibold text-[var(--pm-accent)] hover:underline"
+                    className="text-xs sm:text-sm font-semibold text-[#315CFF] hover:underline"
                   >
                     {isBn ? 'সব দেখুন' : 'See all'}
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-lg">
+                <div className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-xl">
                   {userPhotos.slice(0, 6).map((post) => (
                     <img
                       key={post.id}
-                      src={safeMediaSrc(post.mediaUrl, DEFAULT_AVATAR_URL)}
+                      src={safeMediaSrc(post.mediaUrl, DEFAULT_PRODUCT_IMAGE_URL)}
                       alt={isBn ? 'প্রোফাইল পোস্টের ছবি' : 'Profile post'}
+                      referrerPolicy="no-referrer"
                       loading="lazy"
-                      className="aspect-square w-full object-cover"
+                      onError={(event) => {
+                        event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                      }}
+                      className="aspect-square w-full object-cover rounded-lg bg-[var(--pm-surface)]"
                     />
                   ))}
                 </div>
@@ -223,8 +319,11 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
           </aside>
 
           <section className="space-y-4">
-            <div className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-4">
-              <h2 className="text-lg font-bold text-[var(--pm-text)]">{isBn ? 'পোস্ট' : 'Posts'}</h2>
+            <div className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] px-5 py-4 shadow-xs flex items-center justify-between">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--pm-text)]">{isBn ? 'পোস্ট' : 'Posts'}</h2>
+              <span className="text-xs text-[var(--pm-muted)] font-mono tabular-nums">
+                {userPosts.length}
+              </span>
             </div>
             {userPosts.length > 0 ? (
               userPosts.map((post) => (
@@ -241,13 +340,13 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
                 />
               ))
             ) : (
-              <div className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-8 text-center">
+              <div className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-8 text-center">
                 <p className="text-sm text-[var(--pm-muted)]">
                   {isBn ? 'আপনার শেয়ার করা পোস্ট এখানে দেখা যাবে।' : 'Posts you share will appear here.'}
                 </p>
                 <Link
                   to="/portal/social"
-                  className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--pm-accent)] px-4 text-sm font-bold text-[var(--pm-accent-fg)] hover:bg-[var(--pm-accent-hover)]"
+                  className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-95"
                 >
                   {isBn ? 'ফিডে যান' : 'Open feed'}
                 </Link>
@@ -257,10 +356,76 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
         </div>
       )}
 
+      {activeTab === 'products' && (
+        <section className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-4 sm:p-6 shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="text-lg sm:text-xl font-bold text-[var(--pm-text)]">
+              {isBn ? 'আমার দোকানের পণ্য' : 'Store Products'}
+            </h2>
+            {currentUser.isVendor && (
+              <Link
+                to="/portal/vendor"
+                className="text-xs font-bold text-[#315CFF] hover:underline"
+              >
+                {isBn ? 'সেলার ড্যাশবোর্ড' : 'Seller Central'}
+              </Link>
+            )}
+          </div>
+          {userProducts.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {userProducts.map((item) => (
+                <Link
+                  key={item.id}
+                  to={`/hub/marketplace/product/${encodeURIComponent(item.id)}`}
+                  className="group rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)] overflow-hidden hover:border-[var(--pm-accent)]/50 transition-colors"
+                >
+                  <div className="aspect-square bg-[var(--pm-card)] overflow-hidden">
+                    <img
+                      src={safeMediaSrc(item.imageUrl, DEFAULT_PRODUCT_IMAGE_URL)}
+                      alt={item.title}
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    />
+                  </div>
+                  <div className="p-2.5 space-y-1">
+                    <h3 className="text-xs font-bold text-[var(--pm-text)] line-clamp-2 min-h-[32px]">
+                      {item.title}
+                    </h3>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-sm font-black text-[var(--pm-accent)] tabular-nums">
+                        ৳{item.price.toLocaleString()}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-500 tabular-nums">
+                        <Star className="w-3 h-3 fill-current" />
+                        {item.rating.toFixed(1)}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-[var(--pm-surface)] px-5 py-10 text-center space-y-3">
+              <Package className="mx-auto h-8 w-8 text-[var(--pm-muted)]" />
+              <p className="text-sm text-[var(--pm-muted)]">
+                {isBn ? 'এখনো কোনো পণ্য তালিকাভুক্ত হয়নি।' : 'No store products listed yet.'}
+              </p>
+              <Link
+                to="/portal/vendor"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-95"
+              >
+                {isBn ? 'পণ্য যোগ করুন' : 'Open Seller Central'}
+              </Link>
+            </div>
+          )}
+        </section>
+      )}
+
       {activeTab === 'about' && (
-        <section className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-5 sm:p-6">
-          <div className="mb-5">
-            <h2 className="text-xl font-bold text-[var(--pm-text)]">{isBn ? 'পরিচিতি' : 'About'}</h2>
+        <section className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-5 sm:p-6 shadow-xs">
+          <div className="mb-4">
+            <h2 className="text-lg sm:text-xl font-bold text-[var(--pm-text)]">{isBn ? 'পরিচিতি' : 'About'}</h2>
           </div>
           <p className="max-w-3xl text-sm leading-6 text-[var(--pm-muted)]">
             {currentUser.bio || (isBn ? 'এখনও কোনো পরিচিতি যোগ করা হয়নি।' : 'No introduction added yet.')}
@@ -271,46 +436,48 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
               { label: isBn ? 'পেশা' : 'Work', value: currentUser.profession },
               { label: isBn ? 'শিক্ষা' : 'Education', value: currentUser.education },
               { label: isBn ? 'অ্যাকাউন্ট' : 'Account type', value: currentUser.role },
-            ].filter((item) => item.value).map((item) => (
-              <div key={item.label}>
-                <dt className="text-xs font-semibold text-[var(--pm-muted)]">{item.label}</dt>
-                <dd className="mt-1 text-sm font-medium text-[var(--pm-text)]">{item.value}</dd>
-              </div>
-            ))}
+            ]
+              .filter((item) => item.value)
+              .map((item) => (
+                <div key={item.label}>
+                  <dt className="text-xs font-semibold text-[var(--pm-muted)]">{item.label}</dt>
+                  <dd className="mt-1 text-sm font-medium text-[var(--pm-text)]">{item.value}</dd>
+                </div>
+              ))}
           </dl>
           {currentUser.skills && currentUser.skills.length > 0 && (
             <div className="mt-5 border-t border-[var(--pm-border)] pt-5">
               <h3 className="text-sm font-semibold text-[var(--pm-text)]">{isBn ? 'দক্ষতা ও আগ্রহ' : 'Skills & interests'}</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {currentUser.skills.map((skill) => (
-                  <span key={skill} className="rounded-full bg-[var(--pm-surface)] px-3 py-1.5 text-sm text-[var(--pm-muted)]">
-                    {skill}
-                  </span>
-                ))}
-              </div>
+              <p className="mt-2 text-sm text-[var(--pm-muted)] leading-relaxed">
+                {currentUser.skills.join(' · ')}
+              </p>
             </div>
           )}
         </section>
       )}
 
       {activeTab === 'photos' && (
-        <section className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-4 sm:p-6">
-          <h2 className="mb-4 text-xl font-bold text-[var(--pm-text)]">{isBn ? 'ছবি' : 'Photos'}</h2>
+        <section className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-4 sm:p-6 shadow-xs">
+          <h2 className="mb-4 text-lg sm:text-xl font-bold text-[var(--pm-text)]">{isBn ? 'ছবি' : 'Photos'}</h2>
           {userPhotos.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {userPhotos.map((post) => (
-                <figure key={post.id} className="overflow-hidden rounded-lg bg-[var(--pm-surface)]">
+                <figure key={post.id} className="overflow-hidden rounded-xl bg-[var(--pm-surface)]">
                   <img
-                    src={safeMediaSrc(post.mediaUrl, DEFAULT_AVATAR_URL)}
+                    src={safeMediaSrc(post.mediaUrl, DEFAULT_PRODUCT_IMAGE_URL)}
                     alt={post.content}
+                    referrerPolicy="no-referrer"
                     loading="lazy"
+                    onError={(event) => {
+                      event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                    }}
                     className="aspect-square w-full object-cover"
                   />
                 </figure>
               ))}
             </div>
           ) : (
-            <div className="rounded-xl bg-[var(--pm-surface)] px-5 py-10 text-center">
+            <div className="rounded-2xl bg-[var(--pm-surface)] px-5 py-10 text-center">
               <ImageIcon className="mx-auto h-8 w-8 text-[var(--pm-muted)]" />
               <p className="mt-3 text-sm text-[var(--pm-muted)]">
                 {isBn ? 'এখনও কোনো ছবি শেয়ার করা হয়নি।' : 'No photos shared yet.'}
@@ -318,7 +485,7 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('posts')}
-                className="mt-3 text-sm font-semibold text-[var(--pm-accent)] hover:underline"
+                className="mt-3 text-sm font-semibold text-[#315CFF] hover:underline"
               >
                 {isBn ? 'পোস্টে ফিরুন' : 'Back to posts'}
               </button>
@@ -327,11 +494,11 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
         </section>
       )}
 
-      {/* Tab Content 1: Recharts Spending & Order History Analytics */}
+      {/* Recharts Spending & Order History Analytics */}
       {activeTab === 'analytics' && (
         <ProfileSectionBoundary
-          fallback={(
-            <section role="alert" className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-6 text-center">
+          fallback={
+            <section role="alert" className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-6 text-center">
               <BarChart2 className="mx-auto h-8 w-8 text-[var(--pm-muted)]" />
               <h2 className="mt-3 text-base font-semibold text-[var(--pm-text)]">
                 {isBn ? 'ইনসাইটস লোড করা যায়নি' : 'Insights could not be loaded'}
@@ -342,24 +509,24 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('posts')}
-                className="mt-4 min-h-10 rounded-lg bg-[var(--pm-surface)] px-4 text-sm font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+                className="mt-4 min-h-10 rounded-full bg-[var(--pm-surface)] px-5 text-sm font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
               >
                 {isBn ? 'প্রোফাইলে ফিরুন' : 'Back to profile'}
               </button>
             </section>
-          )}
+          }
         >
           <React.Suspense
-            fallback={(
+            fallback={
               <div role="status" aria-label={isBn ? 'ইনসাইটস লোড হচ্ছে' : 'Loading insights'} className="space-y-4">
                 <span className="sr-only">{isBn ? 'ইনসাইটস লোড হচ্ছে' : 'Loading insights'}</span>
-                <div className="h-28 animate-pulse rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] motion-reduce:animate-none" />
+                <div className="h-28 animate-pulse rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] motion-reduce:animate-none" />
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="h-64 animate-pulse rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] motion-reduce:animate-none" />
-                  <div className="h-64 animate-pulse rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] motion-reduce:animate-none" />
+                  <div className="h-64 animate-pulse rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] motion-reduce:animate-none" />
+                  <div className="h-64 animate-pulse rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] motion-reduce:animate-none" />
                 </div>
               </div>
-            )}
+            }
           >
             <SpendingAnalyticsDashboard orders={orders} />
           </React.Suspense>
@@ -369,32 +536,51 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
       {activeTab === 'bookings' && (
         <div className="space-y-4">
           {bookings.length > 0 ? (
-            bookings.map(booking => (
-              <div key={booking.id} className="bg-[var(--pm-card)] border border-[var(--pm-border)] rounded-3xl p-5 space-y-3">
-                <div className="flex items-center justify-between border-b border-[var(--pm-border)] pb-3">
+            bookings.map((booking) => (
+              <div key={booking.id} className="bg-[var(--pm-card)] border border-[var(--pm-border)] rounded-[24px] p-5 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--pm-border)] pb-3">
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[var(--pm-success)]">Booking #{booking.id}</span>
+                    <span className="text-[11px] font-bold text-[var(--pm-success)] font-mono tabular-nums">
+                      {isBn ? `বুকিং #${booking.id}` : `Booking #${booking.id}`}
+                    </span>
                     <h4 className="text-sm font-bold text-[var(--pm-text)]">{booking.serviceTitle}</h4>
                   </div>
-                  <span className="px-3 py-1 rounded-xl bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] text-xs font-bold uppercase">
+                  <span className="text-xs font-bold text-[var(--pm-accent)] capitalize">
                     {booking.status}
                   </span>
                 </div>
                 <div className="text-xs text-[var(--pm-muted)] space-y-1">
-                  <p>Provider: <strong className="text-[var(--pm-text)]">{booking.providerName}</strong></p>
-                  <p>Schedule: <strong className="text-[var(--pm-text)]">{booking.date} · {booking.timeSlot}</strong></p>
+                  <p>
+                    {isBn ? 'সার্ভিস প্রোভাইডার:' : 'Provider:'}{' '}
+                    <strong className="text-[var(--pm-text)]">{booking.providerName}</strong>
+                  </p>
+                  <p>
+                    {isBn ? 'সময়সূচি:' : 'Schedule:'}{' '}
+                    <strong className="text-[var(--pm-text)]">
+                      {booking.date} · {booking.timeSlot}
+                    </strong>
+                  </p>
                 </div>
               </div>
             ))
           ) : (
-            <div className="bg-[var(--pm-card)] border border-[var(--pm-border)] rounded-3xl p-12 text-center space-y-3">
-              <Wrench className="w-10 h-10 text-[var(--pm-muted)] mx-auto" />
-              <p className="text-[var(--pm-muted)] text-sm font-medium">No service bookings yet. Explore Nearby Services!</p>
+            <div className="bg-[var(--pm-card)] border border-[var(--pm-border)] rounded-[24px] p-10 text-center space-y-3 shadow-xs">
+              <Wrench className="w-9 h-9 text-[var(--pm-muted)] mx-auto opacity-75" />
+              <p className="text-[var(--pm-muted)] text-sm font-medium">
+                {isBn
+                  ? 'এখনো কোনো সার্ভিস বুকিং নেই। কাছাকাছি সেবাগুলো দেখুন।'
+                  : 'No service bookings yet. Explore nearby services.'}
+              </p>
+              <Link
+                to="/hub/services"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-95"
+              >
+                {isBn ? 'সার্ভিস দেখুন' : 'Browse services'}
+              </Link>
             </div>
           )}
         </div>
       )}
-
     </div>
   );
 };

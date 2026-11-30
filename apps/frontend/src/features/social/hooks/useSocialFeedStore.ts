@@ -33,9 +33,17 @@ function computeOptimisticExpiresAt(postType: PostType, createdAtIso: string): s
 }
 
 export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeedStoreOptions) {
-  const [posts, setPosts] = useState<SocialPost[]>(() =>
-    loadStoredData('POSTS', INITIAL_POSTS)
-  );
+  const [posts, setPosts] = useState<SocialPost[]>(() => {
+    const raw = loadStoredData<SocialPost[]>('POSTS', INITIAL_POSTS);
+    const seen = new Set<string>();
+    return Array.isArray(raw)
+      ? raw.filter((p) => {
+          if (!p?.id || seen.has(p.id)) return false;
+          seen.add(p.id);
+          return true;
+        })
+      : INITIAL_POSTS;
+  });
   const [savedPostIds, setSavedPostIds] = useState<string[]>(() => {
     const storedIds = loadStoredData<unknown>('SAVED_SOCIAL_POSTS', []);
     return Array.isArray(storedIds)
@@ -77,7 +85,13 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
         const unsyncedLocalPosts = prev.filter(
           (p) => p.id.startsWith('post_') && p.id !== 'post_srv_1' && !serverIds.has(p.id)
         );
-        return [...unsyncedLocalPosts, ...hydratedServerPosts];
+        const combined = [...unsyncedLocalPosts, ...hydratedServerPosts];
+        const seen = new Set<string>();
+        return combined.filter((p) => {
+          if (!p?.id || seen.has(p.id)) return false;
+          seen.add(p.id);
+          return true;
+        });
       }
 
       const seenIds = new Set<string>();

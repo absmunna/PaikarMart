@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, MessageSquare, X } from 'lucide-react';
 import { StoriesTray } from '@/portals/community/social-feed/components/StoriesTray';
 import { PostComposer } from '@/portals/community/social-feed/components/PostComposer';
 import { FeedPostCard } from '@/features/social';
@@ -10,8 +11,19 @@ import {
   SocialFeedListSkeleton,
   SocialPostSkeleton,
 } from '@/design-system/components';
+import { EmptyState } from '@/components/shared/EmptyState';
 import { INITIAL_STORIES } from '@/data/mockData';
-import { User, SocialPost, CommerceItem, ReactionType, PostType, TaggedProduct, CitizenPostCategory } from '@/types';
+import { DEFAULT_AVATAR_URL, safeMediaSrc } from '@/shared/utils';
+import {
+  User,
+  SocialPost,
+  CommerceItem,
+  ReactionType,
+  PostType,
+  TaggedProduct,
+  CitizenPostCategory,
+  Story,
+} from '@/types';
 
 interface SocialPortalProps {
   currentUser: User;
@@ -19,6 +31,8 @@ interface SocialPortalProps {
   savedPostIds: string[];
   commerceItems: CommerceItem[];
   isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onCreatePost: (
     content: string,
     taggedProduct?: TaggedProduct,
@@ -40,24 +54,65 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
   savedPostIds,
   commerceItems,
   isLoading = false,
+  error = null,
+  onRetry,
   onCreatePost,
   onReactToPost,
   onAddComment,
   onToggleSavedPost,
-  onAddToCart
+  onAddToCart,
 }) => {
   const { setCurrentUser } = useAuth();
   const { language } = useLanguage();
   const isBn = language === 'bn';
   const [visibleCount, setVisibleCount] = useState(5);
-  const [feedFilter, setFeedFilter] = useState<'all' | 'products' | 'media' | 'demands' | 'verified'>('all');
+  const [feedFilter, setFeedFilter] = useState<'all' | 'products' | 'wholesale' | 'media' | 'services' | 'demands' | 'verified'>('all');
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
+  const [activeStory, setActiveStory] = useState<Story | null>(null);
+  const [seenStoryIds, setSeenStoryIds] = useState<string[]>([]);
+  const [requestedPostType, setRequestedPostType] = useState<PostType | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const feedTopRef = useRef<HTMLDivElement>(null);
+  const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const viewableStories = useMemo(
+    () => INITIAL_STORIES.filter((s) => s.id !== 'story_user'),
+    []
+  );
 
   useEffect(() => {
     setVisibleCount(5);
   }, [posts.length, feedFilter]);
+
+  useEffect(() => {
+    if (!activeStory) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setActiveStory(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeStory]);
+
+  const handleOpenStory = (story: Story) => {
+    setActiveStory(story);
+    setSeenStoryIds((prev) => (prev.includes(story.id) ? prev : [...prev, story.id]));
+  };
+
+  const handleStepStory = (direction: -1 | 1) => {
+    if (!activeStory || viewableStories.length === 0) return;
+    const idx = viewableStories.findIndex((s) => s.id === activeStory.id);
+    if (idx < 0) return;
+    const nextIdx = (idx + direction + viewableStories.length) % viewableStories.length;
+    handleOpenStory(viewableStories[nextIdx]);
+  };
+
+  const handleCreateStory = () => {
+    setRequestedPostType('story');
+    composerInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    composerInputRef.current?.focus();
+  };
 
   const handlePublishPost: SocialPortalProps['onCreatePost'] = (...args) => {
     onCreatePost(...args);
@@ -71,17 +126,33 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
   };
 
   const filteredPosts = useMemo(() => {
+    const seen = new Set<string>();
+    const uniquePosts = posts.filter((p) => {
+      if (!p?.id || seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    });
+
     switch (feedFilter) {
       case 'products':
-        return posts.filter((p) => Boolean(p.taggedProduct));
+        return uniquePosts.filter((p) => Boolean(p.taggedProduct && p.taggedProduct.type !== 'service'));
+      case 'wholesale':
+        return uniquePosts.filter(
+          (p) =>
+            p.taggedProduct?.type === 'wholesale' ||
+            p.postType === 'demand' ||
+            /wholesale|পাইকারি|লট|b2b/i.test(`${p.content} ${p.taggedProduct?.title || ''}`)
+        );
       case 'media':
-        return posts.filter((p) => Boolean(p.mediaUrl?.trim()));
+        return uniquePosts.filter((p) => Boolean(p.mediaUrl?.trim()));
+      case 'services':
+        return uniquePosts.filter((p) => p.taggedProduct?.type === 'service');
       case 'demands':
-        return posts.filter((p) => p.postType === 'demand' || p.postType === 'sale');
+        return uniquePosts.filter((p) => p.postType === 'demand' || p.postType === 'sale');
       case 'verified':
-        return posts.filter((p) => Boolean(p.authorVerified));
+        return uniquePosts.filter((p) => Boolean(p.authorVerified));
       default:
-        return posts;
+        return uniquePosts;
     }
   }, [posts, feedFilter]);
 
@@ -90,35 +161,50 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
   useEffect(() => {
     const sentinel = loadMoreRef.current;
     if (isLoading || !sentinel || visibleCount >= filteredPosts.length) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setVisibleCount((count) => Math.min(count + 5, filteredPosts.length));
-    }, { rootMargin: '280px 0px' });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setVisibleCount((count) => Math.min(count + 5, filteredPosts.length));
+      },
+      { rootMargin: '280px 0px' }
+    );
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [isLoading, filteredPosts.length, visibleCount]);
 
   return (
     <div ref={feedTopRef} className="space-y-4 sm:space-y-6 pb-2 animate-fadeIn">
-      {/* Facebook Horizontal Stories Carousel */}
+      {/* Horizontal Stories Carousel */}
       <StoriesTray
         stories={INITIAL_STORIES}
         currentUser={currentUser}
+        seenStoryIds={seenStoryIds}
+        onSelectStory={handleOpenStory}
+        onCreateStory={handleCreateStory}
       />
 
-      {/* "What's on your mind?" Post Composer with Tag Commerce Product */}
+      {/* "What's on your mind?" Post Composer */}
       <PostComposer
         currentUser={currentUser}
         commerceItems={commerceItems}
         onCreatePost={handlePublishPost}
         onOpenVerificationModal={() => setIsVerificationModalOpen(true)}
+        composerInputRef={composerInputRef}
+        requestedPostType={requestedPostType}
+        onRequestedPostTypeHandled={() => setRequestedPostType(null)}
       />
 
       {/* Feed Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5" role="group" aria-label={isBn ? 'ফিড ক্যাটাগরি' : 'Feed categories'}>
+      <div
+        className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5"
+        role="group"
+        aria-label={isBn ? 'ফিড ক্যাটাগরি' : 'Feed categories'}
+      >
         {[
           { id: 'all', labelBn: 'সব পোস্ট', labelEn: 'All Posts' },
           { id: 'products', labelBn: 'পণ্যসহ পোস্ট', labelEn: 'Products' },
-          { id: 'media', labelBn: 'ছবি ও ভিডিও', labelEn: 'Photos & Media' },
+          { id: 'wholesale', labelBn: 'হোলসেল / B2B', labelEn: 'Wholesale' },
+          { id: 'media', labelBn: 'ছবি ও ভিডিও', labelEn: 'Photos & Video' },
+          { id: 'services', labelBn: 'সার্ভিস', labelEn: 'Services' },
           { id: 'demands', labelBn: 'চাহিদা / RFQ', labelEn: 'Demands' },
           { id: 'verified', labelBn: 'ভেরিফাইড', labelEn: 'Verified' },
         ].map((tab) => (
@@ -130,7 +216,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
               setVisibleCount(5);
             }}
             aria-pressed={feedFilter === tab.id}
-            className={`min-h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all pm-touch cursor-pointer ${
+            className={`min-h-10 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all pm-touch cursor-pointer ${
               feedFilter === tab.id
                 ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20'
                 : 'bg-[var(--pm-surface)] border border-[var(--pm-border)] text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
@@ -144,6 +230,44 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
       {/* Feed Posts List */}
       {isLoading ? (
         <SocialFeedListSkeleton count={3} />
+      ) : error ? (
+        <EmptyState
+          icon={MessageSquare}
+          title={isBn ? 'ফিড লোড করা যায়নি' : 'Could not load feed'}
+          description={error}
+          action={
+            onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs font-bold text-white shadow-sm hover:opacity-95 cursor-pointer"
+              >
+                {isBn ? 'আবার চেষ্টা করুন' : 'Try again'}
+              </button>
+            ) : undefined
+          }
+        />
+      ) : visiblePosts.length === 0 ? (
+        <EmptyState
+          icon={MessageSquare}
+          title={isBn ? 'এই বিভাগে কোনো পোস্ট পাওয়া যায়নি' : 'No posts match this filter'}
+          description={
+            isBn
+              ? 'সব সাম্প্রতিক পোস্ট দেখতে ফিল্টার পরিবর্তন করুন।'
+              : 'Switch back to All Posts to browse the full community stream.'
+          }
+          action={
+            feedFilter !== 'all' ? (
+              <button
+                type="button"
+                onClick={() => setFeedFilter('all')}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs font-bold text-white shadow-sm hover:opacity-95 cursor-pointer"
+              >
+                {isBn ? 'সব পোস্ট দেখুন' : 'Show all posts'}
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="space-y-4 sm:space-y-6">
           {visiblePosts.map((post, index) => (
@@ -158,17 +282,95 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
                 onAddToCart={onAddToCart}
                 commerceItems={commerceItems}
               />
-              {index === 2 && <AdMobBanner />}
+              {((index === 2) || (visiblePosts.length < 3 && index === visiblePosts.length - 1)) && (
+                <AdMobBanner />
+              )}
             </React.Fragment>
           ))}
-
-          {visiblePosts.length > 0 && visiblePosts.length < 3 && <AdMobBanner />}
 
           {visibleCount < filteredPosts.length && (
             <div ref={loadMoreRef} aria-label="Loading older posts" aria-live="polite">
               <SocialPostSkeleton showMedia={false} />
             </div>
           )}
+        </div>
+      )}
+
+      {/* Story Viewer Modal */}
+      {activeStory && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeStory.authorName}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-6 animate-fade-in"
+          onClick={() => setActiveStory(null)}
+        >
+          <div
+            className="relative w-full max-w-md aspect-[9/16] max-h-[88vh] rounded-[28px] overflow-hidden bg-slate-900 border border-white/15 shadow-2xl flex flex-col justify-between"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {activeStory.mediaUrl?.trim() ? (
+              <img
+                src={activeStory.mediaUrl.trim()}
+                alt={activeStory.authorName}
+                referrerPolicy="no-referrer"
+                onError={(event) => {
+                  event.currentTarget.style.display = 'none';
+                }}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-[#315CFF] to-[#7557F5]" />
+            )}
+
+            <div className="relative z-10 p-4 bg-gradient-to-b from-black/75 to-transparent flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={safeMediaSrc(activeStory.authorAvatar, DEFAULT_AVATAR_URL)}
+                  alt={activeStory.authorName}
+                  referrerPolicy="no-referrer"
+                  className="w-9 h-9 rounded-full object-cover ring-2 ring-white/80 shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-white truncate">{activeStory.authorName}</p>
+                  {activeStory.isLive && (
+                    <span className="inline-block rounded bg-red-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                      {isBn ? 'লাইভ' : 'Live'}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStory(null)}
+                aria-label={isBn ? 'স্টোরি বন্ধ করুন' : 'Close story'}
+                className="w-10 h-10 rounded-full bg-black/50 text-white hover:bg-black/75 flex items-center justify-center transition-colors shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {viewableStories.length > 1 && (
+              <div className="relative z-10 px-3 pb-5 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => handleStepStory(-1)}
+                  aria-label={isBn ? 'আগের স্টোরি' : 'Previous story'}
+                  className="w-10 h-10 rounded-full bg-black/45 text-white hover:bg-black/70 flex items-center justify-center backdrop-blur-sm"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleStepStory(1)}
+                  aria-label={isBn ? 'পরের স্টোরি' : 'Next story'}
+                  className="w-10 h-10 rounded-full bg-black/45 text-white hover:bg-black/70 flex items-center justify-center backdrop-blur-sm"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -196,4 +398,3 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
     </div>
   );
 };
-

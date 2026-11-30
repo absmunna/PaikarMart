@@ -109,6 +109,9 @@ const NearbyRadarPortal = lazyWithRetry(() =>
 const WishlistPortal = lazyWithRetry(() =>
   import('@/portals/marketplaces/wishlist').then((m) => ({ default: m.WishlistPortal }))
 );
+const AiMapsStudioPortal = lazyWithRetry(() =>
+  import('@/portals/utilities/ai-maps-studio').then((m) => ({ default: m.AiMapsStudioPortal }))
+);
 
 export interface AppRouteManifestProps {
   currentTab: PortalTab;
@@ -301,7 +304,9 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
             <WholesalePortal
               items={commerceItems}
               isLoading={isCatalogLoading}
+              currentUser={currentUser}
               onAddToCart={onAddToCart}
+              onBuyNow={onBuyNow}
               onSelectTab={setCurrentTab}
               externalSearchQuery={searchQuery}
               externalSubCategory={selectedSubCategory}
@@ -636,6 +641,15 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
               onAddToCart={onAddToCart}
               onBuyNow={onBuyNow}
               onSelectTab={setCurrentTab}
+            />
+          }
+        />
+
+        <Route
+          path={ROUTE_PATHS.AI_STUDIO}
+          element={
+            <AiMapsStudioPortal
+              currentUser={currentUser}
             />
           }
         />

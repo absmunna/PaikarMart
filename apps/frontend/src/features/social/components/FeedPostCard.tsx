@@ -13,7 +13,10 @@ import {
   Send,
   Sparkles,
   Eye,
-  ArrowRight
+  ArrowRight,
+  Play,
+  Maximize2,
+  X
 } from 'lucide-react';
 import { formatDisplayHandle, normalizeHandle } from '@paikarmart/shared';
 import { SocialPost, ReactionType, User, CommerceItem } from '@/types';
@@ -58,8 +61,48 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [videoModalOpen, setVideoModalOpen] = useState(false);
+  const [isPlayingInline, setIsPlayingInline] = useState(false);
   const [persistedSharesCount, setPersistedSharesCount] = useState<number | null>(null);
+  const [isPostMenuOpen, setIsPostMenuOpen] = useState(false);
+  const [likedCommentIds, setLikedCommentIds] = useState<string[]>([]);
+  const commentInputRef = React.useRef<HTMLInputElement | null>(null);
+  const postMenuRef = React.useRef<HTMLDivElement | null>(null);
+  const inlineVideoRef = React.useRef<HTMLVideoElement | null>(null);
   const effectiveSharesCount = persistedSharesCount ?? post.sharesCount;
+
+  React.useEffect(() => {
+    if (!isPostMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (postMenuRef.current && !postMenuRef.current.contains(event.target as Node)) {
+        setIsPostMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsPostMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isPostMenuOpen]);
+
+  React.useEffect(() => {
+    if (!videoModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setVideoModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [videoModalOpen]);
 
   const totalReactions = 
     post.reactionsCount.like + 
@@ -111,7 +154,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
     : null;
 
   return (
-    <ContentCard id={`post-${post.id}`} className="p-4 sm:p-6 space-y-3 sm:space-y-4 transition-shadow duration-300 hover:shadow-md premium-shadow">
+    <ContentCard id={`post-${post.id}`} className="p-4 sm:p-6 space-y-3 sm:space-y-4">
       
       {/* Top Header: Author info & options */}
       <div className="flex items-center justify-between">
@@ -120,7 +163,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
             type="button"
             onClick={() => navigate(`/u/${normalizeHandle(post.authorHandle || post.authorName)}`)}
             className="relative cursor-pointer shrink-0 group"
-            aria-label={`View ${post.authorName} profile`}
+            aria-label={isBn ? `${post.authorName}-এর প্রোফাইল দেখুন` : `View ${post.authorName} profile`}
           >
             <img
               src={safeMediaSrc(post.authorAvatar, DEFAULT_AVATAR_URL)}
@@ -128,6 +171,9 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               referrerPolicy="no-referrer"
               loading="lazy"
               decoding="async"
+              onError={(event) => {
+                event.currentTarget.src = DEFAULT_AVATAR_URL;
+              }}
               className="w-11 h-11 rounded-full object-cover ring-2 ring-[var(--pm-border)] group-hover:ring-[var(--pm-accent)] transition-all shadow-sm"
             />
             {post.authorVerified && (
@@ -175,51 +221,101 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
         <div className="flex items-center gap-1.5 flex-wrap">
           {post.citizenCategory === 'homemade' && (
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black uppercase tracking-wider border border-emerald-500/20">
-              🍲 হোমমেড খাবার/পণ্য
+              🍲 {isBn ? 'হোমমেড খাবার/পণ্য' : 'Homemade'}
             </span>
           )}
           {post.citizenCategory === 'bid' && (
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black uppercase tracking-wider border border-amber-500/20">
-              🔨 পাবলিক নিলাম
+              🔨 {isBn ? 'পাবলিক নিলাম' : 'Public Bid'}
             </span>
           )}
           {post.citizenCategory === 'property_rent' && (
             <span className="px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px] font-black uppercase tracking-wider border border-purple-500/20">
-              🏢 ফ্ল্যাট ভাড়া / প্রোপার্টি
+              🏢 {isBn ? 'ফ্ল্যাট ভাড়া / প্রোপার্টি' : 'Rental / Property'}
             </span>
           )}
           {post.citizenCategory === 'used_goods' && (
             <span className="px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-black uppercase tracking-wider border border-rose-500/20">
-              📦 সেকেন্ড হ্যান্ড
+              📦 {isBn ? 'সেকেন্ড হ্যান্ড' : 'Used Goods'}
             </span>
           )}
           {post.aiSafetyVerified && (
             <span className="px-2 py-0.5 rounded-full bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] text-[9px] font-black uppercase tracking-tighter">
-              ✨ AI Verified
+              ✨ {isBn ? 'AI যাচাইকৃত' : 'AI Verified'}
             </span>
           )}
           {post.aiRiskAssessment === 'high_risk_flagged' && (
             <Badge tone="warning" size="xs" className="font-black uppercase tracking-tighter">
-              ⚠ Pending Review
+              ⚠ {isBn ? 'রিভিউ অপেক্ষমাণ' : 'Pending Review'}
             </Badge>
           )}
           {post.postType === 'demand' && (
             <span className="px-3 py-1 rounded-full bg-orange-500/10 text-orange-500 text-[10px] font-black uppercase tracking-widest border border-orange-500/20">
-              Demand
+              {isBn ? 'চাহিদা' : 'Demand'}
             </span>
           )}
           {post.postType === 'sale' && (
             <Badge tone="success" size="md" className="font-black uppercase tracking-widest">
-              Sale
+              {isBn ? 'বিক্রি' : 'Sale'}
             </Badge>
           )}
-          <button 
-            type="button" 
-            aria-label="Post options"
-            className="p-2 text-[var(--pm-muted)] hover:text-[var(--pm-text)] rounded-full hover:bg-[var(--pm-surface)] transition-colors active-scale cursor-pointer"
-          >
-            <MoreHorizontal className="w-5 h-5" />
-          </button>
+          {post.postType === 'offer_promo' && (
+            <Badge tone="accent" size="md" className="font-black uppercase tracking-widest">
+              {isBn ? 'অফার' : 'Offer'}
+            </Badge>
+          )}
+          <div ref={postMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsPostMenuOpen((prev) => !prev)}
+              aria-label={isBn ? 'পোস্টের অপশন' : 'Post options'}
+              aria-haspopup="menu"
+              aria-expanded={isPostMenuOpen}
+              className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--pm-muted)] hover:text-[var(--pm-text)] rounded-full hover:bg-[var(--pm-surface)] transition-colors active-scale cursor-pointer pm-touch"
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+            {isPostMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-12 z-30 w-48 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-1.5 shadow-xl animate-scale-in"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onToggleSave(post.id);
+                    setIsPostMenuOpen(false);
+                  }}
+                  className="w-full min-h-[40px] rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+                >
+                  {isSaved ? (isBn ? 'সেভ সরান' : 'Unsave post') : (isBn ? 'পোস্ট সেভ করুন' : 'Save post')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsPostMenuOpen(false);
+                    void handleShare();
+                  }}
+                  className="w-full min-h-[40px] rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+                >
+                  {isBn ? 'লিঙ্ক কপি / শেয়ার' : 'Share post'}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsPostMenuOpen(false);
+                    navigate(`/u/${normalizeHandle(post.authorHandle || post.authorName)}`);
+                  }}
+                  className="w-full min-h-[40px] rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]"
+                >
+                  {isBn ? 'প্রোফাইল দেখুন' : 'View profile'}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -230,29 +326,104 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
         {post.content}
       </p>
 
-      {/* Attached Media Photo / Banner */}
+      {/* Attached Media Photo / Video */}
       {post.mediaUrl?.trim() && (
-        <>
-          <ContentCardMedia
-            onClick={() => setLightboxOpen(true)}
-            className="rounded-2xl sm:rounded-[1.5rem] border border-[var(--pm-border)] shadow-inner group cursor-zoom-in"
-          >
-            <img
-              src={post.mediaUrl.trim()}
-              alt="Post media"
-              referrerPolicy="no-referrer"
-              loading="lazy"
-              decoding="async"
-              className="w-full max-h-[500px] object-cover group-hover:scale-[1.03] transition-transform duration-1000"
+        /\.(mp4|webm|mov)(\?|$)|^data:video\/|^blob:/i.test(post.mediaUrl.trim()) ? (
+          <>
+            <ContentCardMedia className="relative rounded-2xl sm:rounded-[1.5rem] border border-[var(--pm-border)] shadow-inner bg-black group">
+              <video
+                ref={inlineVideoRef}
+                src={post.mediaUrl.trim()}
+                controls={isPlayingInline}
+                playsInline
+                preload="metadata"
+                onPlay={() => setIsPlayingInline(true)}
+                onPause={() => setIsPlayingInline(false)}
+                className="w-full max-h-[500px] object-contain"
+              />
+              {!isPlayingInline && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlayingInline(true);
+                    void inlineVideoRef.current?.play().catch(() => {});
+                  }}
+                  aria-label={isBn ? 'ভিডিও চালু করুন' : 'Play video'}
+                  className="absolute inset-0 flex items-center justify-center bg-black/25 hover:bg-black/35 transition-colors cursor-pointer"
+                >
+                  <span className="w-14 h-14 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center shadow-2xl transition-transform group-hover:scale-110">
+                    <Play className="w-6 h-6 fill-current ml-0.5" />
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  inlineVideoRef.current?.pause();
+                  setVideoModalOpen(true);
+                }}
+                aria-label={isBn ? 'পূর্ণ পর্দায় ভিডিও দেখুন' : 'View video full screen'}
+                className="absolute top-3 right-3 min-h-9 px-3 rounded-full bg-black/65 backdrop-blur-md text-white text-[11px] font-bold inline-flex items-center gap-1.5 hover:bg-black/85 transition-colors cursor-pointer"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>{isBn ? 'পূর্ণ পর্দা' : 'Full view'}</span>
+              </button>
+            </ContentCardMedia>
+
+            {videoModalOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={isBn ? 'ভিডিও প্লেয়ার' : 'Video player'}
+                onClick={() => setVideoModalOpen(false)}
+                className="fixed inset-0 z-[80] bg-black/95 flex items-center justify-center p-3 sm:p-6 animate-fade-in"
+              >
+                <button
+                  type="button"
+                  onClick={() => setVideoModalOpen(false)}
+                  aria-label={isBn ? 'ভিডিও বন্ধ করুন' : 'Close video'}
+                  className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/15 text-white hover:bg-white/25 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+                <div onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl">
+                  <video
+                    src={post.mediaUrl.trim()}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="w-full max-h-[82vh] rounded-2xl bg-black"
+                  />
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <ContentCardMedia
+              onClick={() => setLightboxOpen(true)}
+              className="rounded-2xl sm:rounded-[1.5rem] border border-[var(--pm-border)] shadow-inner group cursor-zoom-in"
+            >
+              <img
+                src={safeMediaSrc(post.mediaUrl, DEFAULT_PRODUCT_IMAGE_URL)}
+                alt={isBn ? `${post.authorName}-এর পোস্টের ছবি` : `Media shared by ${post.authorName}`}
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                decoding="async"
+                onError={(event) => {
+                  event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                }}
+                className="w-full max-h-[500px] object-cover group-hover:scale-[1.03] transition-transform duration-1000"
+              />
+            </ContentCardMedia>
+            <ImageLightbox
+              isOpen={lightboxOpen}
+              imageUrl={safeMediaSrc(post.mediaUrl, DEFAULT_PRODUCT_IMAGE_URL)}
+              caption={post.content}
+              onClose={() => setLightboxOpen(false)}
             />
-          </ContentCardMedia>
-          <ImageLightbox
-            isOpen={lightboxOpen}
-            imageUrl={post.mediaUrl.trim()}
-            caption={post.content}
-            onClose={() => setLightboxOpen(false)}
-          />
-        </>
+          </>
+        )
       )}
 
       {/* Interaction Summary & View Counter */}
@@ -286,7 +457,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
         </div>
       </div>
 
-      <CardActionBar label={isBn ? 'পোস্টের কাজ' : 'Post actions'} className="-mx-2 border-b border-[var(--pm-border)] sm:-mx-3">
+      <CardActionBar label={isBn ? 'পোস্টের কাজ' : 'Post actions'} className="-mx-2 sm:-mx-3">
         {showReactionPicker && (
           <div
             onMouseLeave={() => setShowReactionPicker(false)}
@@ -323,13 +494,6 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
           count={post.comments.length}
           onClick={() => setShowComments(!showComments)}
         />
-        {post.taggedProduct && linkedProduct && (
-          <CardActionButton
-            icon={ShoppingCart}
-            label={isBn ? 'কার্টে যোগ করুন' : 'Add tagged product to cart'}
-            onClick={() => onAddToCart(linkedProduct)}
-          />
-        )}
         <CardActionButton
           icon={Bookmark}
           label={isSaved
@@ -375,6 +539,9 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                 referrerPolicy="no-referrer"
                 loading="lazy"
                 decoding="async"
+                onError={(event) => {
+                  event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                }}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
             </div>
@@ -412,8 +579,9 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                   e.stopPropagation();
                   onAddToCart(linkedProduct);
                 }}
-                className="p-2 sm:px-3 sm:py-1.5 rounded-full bg-[var(--pm-surface-subtle)] hover:bg-[var(--pm-surface-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+                className="min-h-10 min-w-10 px-2.5 sm:px-3 sm:py-1.5 rounded-full bg-[var(--pm-surface-subtle)] hover:bg-[var(--pm-surface-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 pm-touch"
                 title={isBn ? 'কার্টে যোগ করুন' : 'Add to cart'}
+                aria-label={isBn ? 'কার্টে যোগ করুন' : 'Add to cart'}
               >
                 <ShoppingCart className="w-3.5 h-3.5 text-[#315CFF]" />
                 <span className="hidden sm:inline">{isBn ? 'কার্টে নিন' : 'Add'}</span>
@@ -439,7 +607,14 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
             <button 
               type="button"
               onClick={() => {
-                const msg = post.postType === 'demand' ? 'Proposal sent to buyer!' : 'Message sent to seller!';
+                const msg =
+                  post.postType === 'demand'
+                    ? isBn
+                      ? 'ক্রেতাকে প্রস্তাব পাঠানো হয়েছে!'
+                      : 'Proposal sent to buyer!'
+                    : isBn
+                      ? 'বিক্রেতাকে বার্তা পাঠানো হয়েছে!'
+                      : 'Message sent to seller!';
                 setSentNotice(msg);
                 setTimeout(() => setSentNotice(null), 2500);
               }}
@@ -469,6 +644,9 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                   src={safeMediaSrc(comment.authorAvatar, DEFAULT_AVATAR_URL)}
                   alt={comment.authorName}
                   referrerPolicy="no-referrer"
+                  onError={(event) => {
+                    event.currentTarget.src = DEFAULT_AVATAR_URL;
+                  }}
                   className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-[var(--pm-border)]"
                 />
                 <div className="flex-1 space-y-1">
@@ -480,10 +658,40 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                       {comment.content}
                     </p>
                   </div>
-                  <div className="flex items-center gap-4 px-2 text-[10px] font-black uppercase tracking-tighter text-[var(--pm-muted)]">
-                    <button className="hover:text-[var(--pm-accent)] cursor-pointer">Like</button>
-                    <button className="hover:text-[var(--pm-accent)] cursor-pointer">Reply</button>
-                    <span>12h</span>
+                  <div className="flex items-center gap-4 px-2 text-[11px] font-bold text-[var(--pm-muted)]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLikedCommentIds((prev) =>
+                          prev.includes(comment.id)
+                            ? prev.filter((id) => id !== comment.id)
+                            : [...prev, comment.id]
+                        )
+                      }
+                      className={`cursor-pointer transition-colors ${
+                        likedCommentIds.includes(comment.id)
+                          ? 'text-[#315CFF]'
+                          : 'hover:text-[var(--pm-accent)]'
+                      }`}
+                    >
+                      {isBn ? 'লাইক' : 'Like'}
+                      {comment.likes + (likedCommentIds.includes(comment.id) ? 1 : 0) > 0 && (
+                        <span className="ml-1 font-mono tabular-nums">
+                          ({comment.likes + (likedCommentIds.includes(comment.id) ? 1 : 0)})
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCommentInput(`@${comment.authorName} `);
+                        commentInputRef.current?.focus();
+                      }}
+                      className="hover:text-[var(--pm-accent)] cursor-pointer"
+                    >
+                      {isBn ? 'উত্তর দিন' : 'Reply'}
+                    </button>
+                    <span>{comment.timestamp || '12h'}</span>
                   </div>
                 </div>
               </div>
@@ -496,10 +704,14 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
               alt={currentUser.name}
               referrerPolicy="no-referrer"
+              onError={(event) => {
+                event.currentTarget.src = DEFAULT_AVATAR_URL;
+              }}
               className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-[var(--pm-border)]"
             />
             <div className="relative flex-1">
               <input
+                ref={commentInputRef}
                 type="text"
                 value={commentInput}
                 onChange={(e) => setCommentInput(e.target.value)}

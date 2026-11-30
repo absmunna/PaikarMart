@@ -106,7 +106,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           px-2.5 sm:px-3
           rounded-full
           border border-[var(--pm-border-strong)]
-          bg-[var(--pm-premium-glass)]
+          bg-[var(--pm-glass)]
           backdrop-blur-2xl
           shadow-[0_14px_38px_rgba(0,0,0,0.18)]
         "
