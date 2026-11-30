@@ -857,7 +857,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
   }
 
   return (
-    <aside className="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-18 h-[calc(100vh-5rem)] rounded-3xl transition-all duration-300">
+    <aside className="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-20 h-[calc(100vh-6rem)] rounded-3xl bg-[var(--pm-card)] border border-[var(--pm-border)] shadow-[0_4px_20px_rgba(0,0,0,0.04)] overflow-hidden transition-all duration-300">
       {innerContent}
     </aside>
   );
