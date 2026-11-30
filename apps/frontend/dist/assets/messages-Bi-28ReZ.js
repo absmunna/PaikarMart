@@ -1,1 +1,0 @@
-import"./rolldown-runtime-XKyaHtl9.js";import{r as e,t}from"./jsx-runtime-smf-Gqcn.js";import{d as n}from"./index-DHm60ecA.js";e();var r=t(),i=({onClose:e})=>(0,r.jsx)(n,{isOpen:!0,onClose:e,isFullScreen:!0});export{i as MessagesPortal};
