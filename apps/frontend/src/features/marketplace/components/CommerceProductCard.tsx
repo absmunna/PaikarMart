@@ -53,7 +53,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
   return (
     <ContentCard
       onClick={handleViewDetails}
-      className={`p-2.5 transition-all hover:shadow-xl flex flex-col justify-between space-y-2.5 group cursor-pointer premium-shadow active-scale ${
+      className={`p-2.5 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 flex flex-col justify-between space-y-2.5 group cursor-pointer premium-shadow active-scale ${
         isDemand
           ? 'border-orange-500/30 hover:border-orange-500/60'
           : isUsed
