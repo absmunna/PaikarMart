@@ -58,18 +58,18 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       aria-label={label}
       className={`relative flex flex-col items-center justify-center flex-1 min-w-[44px] min-h-[46px] h-[50px] rounded-full px-1 transition-all duration-200 active:scale-90 cursor-pointer pm-touch ${
         isActive
-          ? 'bg-white/10 text-white font-semibold'
-          : 'text-white/65 hover:text-white/90 font-medium'
+          ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] font-semibold'
+          : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)] font-medium'
       }`}
     >
       <Icon
         className={`w-5 h-5 mb-0.5 transition-transform duration-200 ${
-          isActive ? 'text-white scale-105' : 'text-white/65'
+          isActive ? 'text-[var(--pm-accent)] scale-110' : 'text-[var(--pm-muted)]'
         }`}
       />
       <span
         className={`text-[10px] tracking-tight whitespace-nowrap leading-none truncate max-w-full ${
-          isActive ? 'text-white font-semibold' : 'text-white/65'
+          isActive ? 'text-[var(--pm-accent)] font-semibold' : 'text-[var(--pm-muted)]'
         }`}
       >
         {label}
@@ -77,7 +77,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       {isActive && (
         <span
           aria-hidden="true"
-          className="mt-0.5 w-4 h-[2.5px] rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5]"
+          className="mt-0.5 w-4 h-[2.5px] rounded-full bg-[var(--pm-accent)]"
         />
       )}
     </button>
@@ -105,11 +105,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           h-[66px]
           px-2.5 sm:px-3
           rounded-full
-          border
-          border-white/10
-          bg-[#171923]/90
+          border border-[var(--pm-border-strong)]
+          bg-[var(--pm-premium-glass)]
           backdrop-blur-2xl
-          shadow-[0_14px_38px_rgba(0,0,0,0.34)]
+          shadow-[0_14px_38px_rgba(0,0,0,0.18)]
         "
       >
         {/* 1. Social Feed (Home) */}
@@ -155,7 +154,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               to-[#7557F5]
               shadow-[0_8px_24px_rgba(80,90,255,0.45)]
               ring-4
-              ring-[#171923]
+              ring-[var(--pm-card)]
               transition-all
               duration-200
               active:scale-90
@@ -168,7 +167,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           </button>
           <span
             className={`text-[10px] font-semibold tracking-tight whitespace-nowrap leading-none ${
-              isExploreActive ? 'text-white' : 'text-white/75'
+              isExploreActive ? 'text-[var(--pm-accent)]' : 'text-[var(--pm-muted)]'
             }`}
           >
             {t.nav.explore}

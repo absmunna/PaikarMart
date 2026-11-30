@@ -20,18 +20,18 @@ export interface ButtonLinkProps
     ButtonStyleProps {}
 
 const baseClasses =
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pm-accent)] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pm-accent)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs hover:bg-[var(--pm-accent-hover)]',
+    'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs hover:bg-[var(--pm-accent-hover)] hover:shadow-md hover:-translate-y-0.5',
   secondary:
     'border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]',
   outline:
     'border border-[var(--pm-border)] bg-transparent text-[var(--pm-text)] hover:border-[var(--pm-accent)] hover:text-[var(--pm-accent)]',
   ghost: 'text-[var(--pm-text)] hover:bg-[var(--pm-surface)]',
   soft:
-    'border border-[var(--pm-accent-border)] bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] hover:bg-[var(--pm-accent)]/20',
+    'border border-[var(--pm-accent-border)] bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] hover:bg-[var(--pm-accent)]/20 hover:shadow-sm',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

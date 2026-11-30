@@ -10,6 +10,12 @@
   --animate-slide-up: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-scale-in: scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-shake: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -122,10 +128,18 @@
     background-color: var(--pm-card);
     color: var(--pm-text);
     border-color: var(--pm-border);
+    transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
   }
 
   .pm-card-interactive:hover {
     background-color: var(--pm-card-hover);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.08);
+    border-color: var(--pm-accent-border);
+    transform: translateY(-2px);
+  }
+
+  .pm-card-interactive:active {
+    transform: scale(0.985);
   }
 
   .pm-input {
@@ -195,6 +209,17 @@
 
   .active-scale {
     @apply transition-transform active:scale-95;
+  }
+
+  .pm-shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--pm-surface) 25%,
+      color-mix(in oklab, var(--pm-surface) 60%, var(--pm-card)) 50%,
+      var(--pm-surface) 75%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
   }
 }
 
