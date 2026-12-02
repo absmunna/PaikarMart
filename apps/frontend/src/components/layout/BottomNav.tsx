@@ -88,7 +88,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label={isBn ? 'প্রধান নেভিগেশন' : 'Primary navigation'}
-      className={`md:hidden fixed bottom-0 left-0 right-0 z-50 pointer-events-none flex justify-center px-3 sm:px-4 pb-[calc(12px+env(safe-area-inset-bottom))] transition-transform duration-300 ease-out ${
+      className={`md:hidden print:hidden fixed bottom-0 left-0 right-0 z-50 pointer-events-none flex justify-center px-3 sm:px-4 pb-[calc(12px+env(safe-area-inset-bottom))] transition-transform duration-300 ease-out ${
         isHidden ? 'translate-y-[calc(100%+24px)]' : 'translate-y-0'
       }`}
     >
@@ -99,16 +99,15 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           flex
           items-center
           justify-between
-          gap-0.5
           w-full
-          max-w-[430px]
-          h-[66px]
-          px-2.5 sm:px-3
-          rounded-full
-          border border-[var(--pm-border-strong)]
-          bg-[var(--pm-glass)]
+          max-w-md
+          h-[64px]
+          px-1.5
+          rounded-[28px]
+          bg-[var(--pm-card)]/92
           backdrop-blur-2xl
-          shadow-[0_14px_38px_rgba(0,0,0,0.18)]
+          border border-[var(--pm-border)]
+          shadow-[0_10px_40px_rgba(0,0,0,0.18)]
         "
       >
         {/* 1. Social Feed (Home) */}
