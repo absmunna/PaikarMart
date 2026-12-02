@@ -45,6 +45,7 @@ import { securityHeadersMiddleware } from './middleware/securityHeaders.js';
 import { auditMiddleware } from './middleware/audit.js';
 import { checkDatabaseConnection, supabaseAdmin } from './services/dbService.js';
 import { logger } from './services/logger.js';
+import { assertAiVaultReadyForProduction } from './modules/ai-connect/security/credentialVault.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,10 +55,7 @@ const portArgIndex = process.argv.indexOf('--port');
 const cliPort = portArgIndex !== -1 ? Number(process.argv[portArgIndex + 1]) : Number.NaN;
 const PORT = Number.isFinite(cliPort) && cliPort > 0 ? cliPort : backendEnv.port;
 
-// Trust first proxy hop (Render / Cloud Run reverse proxy) for accurate rate-limiting IP resolution
 app.set('trust proxy', 1);
-
-// Hardened security headers (no restrictive frame-ancestors so AI Studio preview still works in dev)
 app.use(securityHeadersMiddleware);
 
 const configuredOrigins = getConfiguredCorsOrigins();
@@ -77,18 +75,15 @@ function resolveRequestHosts(req: Request): string[] {
 
 function isAllowedApiOrigin(origin: string | undefined, req: Request): boolean {
   if (!origin) return true;
-
   const hosts = resolveRequestHosts(req);
   const isSameHost = hosts.some(
     (h) => origin.toLowerCase() === `https://${h}` || origin.toLowerCase() === `http://${h}`
   );
   if (isSameHost) return true;
-
   if (!backendEnv.isProduction) {
     if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
     if (/^https:\/\/(ais-dev|ais-pre)-[a-z0-9-]+\.[a-z0-9.-]+\.run\.app$/i.test(origin)) return true;
   }
-
   return canonicalFrontendOrigins.has(origin) || configuredOrigins.has(origin);
 }
 
@@ -161,7 +156,6 @@ app.use('/api/forecasting', rfqRouter);
 app.use('/api/identity', identityRouter);
 app.use('/api/storage', storageRouter);
 
-// Versioned /api/v1/* aliases for SPA and external API clients
 app.use('/api/v1/ai/connect', aiRateLimiter, aiConnectRouter);
 app.use('/api/v1/ai', aiRateLimiter, aiRouter);
 app.use('/api/v1/messages', messagingRouter);
@@ -202,7 +196,6 @@ app.use('/api/v1/jobs/content-lifecycle', contentJobRouter);
 const handleHealthCheck = async (_req: Request, res: Response) => {
   const dbStatus = await checkDatabaseConnection();
   const configWarnings = assertProductionConfig();
-
   res.json({
     status: 'ok',
     version: '1.7.0',
@@ -227,6 +220,7 @@ const handleHealthCheck = async (_req: Request, res: Response) => {
 app.get(['/api/health', '/api/v1/health'], handleHealthCheck);
 
 async function startServer() {
+  assertAiVaultReadyForProduction();
   const bootWarnings = assertProductionConfig();
   for (const w of bootWarnings) {
     logger.info(`[config] ${w}`, { module: 'server' });
@@ -304,7 +298,6 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  // Global error handler returning structured JSON without stack trace leaks
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) return;
     if (err?.message === 'Origin is not allowed by CORS.') {
