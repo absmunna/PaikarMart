@@ -1,0 +1,16 @@
+-- Compatibility notes for 20261202_universal_content_publishing.sql
+-- This file is documentation-only (no destructive DDL).
+--
+-- Repository must map to:
+--   contents.author_user_id, contents.author_profile_id, contents.content_category
+--   content_distributions.surface_type, content_distributions.distribution_status
+--   content_offers.owner_user_id, content_offers.target_product_ids
+--   content_jobs.executed_at (not processed_at)
+--
+-- media lives in content_media.media_url — not contents.media_urls.
+--
+-- Rollback plan (manual, SQL Editor):
+--   See header of 20261202_universal_content_publishing.sql
+--
+-- Execution status: NOT applied by this commit (requires Supabase SQL Editor / CI).
+-- Verify with: select to_regclass('public.contents');

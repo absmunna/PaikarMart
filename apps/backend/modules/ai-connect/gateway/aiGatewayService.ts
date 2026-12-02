@@ -12,46 +12,74 @@ export interface AiGatewayRequest {
   businessId?: string;
   portalId: string;
   featureName: string;
-  providerId?: string; // 'gemini' | 'openai' | 'anthropic'
+  providerId?: string;
   model?: string;
   prompt: string;
   systemInstruction?: string;
   responseSchema?: any;
   imagePart?: { data: string; mimeType: string };
   audioPart?: { data: string; mimeType: string };
+  /** Explicit user consent for platform-billed AI (never implied). */
+  platformAiConsent?: boolean;
+  /** Server-side only: allow platform key when policy + consent are true. */
+  allowPlatformBilling?: boolean;
+  platformApiKey?: string;
 }
 
+/**
+ * Fail-closed AI dispatch:
+ * - BYOK lookup errors throw (no silent platform fallback).
+ * - Platform key only when allowPlatformBilling && platformAiConsent && platformApiKey.
+ * - Portal permission enforced via resolveActiveByokKeyForPortal.
+ */
 export async function dispatchAiRequest(req: AiGatewayRequest) {
-  const { userId, portalId, featureName, providerId = 'gemini', model, prompt, systemInstruction, responseSchema, imagePart, audioPart } = req;
+  const {
+    userId,
+    portalId,
+    featureName,
+    providerId = 'gemini',
+    model,
+    prompt,
+    systemInstruction,
+    responseSchema,
+    imagePart,
+    audioPart,
+    platformAiConsent = false,
+    allowPlatformBilling = false,
+    platformApiKey,
+  } = req;
 
   const requestedProvider = normalizeProviderId(providerId) || 'gemini';
   let resolvedApiKey: string | undefined;
   let effectiveProvider = requestedProvider;
 
-  try {
-    const resolution = await resolveActiveByokKeyForPortal({
-      uid: userId,
-      portalId,
-      requestedProvider,
-    });
-    if (!resolution.allowed) {
-      throw new Error(`AI access is disabled for portal "${portalId}". Enable it in AI Connections settings.`);
+  const resolution = await resolveActiveByokKeyForPortal({
+    uid: userId,
+    portalId,
+    requestedProvider,
+  });
+
+  if (!resolution.allowed) {
+    throw new Error(`AI access is disabled for portal "${portalId}". Enable it in AI Connections settings.`);
+  }
+
+  effectiveProvider = resolution.providerId || requestedProvider;
+  resolvedApiKey = resolution.apiKey;
+
+  if (!resolvedApiKey) {
+    if (allowPlatformBilling && platformAiConsent && platformApiKey) {
+      resolvedApiKey = platformApiKey;
+      logger.info('AI Gateway: using platform key with explicit consent', { userId, portalId, featureName });
+    } else {
+      throw new Error(
+        `No API key available for provider "${effectiveProvider}". Connect a BYOK key or enable platform AI with explicit consent.`
+      );
     }
-    effectiveProvider = resolution.providerId;
-    resolvedApiKey = resolution.apiKey;
-  } catch (err: any) {
-    if (err?.message?.includes('AI access is disabled')) {
-      throw err;
-    }
-    logger.warn('AI Gateway: BYOK key lookup skipped; falling back to platform key', { userId, portalId });
   }
 
   let result: { text: string; candidates?: any[] };
 
   if (effectiveProvider === 'openai') {
-    if (!resolvedApiKey) {
-      throw new Error('OpenAI API key required. Please add your OpenAI API key in AI Connections settings.');
-    }
     result = await executeOpenAiRequest({
       apiKey: resolvedApiKey,
       model: model || 'gpt-4o-mini',
@@ -59,9 +87,6 @@ export async function dispatchAiRequest(req: AiGatewayRequest) {
       systemInstruction,
     });
   } else if (effectiveProvider === 'anthropic') {
-    if (!resolvedApiKey) {
-      throw new Error('Anthropic API key required. Please add your Anthropic API key in AI Connections settings.');
-    }
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -70,7 +95,7 @@ export async function dispatchAiRequest(req: AiGatewayRequest) {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: model || 'claude-3-5-sonnet-latest',
+        model: model || 'claude-3-5-sonnet-20241022',
         max_tokens: 1024,
         ...(systemInstruction ? { system: systemInstruction } : {}),
         messages: [{ role: 'user', content: prompt }],
@@ -84,7 +109,7 @@ export async function dispatchAiRequest(req: AiGatewayRequest) {
   } else {
     result = await executeGeminiRequest({
       apiKey: resolvedApiKey,
-      model: model || 'gemini-4-hydrogen',
+      model: model || 'gemini-2.0-flash',
       prompt,
       systemInstruction,
       responseSchema,
@@ -98,7 +123,13 @@ export async function dispatchAiRequest(req: AiGatewayRequest) {
     uid: userId,
     portalId,
     providerId: effectiveProvider,
-    modelId: model || (effectiveProvider === 'openai' ? 'gpt-4o-mini' : effectiveProvider === 'anthropic' ? 'claude-3-5-sonnet-latest' : 'gemini-4-hydrogen'),
+    modelId:
+      model ||
+      (effectiveProvider === 'openai'
+        ? 'gpt-4o-mini'
+        : effectiveProvider === 'anthropic'
+          ? 'claude-3-5-sonnet-20241022'
+          : 'gemini-2.0-flash'),
     featureName,
     inputTokens: Math.round(estimatedTokens * 0.4),
     outputTokens: Math.round(estimatedTokens * 0.6),

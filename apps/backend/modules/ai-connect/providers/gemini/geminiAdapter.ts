@@ -1,5 +1,13 @@
-import { GoogleGenAI, Type } from '@google/genai';
-import { backendEnv } from '../../../../config/env.js';
+import { GoogleGenAI } from '@google/genai';
+
+/** Supported Gemini model IDs (fail closed on unknown in gateway). */
+export const GEMINI_SUPPORTED_MODELS = [
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-001',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+  'gemini-1.5-flash-8b',
+] as const;
 
 export async function executeGeminiRequest(params: {
   apiKey?: string;
@@ -11,25 +19,23 @@ export async function executeGeminiRequest(params: {
   audioPart?: { data: string; mimeType: string };
 }) {
   const { apiKey, model, prompt, systemInstruction, responseSchema, imagePart, audioPart } = params;
-  const effectiveKey = apiKey || backendEnv.geminiApiKey;
-  if (!effectiveKey) {
-    throw new Error('Gemini API key is required (BYOK or platform default).');
+  // Fail closed: no silent platform-key fallback. Caller must supply BYOK or explicit platform policy key.
+  if (!apiKey) {
+    throw new Error(
+      'Gemini API key is required. Connect a personal/business key (BYOK) or enable platform AI with consent.'
+    );
   }
 
   const ai = new GoogleGenAI({
-    apiKey: effectiveKey,
+    apiKey,
     httpOptions: {
-      headers: { 'User-Agent': 'aistudio-build' }
-    }
+      headers: { 'User-Agent': 'paikarmart-ai-connect' },
+    },
   });
 
   const contents: any = [];
-  if (imagePart) {
-    contents.push({ inlineData: imagePart });
-  }
-  if (audioPart) {
-    contents.push({ inlineData: audioPart });
-  }
+  if (imagePart) contents.push({ inlineData: imagePart });
+  if (audioPart) contents.push({ inlineData: audioPart });
   contents.push({ text: prompt });
 
   const config: any = {};
@@ -39,14 +45,19 @@ export async function executeGeminiRequest(params: {
     config.responseSchema = responseSchema;
   }
 
+  const safeModel =
+    model && (GEMINI_SUPPORTED_MODELS as readonly string[]).includes(model)
+      ? model
+      : 'gemini-2.0-flash';
+
   const response = await ai.models.generateContent({
-    model: model || 'gemini-4-hydrogen',
+    model: safeModel,
     contents: contents.length === 1 && !imagePart && !audioPart ? prompt : { parts: contents },
-    config
+    config,
   });
 
   return {
     text: response.text || '',
-    candidates: response.candidates || []
+    candidates: response.candidates || [],
   };
 }
