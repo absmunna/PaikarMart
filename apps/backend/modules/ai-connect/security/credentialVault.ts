@@ -3,9 +3,16 @@ import crypto from 'node:crypto';
 const ALGORITHM = 'aes-256-gcm';
 
 /**
- * Production requires AI_VAULT_MASTER_KEY (64 hex chars = 32 bytes).
- * Never generate a random key in production — restart would make all secrets undecryptable.
- * Dev/test may use a deterministic local key only when NODE_ENV !== production.
+ * Production requires AI_VAULT_MASTER_KEY.
+ * Prefer 64 hex chars (32 bytes). Any non-empty string is accepted via SHA-256 derivation.
+ * Never generate a random key in production.
+ *
+ * Key rotation procedure (documented):
+ * 1. Deploy dual-read support (future: AI_VAULT_MASTER_KEY_PREVIOUS).
+ * 2. Set new AI_VAULT_MASTER_KEY; keep previous until all secrets re-encrypted.
+ * 3. Batch job: decrypt with previous, encrypt with new, update rows.
+ * 4. Remove previous key from env.
+ * Current implementation: single primary key only — rotate only with offline re-encrypt.
  */
 function resolveVaultKey(): Buffer {
   const fromEnv = process.env.AI_VAULT_MASTER_KEY?.trim();
@@ -13,29 +20,39 @@ function resolveVaultKey(): Buffer {
     if (/^[0-9a-fA-F]{64}$/.test(fromEnv)) {
       return Buffer.from(fromEnv, 'hex');
     }
-    // Accept any string — derive 32 bytes via SHA-256 for operational flexibility
     return crypto.createHash('sha256').update(fromEnv).digest();
   }
 
   if (process.env.NODE_ENV === 'production') {
     throw new Error(
-      'AI_VAULT_MASTER_KEY is required in production. Set a stable 64-char hex secret; do not rotate without a decryption migration plan.'
+      'AI_VAULT_MASTER_KEY is required in production. Set a stable secret before process start.'
     );
   }
 
-  // Deterministic non-production key so local restarts remain decrypt-compatible
   return crypto
     .createHash('sha256')
     .update('paikarmart-dev-ai-vault-not-for-production')
     .digest();
 }
 
-let KEY: Buffer;
-try {
+let KEY: Buffer | null = null;
+
+/** Call before app.listen in production — fails closed if key missing/invalid. */
+export function assertAiVaultReadyForProduction(): void {
+  if (process.env.NODE_ENV !== 'production') {
+    KEY = resolveVaultKey();
+    return;
+  }
+  const raw = process.env.AI_VAULT_MASTER_KEY?.trim();
+  if (!raw) {
+    throw new Error(
+      'FATAL: AI_VAULT_MASTER_KEY missing in production. Server will not start.'
+    );
+  }
   KEY = resolveVaultKey();
-} catch (err) {
-  // Lazy fail on first encrypt/decrypt in case module loads before env is ready
-  KEY = null as unknown as Buffer;
+  if (!KEY || KEY.length !== 32) {
+    throw new Error('FATAL: AI_VAULT_MASTER_KEY resolved to invalid key material.');
+  }
 }
 
 function getKey(): Buffer {
@@ -52,11 +69,9 @@ export function encryptApiKey(apiKey: string): { encryptedKey: string; iv: strin
   let encrypted = cipher.update(apiKey.trim(), 'utf8', 'hex');
   encrypted += cipher.final('hex');
   const authTag = cipher.getAuthTag().toString('hex');
-
   const trimmed = apiKey.trim();
   const keyHint =
     trimmed.length > 8 ? `${trimmed.slice(0, 4)}...${trimmed.slice(-4)}` : '****key';
-
   return {
     encryptedKey: `${encrypted}:${authTag}`,
     iv: iv.toString('hex'),
@@ -79,7 +94,6 @@ export function decryptApiKey(encryptedData: string, ivHex: string): string {
   return decrypted;
 }
 
-/** For rotation planning: attempt decrypt with primary key only (v1). */
 export function isVaultConfiguredForProduction(): boolean {
   return Boolean(process.env.AI_VAULT_MASTER_KEY?.trim()) || process.env.NODE_ENV !== 'production';
 }
