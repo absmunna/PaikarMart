@@ -7,8 +7,8 @@ import {
   listAllCanonicalContentsFromStore,
   listOrphanedMediaRecords,
   updateContentJobRecord,
-  claimContentJobForExecution,
 } from '../content/contentRepository.js';
+import { claimContentJobForExecution } from '../content/contentJobClaim.js';
 import { transitionContentLifecycle } from '../content-lifecycle/lifecycleService.js';
 import { verifyBusinessContextAccess } from '../content-permissions/permissionService.js';
 import { createUserNotification } from '../notifications/notificationService.js';
