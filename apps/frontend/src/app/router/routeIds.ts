@@ -1,5 +1,5 @@
 import type { PortalTab } from '@/types';
-import { ROUTE_PATHS } from '@/shared/constants/routes';
+import { ROUTE_PATHS } from '../../shared/constants/routes';
 
 export { ROUTE_PATHS };
 
@@ -17,6 +17,7 @@ export const PORTAL_TAB_ROUTES: Record<PortalTab, string> = {
   'vendor-dash': ROUTE_PATHS.SELLER,
   profile: ROUTE_PATHS.PROFILE,
   notifications: ROUTE_PATHS.NOTIFICATIONS,
+  account: ROUTE_PATHS.ACCOUNT,
   settings: ROUTE_PATHS.SETTINGS,
   orders: ROUTE_PATHS.ORDERS,
   wallet: ROUTE_PATHS.WALLET,
@@ -47,6 +48,7 @@ export function resolveTabFromPath(pathname: string): PortalTab {
   if (pathname.startsWith('/portal/wallet')) return 'wallet';
   if (pathname.startsWith('/portal/messages')) return 'messages';
   if (pathname.startsWith('/portal/guide')) return 'guide';
+  if (pathname.startsWith('/account')) return 'account';
   if (pathname.startsWith('/settings')) return 'settings';
   return 'feed';
 }

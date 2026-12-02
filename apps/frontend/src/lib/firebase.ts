@@ -24,11 +24,11 @@ import {
 import {
   getFirestore,
   initializeFirestore,
+  setLogLevel,
   doc,
   setDoc,
   updateDoc,
   getDoc,
-  getDocFromServer,
   serverTimestamp
 } from 'firebase/firestore';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -104,6 +104,7 @@ const targetDatabaseId =
 function createFirestoreClient() {
   if (typeof window !== 'undefined') {
     try {
+      setLogLevel('error');
       return initializeFirestore(
         app,
         {
@@ -174,18 +175,7 @@ let connectionValidated = false;
 
 export const validateFirestoreConnection = async (): Promise<void> => {
   if (connectionValidated || !isFirebaseConfigured()) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   connectionValidated = true;
-  try {
-    await Promise.race([
-      getDocFromServer(doc(db, 'test', 'connection')),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))
-    ]);
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firestore client is offline; operating with local fallback.');
-    }
-  }
 };
 
 export const signInWithGoogle = async (): Promise<FirebaseUser | null> => {

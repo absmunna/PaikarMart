@@ -31,6 +31,13 @@ import rfqRouter from './modules/rfq/rfqRoutes.js';
 import identityRouter from './modules/identity/identityRoutes.js';
 import storageRouter from './modules/storage/storageRoutes.js';
 import { socialRouter } from './modules/social/socialRoutes.js';
+import { contentTypeRouter } from './modules/content-types/contentTypeRoutes.js';
+import { contentRouter } from './modules/content/contentRoutes.js';
+import { demandRouter } from './modules/content-demand/demandRoutes.js';
+import { youtubeRouter } from './modules/youtube/youtubeRoutes.js';
+import { composerAiRouter } from './modules/composer-ai/composerAiRoutes.js';
+import { contentJobRouter } from './modules/content-jobs/jobRoutes.js';
+import { startContentLifecycleScheduler } from './modules/content-jobs/lifecycleJobService.js';
 import { resolveFirebaseProjectId } from './middleware/requireFirebaseAuth.js';
 import { aiRateLimiter, authRateLimiter, generalRateLimiter } from './middleware/rateLimit.js';
 import { sanitizeApiInputs } from './middleware/sanitize.js';
@@ -43,7 +50,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = backendEnv.port;
+const portArgIndex = process.argv.indexOf('--port');
+const cliPort = portArgIndex !== -1 ? Number(process.argv[portArgIndex + 1]) : Number.NaN;
+const PORT = Number.isFinite(cliPort) && cliPort > 0 ? cliPort : backendEnv.port;
 
 // Trust first proxy hop (Render / Cloud Run reverse proxy) for accurate rate-limiting IP resolution
 app.set('trust proxy', 1);
@@ -58,23 +67,35 @@ const canonicalFrontendOrigins = new Set([
   'https://paikarmart-web.vercel.app',
 ]);
 
-app.use((req, res, next) => {
-  const reqHost = req.get('host');
+function resolveRequestHosts(req: Request): string[] {
+  const rawForwardedHost = req.get('x-forwarded-host') || '';
+  const firstForwardedHost = rawForwardedHost.split(',')[0]?.trim().toLowerCase() || '';
+  const directHost = (req.get('host') || '').trim().toLowerCase();
+  const hostname = (req.hostname || '').trim().toLowerCase();
+  return Array.from(new Set([firstForwardedHost, directHost, hostname].filter(Boolean)));
+}
+
+function isAllowedApiOrigin(origin: string | undefined, req: Request): boolean {
+  if (!origin) return true;
+
+  const hosts = resolveRequestHosts(req);
+  const isSameHost = hosts.some(
+    (h) => origin.toLowerCase() === `https://${h}` || origin.toLowerCase() === `http://${h}`
+  );
+  if (isSameHost) return true;
+
+  if (!backendEnv.isProduction) {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+    if (/^https:\/\/(ais-dev|ais-pre)-[a-z0-9-]+\.[a-z0-9.-]+\.run\.app$/i.test(origin)) return true;
+  }
+
+  return canonicalFrontendOrigins.has(origin) || configuredOrigins.has(origin);
+}
+
+app.use('/api', (req, res, next) => {
   const corsMiddleware = cors({
     origin: (origin, callback) => {
-      const isLocalDevelopment = Boolean(origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
-      const isSameHost = Boolean(
-        origin &&
-          reqHost &&
-          (origin === `https://${reqHost}` || origin === `http://${reqHost}`)
-      );
-      if (
-        !origin ||
-        isLocalDevelopment ||
-        isSameHost ||
-        canonicalFrontendOrigins.has(origin) ||
-        configuredOrigins.has(origin)
-      ) {
+      if (isAllowedApiOrigin(origin, req)) {
         callback(null, true);
         return;
       }
@@ -84,6 +105,7 @@ app.use((req, res, next) => {
     allowedHeaders: [
       'Content-Type',
       'Authorization',
+      'X-Requested-With',
       'X-Idempotency-Key',
       'X-Courier-Signature',
       'X-Payment-Signature',
@@ -140,6 +162,7 @@ app.use('/api/identity', identityRouter);
 app.use('/api/storage', storageRouter);
 
 // Versioned /api/v1/* aliases for SPA and external API clients
+app.use('/api/v1/ai/connect', aiRateLimiter, aiConnectRouter);
 app.use('/api/v1/ai', aiRateLimiter, aiRouter);
 app.use('/api/v1/messages', messagingRouter);
 app.use('/api/v1/wholesale', wholesaleRouter);
@@ -163,6 +186,18 @@ app.use('/api/feed', socialRouter);
 app.use('/api/social', socialRouter);
 app.use('/api/v1/feed', socialRouter);
 app.use('/api/v1/social', socialRouter);
+app.use('/api/content-types', contentTypeRouter);
+app.use('/api/v1/content-types', contentTypeRouter);
+app.use('/api/content', contentRouter);
+app.use('/api/v1/content', contentRouter);
+app.use('/api/demands', demandRouter);
+app.use('/api/v1/demands', demandRouter);
+app.use('/api/youtube', youtubeRouter);
+app.use('/api/v1/youtube', youtubeRouter);
+app.use('/api/composer-ai', aiRateLimiter, composerAiRouter);
+app.use('/api/v1/composer-ai', aiRateLimiter, composerAiRouter);
+app.use('/api/jobs/content-lifecycle', contentJobRouter);
+app.use('/api/v1/jobs/content-lifecycle', contentJobRouter);
 
 const handleHealthCheck = async (_req: Request, res: Response) => {
   const dbStatus = await checkDatabaseConnection();
@@ -196,9 +231,12 @@ async function startServer() {
   for (const w of bootWarnings) {
     logger.info(`[config] ${w}`, { module: 'server' });
   }
+  startContentLifecycleScheduler(60_000);
 
   if (process.env.NODE_ENV === 'production') {
     const distCandidates = [
+      path.resolve(__dirname, 'dist'),
+      path.resolve(process.cwd(), 'dist'),
       path.resolve(__dirname, 'apps/frontend/dist'),
       path.resolve(__dirname, '../frontend/dist'),
       path.resolve(process.cwd(), 'apps/frontend/dist'),
@@ -230,6 +268,7 @@ async function startServer() {
         middlewareMode: true,
         host: '0.0.0.0',
         port: 3000,
+        allowedHosts: true,
         hmr: false,
         ws: false,
         watch: null,

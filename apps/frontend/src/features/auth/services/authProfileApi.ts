@@ -1,7 +1,16 @@
 import { SavedAddress } from '@/types';
 import { API_BASE, apiRequest, getAuthHeaders } from '@/shared/services/apiClient';
 
-export async function syncAuthenticatedProfile(payload: { name: string; handle?: string; avatar?: string; location?: string; phone?: string }): Promise<unknown | null> {
+export async function syncAuthenticatedProfile(payload: {
+  name: string;
+  handle?: string;
+  avatar?: string;
+  location?: string;
+  phone?: string;
+  profession?: string | null;
+  education?: string | null;
+  skills?: string[];
+}): Promise<unknown | null> {
   try {
     const data = await apiRequest<{ profile?: unknown }>('/api/auth/profile', {
       method: 'PUT',

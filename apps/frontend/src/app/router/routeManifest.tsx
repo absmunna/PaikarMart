@@ -99,6 +99,9 @@ const ProductDetailsLanding = lazyWithRetry(() => import('@/portals/marketplaces
 const SettingsPortal = lazyWithRetry(() =>
   import('@/portals/utilities/settings-center').then((m) => ({ default: m.SettingsPortal }))
 );
+const MyAccountSettingsPage = lazyWithRetry(() =>
+  import('@/portals/utilities/settings-center').then((m) => ({ default: m.MyAccountSettingsPage }))
+);
 const MessagesPortal = lazyWithRetry(() => import('@/portals/community/messages').then((m) => ({ default: m.MessagesPortal })));
 const DemandBoardPortal = lazyWithRetry(() =>
   import('@/portals/shared/demand-board').then((m) => ({ default: m.DemandBoardPortal }))
@@ -130,6 +133,7 @@ export interface AppRouteManifestProps {
   orders: Order[];
   bookings: ServiceBooking[];
   notifications: AppNotification[];
+  unreadNotificationsCount?: number;
   searchQuery: string;
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
   appliedPromoCode: string;
@@ -157,6 +161,9 @@ export interface AppRouteManifestProps {
     aiSafetyVerified?: boolean,
     aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged'
   ) => void;
+  onUniversalContentCreated?: (created: unknown) => void;
+  onContentLifecycleChanged?: (contentId: string, newStatus: string) => void;
+  onContentUpdated?: (updatedItem: unknown) => void;
   onReactToPost: (postId: string, reaction: ReactionType) => void;
   onAddComment: (postId: string, commentText: string) => void;
   onToggleSavedPost: (postId: string) => void;
@@ -192,6 +199,7 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
   orders,
   bookings,
   notifications,
+  unreadNotificationsCount = 0,
   searchQuery,
   setSearchQuery,
   appliedPromoCode,
@@ -211,6 +219,9 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
   onOpenVendorModal,
   onOpenSettingsPortal,
   onCreatePost,
+  onUniversalContentCreated,
+  onContentLifecycleChanged,
+  onContentUpdated,
   onReactToPost,
   onAddComment,
   onToggleSavedPost,
@@ -266,6 +277,9 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
               commerceItems={commerceItems}
               isLoading={isFeedLoading}
               onCreatePost={onCreatePost}
+              onUniversalContentCreated={onUniversalContentCreated}
+              onContentLifecycleChanged={onContentLifecycleChanged}
+              onContentUpdated={onContentUpdated}
               onReactToPost={onReactToPost}
               onAddComment={onAddComment}
               onToggleSavedPost={onToggleSavedPost}
@@ -383,6 +397,7 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
               commerceItems={commerceItems}
               isLoading={isFeedLoading}
               onCreatePost={onCreatePost}
+              onUniversalContentCreated={onUniversalContentCreated}
               onReactToPost={onReactToPost}
               onAddComment={onAddComment}
               onToggleSavedPost={onToggleSavedPost}
@@ -514,6 +529,8 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
                 onToggleSavedPost={onToggleSavedPost}
                 onAddToCart={onAddToCart}
                 commerceItems={commerceItems}
+                onContentLifecycleChanged={onContentLifecycleChanged}
+                onContentUpdated={onContentUpdated}
               />
             </AuthGuard>
           }
@@ -594,6 +611,44 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
         />
 
         <Route
+          path={ROUTE_PATHS.ACCOUNT}
+          element={
+            <AuthGuard
+              onOpenAuthModal={onOpenAuthModal}
+              fallback={<HubDirectorySkeleton />}
+            >
+              <MyAccountSettingsPage
+                currentUser={currentUser}
+                onUpdateUser={setCurrentUser}
+                onSelectTab={setCurrentTab}
+                onOpenNotifications={onOpenNotifications}
+                onOpenSettingsPortal={onOpenSettingsPortal}
+                unreadNotificationsCount={unreadNotificationsCount}
+              />
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path={`${ROUTE_PATHS.ACCOUNT}/:section`}
+          element={
+            <AuthGuard
+              onOpenAuthModal={onOpenAuthModal}
+              fallback={<HubDirectorySkeleton />}
+            >
+              <MyAccountSettingsPage
+                currentUser={currentUser}
+                onUpdateUser={setCurrentUser}
+                onSelectTab={setCurrentTab}
+                onOpenNotifications={onOpenNotifications}
+                onOpenSettingsPortal={onOpenSettingsPortal}
+                unreadNotificationsCount={unreadNotificationsCount}
+              />
+            </AuthGuard>
+          }
+        />
+
+        <Route
           path={ROUTE_PATHS.SETTINGS}
           element={
             <AuthGuard
@@ -641,6 +696,9 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
               onAddToCart={onAddToCart}
               onBuyNow={onBuyNow}
               onSelectTab={setCurrentTab}
+              posts={posts}
+              savedPostIds={savedPostIds}
+              onToggleSavedPost={onToggleSavedPost}
             />
           }
         />

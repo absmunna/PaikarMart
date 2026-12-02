@@ -469,24 +469,25 @@ export async function generateAiImage(prompt: string, aspectRatio: string = '1:1
 export async function generateAiVideo(prompt: string, aspectRatio: '16:9' | '9:16' = '16:9') {
   try {
     if (process.env.GEMINI_API_KEY) {
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model: 'gemini-omni-1.2-flash',
-        contents: prompt,
-        config: {
-          videoConfig: {
-            aspectRatio,
-            durationSeconds: 5
-          }
-        }
-      });
+        input: prompt,
+        background: false,
+        store: false,
+        stream: false,
+        response_format: {
+          type: 'video',
+          aspect_ratio: aspectRatio,
+          duration: '5s',
+          resolution: '720p',
+        },
+      }, { timeout: 300000 });
 
-      const candidate = response.candidates?.[0];
-      const part = candidate?.content?.parts?.[0];
-      if (part && (part as any).inlineData) {
-        const mime = (part as any).inlineData.mimeType || 'video/mp4';
-        const data = (part as any).inlineData.data;
+      const videoPart = interaction.output_video;
+      if (videoPart && videoPart.data) {
+        const mime = videoPart.mime_type || 'video/mp4';
         return {
-          videoUrl: `data:${mime};base64,${data}`
+          videoUrl: `data:${mime};base64,${videoPart.data}`
         };
       }
     }

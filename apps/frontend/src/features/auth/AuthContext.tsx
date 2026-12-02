@@ -210,6 +210,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       trustLevel: profile.trust_level ?? 1,
       location: profile.location || 'Dhaka, Bangladesh',
       phone: profile.phone || user.phoneNumber || undefined,
+      profession: profile.profession || undefined,
+      education: profile.education || undefined,
+      skills: Array.isArray(profile.skills) && profile.skills.length > 0 ? profile.skills : undefined,
       balance: typeof profile.wallet_balance === 'number' ? profile.wallet_balance : 0,
       rewardPoints: typeof profile.reward_points === 'number' ? profile.reward_points : 0,
     };

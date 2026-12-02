@@ -180,6 +180,9 @@ function AppInner() {
     isFeedLoading,
     refreshServerPosts,
     handleCreatePost,
+    handleUniversalContentCreated,
+    handleContentLifecycleChanged,
+    handleContentUpdated,
     handleReactToPost,
     handleAddComment,
     handleToggleSavedPost,
@@ -494,6 +497,15 @@ function AppInner() {
             onOpenSuperAdminModal={() => setIsSuperAdminModalOpen(true)}
             onOpenLocationModal={() => setIsLocationModalOpen(true)}
             onOpenAuthModal={handleOpenAuthModal}
+            cartCount={cartCount}
+            ordersCount={orders.length}
+            savedPostsCount={savedPostIds.length}
+            unreadNotificationsCount={unreadNotificationsCount}
+            commerceItems={commerceItems}
+            posts={posts}
+            onOpenCart={() => setIsCartOpen(true)}
+            onOpenWallet={() => navigate(ROUTE_PATHS.WALLET)}
+            onOpenNotifications={() => setIsNotificationsOpen(true)}
             onQuickFilter={(query, targetTab) => {
               if (targetTab) setCurrentTab(targetTab);
               if (query) setSearchQuery(query);
@@ -589,6 +601,7 @@ function AppInner() {
             orders={orders}
             bookings={bookings}
             notifications={notifications}
+            unreadNotificationsCount={unreadNotificationsCount}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             appliedPromoCode={appliedPromoCode}
@@ -608,6 +621,9 @@ function AppInner() {
             onOpenVendorModal={handleOpenVendorOnboarding}
             onOpenSettingsPortal={handleOpenSettingsPortal}
             onCreatePost={handleCreatePost}
+            onUniversalContentCreated={handleUniversalContentCreated}
+            onContentLifecycleChanged={handleContentLifecycleChanged}
+            onContentUpdated={handleContentUpdated}
             onReactToPost={handleReactToPost}
             onAddComment={handleAddComment}
             onToggleSavedPost={handleToggleSavedPost}
@@ -708,6 +724,7 @@ function AppInner() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         currentUser={currentUser}
+        currentTab={currentTab}
         onSelectTab={setCurrentTab}
         onOpenVendorModal={handleOpenVendorOnboarding}
         onOpenSellerInventory={() => navigate(ROUTE_PATHS.SELLER_INVENTORY)}
@@ -716,6 +733,15 @@ function AppInner() {
         onOpenSuperAdminModal={() => setIsSuperAdminModalOpen(true)}
         onOpenLocationModal={() => setIsLocationModalOpen(true)}
         onOpenAuthModal={handleOpenAuthModal}
+        cartCount={cartCount}
+        ordersCount={orders.length}
+        savedPostsCount={savedPostIds.length}
+        unreadNotificationsCount={unreadNotificationsCount}
+        commerceItems={commerceItems}
+        posts={posts}
+        onOpenCart={() => setIsCartOpen(true)}
+        onOpenWallet={() => navigate(ROUTE_PATHS.WALLET)}
+        onOpenNotifications={() => setIsNotificationsOpen(true)}
         onQuickFilter={(query, targetTab) => {
           if (targetTab) setCurrentTab(targetTab);
           if (query) setSearchQuery(query);

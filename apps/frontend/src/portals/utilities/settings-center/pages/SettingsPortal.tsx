@@ -32,6 +32,7 @@ import { PortalTab, SettingsSectionId, User } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { LocationPreferences } from '@/portals/utilities/settings-center/components/LocationPreferences';
+import { AiConnectionsComponent } from '@/portals/utilities/settings-center/components/AiConnectionsComponent';
 import { DEFAULT_AVATAR_URL, safeMediaSrc } from '@/shared/utils';
 
 // User Account Pages
@@ -40,9 +41,9 @@ import {
   SecuritySettingsPage,
   SavedAddressesPage,
   PaymentMethodsPage,
-  NotificationPreferencesPage,
-  AiConnectSettingsPage
+  NotificationPreferencesPage
 } from '@/portals/utilities/user-profile/components/account';
+
 
 // Vendor Merchant Pages
 import {
@@ -177,8 +178,8 @@ export const SettingsPortal: React.FC<SettingsPortalProps> = ({
         },
         {
           id: 'ai_connect',
-          label: isBn ? 'AI কানেকশন ও BYOK হাব' : 'AI Connect & BYOK Hub',
-          desc: isBn ? 'Gemini ও OpenAI কী সংযোগ, ফ্রি কোটা ও লিমিটেশন' : 'Connect Gemini/OpenAI keys, quotas & limits',
+          label: isBn ? 'AI কানেকশন ও পারমিশন' : 'AI Connections & Permissions',
+          desc: isBn ? 'Gemini, OpenAI, Claude কী সংযোগ ও পোর্টালভিত্তিক নিয়ন্ত্রণ' : 'Connect Gemini, OpenAI, Claude keys & portal permissions',
           icon: Sparkles,
           badge: 'BYOK',
           accentColor: 'text-indigo-500 bg-indigo-500/10 dark:bg-indigo-500/20',
@@ -288,7 +289,7 @@ export const SettingsPortal: React.FC<SettingsPortalProps> = ({
       </div>
 
       {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
           
           {/* =======================
@@ -732,7 +733,7 @@ export const SettingsPortal: React.FC<SettingsPortalProps> = ({
               )}
 
               {activeSection === 'ai_connect' && (
-                <AiConnectSettingsPage />
+                <AiConnectionsComponent />
               )}
 
               {/* VENDOR MERCHANT PAGES */}

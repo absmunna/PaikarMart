@@ -36,6 +36,7 @@ interface CommunityMixedFeedProps {
   onAddToCart: (item: CommerceItem) => void;
   onDeductBalance: (amount: number) => boolean;
   onSelectTab: (tab: PortalTab) => void;
+  onUniversalContentCreated?: (created: unknown) => void;
 }
 
 export const CommunityMixedFeed: React.FC<CommunityMixedFeedProps> = ({
@@ -51,6 +52,7 @@ export const CommunityMixedFeed: React.FC<CommunityMixedFeedProps> = ({
   onAddToCart,
   onDeductBalance,
   onSelectTab,
+  onUniversalContentCreated,
 }) => {
   const { language } = useLanguage();
   const isBn = language === 'bn';
@@ -188,6 +190,7 @@ export const CommunityMixedFeed: React.FC<CommunityMixedFeedProps> = ({
             commerceItems={commerceItems}
             isLoading={isLoading}
             onCreatePost={onCreatePost}
+            onUniversalContentCreated={onUniversalContentCreated}
             onReactToPost={onReactToPost}
             onAddComment={onAddComment}
             onToggleSavedPost={onToggleSavedPost}

@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
-import { User, Mail, Phone, MapPin, AtSign, Check, Sparkles, GraduationCap, Briefcase, Award, ShieldCheck, Store, Video, Wrench, Loader2 } from 'lucide-react';
+import { User, Mail, Phone, MapPin, AtSign, Check, Sparkles, GraduationCap, Briefcase, Award, ShieldCheck, Store, Video, Wrench, Loader2, Camera } from 'lucide-react';
 import { User as UserType } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { CURRENT_USER } from '@/data/mockData';
-import { promoteToCreatorApi, syncAuthenticatedProfile, updateFirebaseIdentityProfile, useAuth } from '@/features/auth';
+import {
+  promoteToCreatorApi,
+  syncAuthenticatedProfile,
+  updateFirebaseIdentityProfile,
+  uploadProfileAvatarAsset,
+  useAuth,
+} from '@/features/auth';
 import { DEFAULT_AVATAR_URL, safeMediaSrc } from '@/shared/utils';
 import { PersonalVerificationModal } from '../PersonalVerificationModal';
 
@@ -38,6 +44,7 @@ export const PersonalProfilePage: React.FC<PersonalProfilePageProps> = ({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [promotingRole, setPromotingRole] = useState<'creator' | null>(null);
   const [roleFeedback, setRoleFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -53,12 +60,75 @@ export const PersonalProfilePage: React.FC<PersonalProfilePageProps> = ({
     }
   }, [currentUser.id, currentUser.name, currentUser.handle, currentUser.phone, currentUser.location, currentUser.profession, currentUser.education, currentUser.skills, isSaving]);
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!firebaseUser) {
+      setSaveError(language === 'bn' ? 'ছবি আপলোড করতে আগে সাইন-ইন করুন।' : 'Please sign in to upload a profile photo.');
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    setSaveError(null);
+    try {
+      const uploadedUrl = await uploadProfileAvatarAsset(file, currentUser.id);
+      if (!uploadedUrl) {
+        setSaveError(
+          language === 'bn'
+            ? 'স্টোরেজ সার্ভিস কনফিগার করা নেই; ছবি আপলোড করা যায়নি।'
+            : 'Media storage is not configured on this environment yet.'
+        );
+        return;
+      }
+      await syncAuthenticatedProfile({
+        name,
+        handle,
+        avatar: uploadedUrl,
+        location,
+        phone,
+      });
+      await updateFirebaseIdentityProfile({
+        name,
+        handle,
+        role: currentUser.role,
+        avatar: uploadedUrl,
+        location,
+      });
+      onUpdateUser({
+        ...currentUser,
+        avatar: uploadedUrl,
+      });
+      await refetchProfile().catch(() => {});
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 2500);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to upload profile photo.');
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
     setSaveError(null);
+    const parsedSkills = skillsInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+
     try {
-      await syncAuthenticatedProfile({ name, handle, location, phone });
+      await syncAuthenticatedProfile({
+        name,
+        handle,
+        location,
+        phone,
+        profession: profession.trim() || null,
+        education: education.trim() || null,
+        skills: parsedSkills,
+      });
       if (firebaseUser) {
         await updateFirebaseIdentityProfile({
           name,
@@ -74,10 +144,6 @@ export const PersonalProfilePage: React.FC<PersonalProfilePageProps> = ({
       setIsSaving(false);
       return;
     }
-    const parsedSkills = skillsInput
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
 
     onUpdateUser({
       ...currentUser,
@@ -198,24 +264,46 @@ export const PersonalProfilePage: React.FC<PersonalProfilePageProps> = ({
       {saveError && <div role="alert" className="p-3.5 rounded-2xl bg-[var(--pm-danger-soft)] border border-[var(--pm-danger)]/30 text-[var(--pm-danger)] text-xs font-bold">{saveError}</div>}
 
       {/* Avatar & Cover Photo Preview */}
-      <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-[var(--pm-surface)] border border-[var(--pm-border)] flex items-center gap-3 sm:gap-5">
-        <div className="relative group">
-          <img
-            src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
-            alt={currentUser.name}
-            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-2 sm:ring-4 ring-[var(--pm-card)]"
-          />
+      <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-[var(--pm-surface)] border border-[var(--pm-border)] flex flex-wrap items-center justify-between gap-3 sm:gap-5">
+        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+          <div className="relative group shrink-0">
+            <img
+              src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
+              alt={currentUser.name}
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-2 sm:ring-4 ring-[var(--pm-card)]"
+            />
+          </div>
+
+          <div className="min-w-0 text-left space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="text-base font-bold text-[var(--pm-text)] truncate">{name}</h4>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]">
+                {currentUser.isVendor ? (isBn ? 'ভেন্ডর' : 'Verified Vendor') : (isBn ? 'সদস্য' : 'Member')}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--pm-muted)] truncate">{handle}</p>
+          </div>
         </div>
 
-        <div className="min-w-0 text-left space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-base font-bold text-[var(--pm-text)] truncate">{name}</h4>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]">
-              {currentUser.isVendor ? (isBn ? 'ভেন্ডর' : 'Verified Vendor') : (isBn ? 'সদস্য' : 'Member')}
-            </span>
-          </div>
-          <p className="text-xs text-[var(--pm-muted)] truncate">{handle}</p>
-        </div>
+        <label className="min-h-11 px-3.5 py-2 rounded-xl border border-[var(--pm-border)] bg-[var(--pm-card)] hover:bg-[var(--pm-card-hover)] text-xs font-semibold text-[var(--pm-text)] inline-flex items-center gap-2 cursor-pointer shrink-0 transition-colors">
+          {isUploadingAvatar ? (
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--pm-accent)]" />
+          ) : (
+            <Camera className="w-4 h-4 text-[var(--pm-accent)]" />
+          )}
+          <span>
+            {isUploadingAvatar
+              ? isBn ? 'আপলোড হচ্ছে...' : 'Uploading...'
+              : isBn ? 'ছবি পরিবর্তন' : 'Change Photo'}
+          </span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={isUploadingAvatar}
+            onChange={(e) => void handleAvatarUpload(e)}
+            className="sr-only"
+          />
+        </label>
       </div>
 
       {/* Main Profile Form */}
@@ -468,6 +556,11 @@ export const PersonalProfilePage: React.FC<PersonalProfilePageProps> = ({
             rows={3}
             className="w-full min-h-24 px-3.5 py-2.5 rounded-xl bg-[var(--pm-input)] border border-[var(--pm-border)] text-sm font-medium text-[var(--pm-text)] focus:outline-hidden focus:border-[var(--pm-accent)] focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)]/30"
           />
+          <p className="text-[11px] text-[var(--pm-muted)]">
+            {isBn
+              ? 'নাম, হ্যান্ডেল, ফোন, এলাকা, পেশা, শিক্ষা ও দক্ষতা সার্ভারে সংরক্ষিত হয়। জন্মতারিখ, লিঙ্গ ও সার্ভার বায়ো ফিল্ড শীঘ্রই আসছে।'
+              : 'Name, handle, phone, location, profession, education & skills persist to the server. Date of birth, gender, and server-side bio sync are coming soon.'}
+          </p>
         </div>
 
         <div className="pt-2 flex justify-end">

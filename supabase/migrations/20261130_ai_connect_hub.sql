@@ -79,10 +79,31 @@ CREATE TABLE IF NOT EXISTS ai_audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS ai_portal_permissions (
+  user_id TEXT NOT NULL,
+  portal_id TEXT NOT NULL,
+  allowed BOOLEAN NOT NULL DEFAULT true,
+  preferred_provider TEXT NOT NULL DEFAULT 'auto' CHECK (preferred_provider IN ('auto', 'gemini', 'openai', 'anthropic')),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, portal_id)
+);
+
+ALTER TABLE ai_provider_connections
+  ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'personal' CHECK (scope IN ('personal', 'business'));
+
+-- Seed supported AI providers
+INSERT INTO ai_providers (id, name, provider_type, is_active)
+VALUES
+  ('gemini', 'Google Gemini', 'byok', true),
+  ('openai', 'OpenAI ChatGPT', 'byok', true),
+  ('anthropic', 'Anthropic Claude', 'byok', true)
+ON CONFLICT (id) DO NOTHING;
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_ai_connections_owner ON ai_provider_connections(owner_type, owner_id);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage_ledger(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_ai_audit_user ON ai_audit_logs(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_portal_perms_user ON ai_portal_permissions(user_id);
 
 -- Enable RLS
 ALTER TABLE ai_providers ENABLE ROW LEVEL SECURITY;
@@ -92,6 +113,7 @@ ALTER TABLE ai_connection_secrets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_usage_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_budget_policies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_portal_permissions ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
 CREATE POLICY "Public read active ai providers" ON ai_providers FOR SELECT USING (true);
@@ -111,3 +133,7 @@ CREATE POLICY "Users manage own budget" ON ai_budget_policies
 
 CREATE POLICY "Users view own audit logs" ON ai_audit_logs
   FOR SELECT USING (user_id = current_setting('request.jwt.claim.sub', true));
+
+CREATE POLICY "Users manage own portal permissions" ON ai_portal_permissions
+  FOR ALL USING (user_id = current_setting('request.jwt.claim.sub', true));
+

@@ -17,6 +17,7 @@ interface StoriesTrayProps {
   seenStoryIds?: string[];
   onSelectStory?: (story: Story) => void;
   onCreateStory?: () => void;
+  onOpenComposer?: (initialType?: 'story' | 'regular') => void;
 }
 
 export const StoriesTray: React.FC<StoriesTrayProps> = ({
@@ -25,21 +26,30 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
   seenStoryIds = [],
   onSelectStory,
   onCreateStory,
+  onOpenComposer,
 }) => {
   const { language } = useLanguage();
   const isBn = language === 'bn';
 
+  const handleCreateClick = () => {
+    if (onOpenComposer) {
+      onOpenComposer('story');
+    } else if (onCreateStory) {
+      onCreateStory();
+    }
+  };
+
   return (
     <div
       className="w-full overflow-x-auto no-scrollbar py-1"
-      aria-label={isBn ? 'সাম্প্রতিক স্টোরি' : 'Recent stories'}
+      aria-label={isBn ? 'সাম্প্রতিক স্টোরি ও পোস্ট' : 'Recent stories & posts'}
     >
       <div className="flex min-w-max items-center gap-2.5 px-0.5">
-        {/* Create Story Card */}
+        {/* Unified Create Story or Post Card */}
         <button
           type="button"
-          onClick={onCreateStory}
-          aria-label={isBn ? 'নতুন স্টোরি তৈরি করুন' : 'Create a new story'}
+          onClick={handleCreateClick}
+          aria-label={isBn ? 'নতুন পোস্ট বা স্টোরি তৈরি করুন' : 'Create a new post or story'}
           className="relative flex h-36 w-24 shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-[0_6px_18px_rgba(0,0,0,0.06)] group sm:h-48 sm:w-32 pm-touch active:scale-[0.98] transition-transform text-left"
         >
           <div className="h-24 sm:h-32 w-full overflow-hidden bg-[var(--pm-surface)]">
@@ -53,12 +63,12 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
           </div>
-          <div className="relative h-12 bg-[var(--pm-card)] flex flex-col items-center justify-end pb-1.5 px-1">
+          <div className="relative h-12 bg-[var(--pm-card)] flex flex-col items-center justify-end pb-1 px-1">
             <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center ring-4 ring-[var(--pm-card)] shadow-[0_6px_16px_rgba(49,92,255,0.35)] group-hover:brightness-110 transition-all">
               <Plus className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-bold text-[var(--pm-text)] truncate w-full text-center">
-              {isBn ? 'স্টোরি তৈরি' : 'Create story'}
+            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--pm-text)] truncate w-full text-center">
+              {isBn ? 'তৈরি করুন +' : 'Create +'}
             </span>
           </div>
         </button>

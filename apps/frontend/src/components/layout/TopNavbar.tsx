@@ -25,6 +25,10 @@ import { AiAssistantDrawer } from '@/features/ai';
 import { MegaSearch, SearchScope } from '@/components/shared/MegaSearch';
 import { Button } from '@/components/shared/Button';
 import { ROUTE_PATHS } from '@/shared/constants/routes';
+import {
+  getAccountSectionMeta,
+  resolveAccountSection,
+} from '@/portals/utilities/settings-center/accountSectionRouting';
 
 const SEARCH_HISTORY_STORAGE_KEY = 'paikarmart_search_history_v1';
 const DEFAULT_TRENDING_SEARCHES = [
@@ -89,7 +93,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const { t, language } = useLanguage();
   const isBn = language === 'bn';
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { 
     firebaseUser, 
     activeProfileMode, 
@@ -382,8 +386,26 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const isProductDetailsRoute = Boolean(
     matchPath({ path: ROUTE_PATHS.PRODUCT_DETAILS, end: true }, pathname)
   );
+  const accountPathMatch = matchPath(
+    { path: `${ROUTE_PATHS.ACCOUNT}/:section`, end: true },
+    pathname
+  );
+  const isAccountRoute = Boolean(
+    matchPath({ path: ROUTE_PATHS.ACCOUNT, end: true }, pathname) || accountPathMatch
+  );
+  const activeAccountSection = isAccountRoute
+    ? resolveAccountSection(
+        new URLSearchParams(search).get('section'),
+        accountPathMatch?.params.section
+      )
+    : 'overview';
 
   const handleMobileBack = () => {
+    if (isAccountRoute && activeAccountSection !== 'overview') {
+      navigate(ROUTE_PATHS.ACCOUNT);
+      return;
+    }
+
     if (window.history.length > 1) {
       navigate(-1);
       return;
@@ -409,6 +431,24 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         title: product?.title || (isBn ? 'পণ্যের বিবরণ' : 'Product details'),
         subtitle: product?.category || (isBn ? 'পণ্যের তথ্য' : 'Product information'),
         action: 'cart' as const,
+      };
+    }
+
+    if (isAccountRoute) {
+      if (activeAccountSection !== 'overview') {
+        const sectionMeta = getAccountSectionMeta(activeAccountSection, isBn);
+        return {
+          mode: 'detail' as const,
+          title: sectionMeta.label,
+          subtitle: isBn ? 'আমার অ্যাকাউন্ট সেটিংস' : 'My Account Settings',
+          action: 'notifications' as const,
+        };
+      }
+      return {
+        mode: 'detail' as const,
+        title: isBn ? 'আমার অ্যাকাউন্ট সেটিংস' : 'My Account Settings',
+        subtitle: isBn ? 'নিরাপত্তা, প্রাইভেসি ও পছন্দ' : 'Security, privacy & preferences',
+        action: 'notifications' as const,
       };
     }
 
@@ -471,6 +511,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           title: isBn ? 'নোটিফিকেশন' : 'Notifications',
           subtitle: isBn ? 'অর্ডার ও সিস্টেম নোটিশ' : 'Order & system alerts',
           action: 'none' as const
+        };
+      case 'account':
+        return {
+          mode: 'detail' as const,
+          title: isBn ? 'আমার অ্যাকাউন্ট সেটিংস' : 'My Account Settings',
+          subtitle: isBn ? 'নিরাপত্তা, প্রাইভেসি ও পছন্দ' : 'Security, privacy & preferences',
+          action: 'notifications' as const
         };
       case 'settings':
         return {

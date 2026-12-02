@@ -25,6 +25,7 @@ import {
   Star,
 } from 'lucide-react';
 import { FeedPostCard } from '@/features/social';
+import { fetchMyContentApi } from '@/features/content-publishing';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ProfileHeader } from '@/portals/utilities/user-profile/components/ProfileHeader';
 
@@ -39,6 +40,8 @@ interface ProfilePortalProps {
   onToggleSavedPost: (postId: string) => void;
   onAddToCart: (item: any) => void;
   commerceItems: CommerceItem[];
+  onContentLifecycleChanged?: (contentId: string, newStatus: string) => void;
+  onContentUpdated?: (updatedItem: unknown) => void;
 }
 
 type ProfileTab = 'posts' | 'products' | 'about' | 'photos' | 'bookings' | 'analytics';
@@ -84,14 +87,41 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
   onToggleSavedPost,
   onAddToCart,
   commerceItems,
+  onContentLifecycleChanged,
+  onContentUpdated,
 }) => {
   const { language } = useLanguage();
   const isBn = language === 'bn';
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('posts');
   const [copiedProfile, setCopiedProfile] = useState(false);
+  const [postScope, setPostScope] = useState<'published' | 'managed'>('published');
+  const [managedContents, setManagedContents] = useState<SocialPost[]>([]);
+  const [loadingManaged, setLoadingManaged] = useState(false);
+
+  React.useEffect(() => {
+    if (postScope !== 'managed') return;
+    let active = true;
+    setLoadingManaged(true);
+    fetchMyContentApi()
+      .then((items) => {
+        if (active) setManagedContents(items);
+      })
+      .catch(() => {
+        if (active) setManagedContents([]);
+      })
+      .finally(() => {
+        if (active) setLoadingManaged(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [postScope]);
 
   const userPosts = posts.filter((p) => p.authorId === currentUser.id || p.authorName === currentUser.name);
+  const displayedPosts = postScope === 'managed'
+    ? managedContents.filter((item) => item.lifecycleStatus !== 'deleted')
+    : userPosts;
   const userPhotos = userPosts.filter((post) => Boolean(post.mediaUrl));
   const userProducts = commerceItems.filter(
     (item) =>
@@ -319,30 +349,109 @@ export const ProfilePortal: React.FC<ProfilePortalProps> = ({
           </aside>
 
           <section className="space-y-4">
-            <div className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] px-5 py-4 shadow-xs flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-[var(--pm-text)]">{isBn ? 'পোস্ট' : 'Posts'}</h2>
-              <span className="text-xs text-[var(--pm-muted)] font-mono tabular-nums">
-                {userPosts.length}
-              </span>
+            <div className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] px-5 py-4 shadow-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-[var(--pm-text)]">
+                  {postScope === 'managed'
+                    ? isBn ? 'ড্রাফট, নির্ধারিত ও আর্কাইভ' : 'Drafts, Scheduled & Archive'
+                    : isBn ? 'পোস্ট' : 'Posts'}
+                </h2>
+                <span className="text-xs text-[var(--pm-muted)] font-mono tabular-nums">
+                  {displayedPosts.length}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 rounded-full bg-[var(--pm-surface)] p-1 border border-[var(--pm-border)]">
+                <button
+                  type="button"
+                  onClick={() => setPostScope('published')}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    postScope === 'published'
+                      ? 'bg-[#315CFF] text-white shadow-xs'
+                      : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
+                  }`}
+                >
+                  {isBn ? 'প্রকাশিত' : 'Published'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPostScope('managed')}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    postScope === 'managed'
+                      ? 'bg-[#315CFF] text-white shadow-xs'
+                      : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
+                  }`}
+                >
+                  {isBn ? 'ড্রাফট ও আর্কাইভ' : 'Drafts & Archive'}
+                </button>
+              </div>
             </div>
-            {userPosts.length > 0 ? (
-              userPosts.map((post) => (
-                <FeedPostCard
-                  key={post.id}
-                  post={post}
-                  currentUser={currentUser}
-                  isSaved={savedPostIds.includes(post.id)}
-                  onReact={onReact}
-                  onAddComment={onAddComment}
-                  onToggleSave={onToggleSavedPost}
-                  onAddToCart={onAddToCart}
-                  commerceItems={commerceItems}
-                />
+            {loadingManaged && postScope === 'managed' ? (
+              <div className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-8 text-center text-xs text-[var(--pm-muted)]">
+                {isBn ? 'লোড হচ্ছে...' : 'Loading content records...'}
+              </div>
+            ) : displayedPosts.length > 0 ? (
+              displayedPosts.map((post) => (
+                <div key={post.id} className="space-y-1.5">
+                  {postScope === 'managed' && post.lifecycleStatus && (
+                    <div className="flex items-center justify-between px-3 text-[11px] font-bold text-[var(--pm-muted)]">
+                      <span className="uppercase tracking-wider">
+                        Status: {post.lifecycleStatus}
+                      </span>
+                      {post.scheduledAt && (
+                        <span>Scheduled: {new Date(post.scheduledAt).toLocaleString()}</span>
+                      )}
+                    </div>
+                  )}
+                  <FeedPostCard
+                    post={post}
+                    currentUser={currentUser}
+                    isSaved={savedPostIds.includes(post.id)}
+                    onReact={onReact}
+                    onAddComment={onAddComment}
+                    onToggleSave={onToggleSavedPost}
+                    onAddToCart={onAddToCart}
+                    commerceItems={commerceItems}
+                    onLifecycleChanged={(cid, newStatus) => {
+                      onContentLifecycleChanged?.(cid, newStatus);
+                      setManagedContents((prev) =>
+                        prev
+                          .map((item) =>
+                            item.id === cid || item.contentId === cid
+                              ? { ...item, lifecycleStatus: newStatus as SocialPost['lifecycleStatus'] }
+                              : item
+                          )
+                          .filter((item) => item.lifecycleStatus !== 'deleted')
+                      );
+                    }}
+                    onContentUpdated={(updatedRaw) => {
+                      onContentUpdated?.(updatedRaw);
+                      if (updatedRaw && typeof updatedRaw === 'object') {
+                        const updated = updatedRaw as SocialPost;
+                        const matchId = updated.contentId || updated.id;
+                        if (matchId) {
+                          setManagedContents((prev) =>
+                            prev.map((item) =>
+                              item.id === matchId || item.contentId === matchId
+                                ? { ...item, ...updated }
+                                : item
+                            )
+                          );
+                        }
+                      }
+                    }}
+                  />
+                </div>
               ))
             ) : (
               <div className="rounded-[24px] border border-[var(--pm-border)] bg-[var(--pm-card)] p-8 text-center">
                 <p className="text-sm text-[var(--pm-muted)]">
-                  {isBn ? 'আপনার শেয়ার করা পোস্ট এখানে দেখা যাবে।' : 'Posts you share will appear here.'}
+                  {postScope === 'managed'
+                    ? isBn
+                      ? 'আপনার কোনো ড্রাফট বা আর্কাইভ করা পোস্ট নেই।'
+                      : 'No drafts, scheduled items, or archived content yet.'
+                    : isBn
+                    ? 'আপনার শেয়ার করা পোস্ট এখানে দেখা যাবে।'
+                    : 'Posts you share will appear here.'}
                 </p>
                 <Link
                   to="/portal/social"

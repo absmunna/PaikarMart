@@ -19,7 +19,7 @@ import { notificationRouter } from '../modules/notifications/notificationRoutes.
 import identityRouter from '../modules/identity/identityRoutes.js';
 import { aiRouter } from '../modules/ai/aiRoutes.js';
 import rfqRouter from '../modules/rfq/rfqRoutes.js';
-import { authRouter } from '../modules/auth/authRoutes.js';
+import { authRouter, normalizeProfileProfessionalFields } from '../modules/auth/authRoutes.js';
 import { generatePmin, rankSellerOffersForBuyBox } from '../modules/catalog/catalogRoutes.js';
 import storageRouter from '../modules/storage/storageRoutes.js';
 
@@ -353,4 +353,50 @@ test('Step 4 & 5: storageRouter enforces authentication on /api/storage and /api
   } finally {
     await srv.close();
   }
+});
+
+test('PUT /api/auth/profile enforces Firebase auth and normalizeProfileProfessionalFields sanitizes inputs', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/auth', authRouter);
+
+  const srv = await startTestServer(app);
+  try {
+    const unauthPut = await fetch(`${srv.baseUrl}/api/auth/profile`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Test User', profession: 'Merchant' }),
+    });
+    assert.equal(unauthPut.status, 401);
+  } finally {
+    await srv.close();
+  }
+
+  // Partial updates do not mark omitted fields as present
+  const omitted = normalizeProfileProfessionalFields({ name: 'Only Name' });
+  assert.equal(omitted.hasProfession, false);
+  assert.equal(omitted.hasEducation, false);
+  assert.equal(omitted.hasSkills, false);
+  assert.equal(omitted.error, undefined);
+
+  // Valid profession, education, and skills array/string normalization + dedupe + truncation
+  const normalized = normalizeProfileProfessionalFields({
+    profession: '  Wholesale\nTrader  ',
+    education: 'University of Dhaka\t',
+    skills: [' Sourcing ', 'Sourcing', 'Logistics', '  '],
+  });
+  assert.equal(normalized.error, undefined);
+  assert.equal(normalized.hasProfession, true);
+  assert.equal(normalized.profession, 'Wholesale Trader');
+  assert.equal(normalized.hasEducation, true);
+  assert.equal(normalized.education, 'University of Dhaka');
+  assert.equal(normalized.hasSkills, true);
+  assert.deepEqual(normalized.skills, ['Sourcing', 'Logistics']);
+
+  // Type validation rejects non-string profession/education and non-array/non-string skills
+  const invalidProf = normalizeProfileProfessionalFields({ profession: { bad: true } });
+  assert.ok(invalidProf.error);
+
+  const invalidSkills = normalizeProfileProfessionalFields({ skills: 12345 });
+  assert.ok(invalidSkills.error);
 });

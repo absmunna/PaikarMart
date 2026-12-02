@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Bookmark,
   Check,
   Heart,
   Package,
@@ -12,14 +13,18 @@ import {
   Store,
   Trash2,
 } from 'lucide-react';
-import type { CommerceItem, PortalTab } from '@/types';
+import type { CommerceItem, PortalTab, SocialPost } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProductComparison, useWishlist } from '@/features/marketplace';
+import { DEFAULT_AVATAR_URL, safeMediaSrc } from '@/shared/utils';
 
 interface WishlistPortalProps {
   onAddToCart: (product: CommerceItem, quantity?: number, isWholesale?: boolean) => void;
   onBuyNow: (product: CommerceItem, quantity?: number, isWholesale?: boolean) => void;
   onSelectTab: (tab: PortalTab) => void;
+  posts?: SocialPost[];
+  savedPostIds?: string[];
+  onToggleSavedPost?: (postId: string) => void;
 }
 
 type WishlistFilter = 'all' | 'retail' | 'wholesale' | 'in_stock';
@@ -29,10 +34,18 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
   onAddToCart,
   onBuyNow,
   onSelectTab,
+  posts = [],
+  savedPostIds = [],
+  onToggleSavedPost,
 }) => {
   const { language } = useLanguage();
   const isBn = language === 'bn';
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeCollection: 'favourites' | 'saved' =
+    searchParams.get('tab') === 'saved' || searchParams.get('tab') === 'posts'
+      ? 'saved'
+      : 'favourites';
 
   const {
     wishlistEntries,
@@ -64,6 +77,20 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
       return b.addedAt.localeCompare(a.addedAt);
     });
   }, [wishlistEntries, filterMode, sortBy]);
+
+  const savedPosts = useMemo(() => {
+    if (!savedPostIds.length || !posts.length) return [];
+    const savedSet = new Set(savedPostIds);
+    return posts.filter((post) => savedSet.has(post.id));
+  }, [posts, savedPostIds]);
+
+  const setCollectionTab = (tab: 'favourites' | 'saved') => {
+    if (tab === 'saved') {
+      setSearchParams({ tab: 'saved' });
+    } else {
+      setSearchParams({});
+    }
+  };
 
   const totalEstimatedValue = useMemo(
     () =>
@@ -110,15 +137,27 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs text-[var(--pm-muted)]">
-              <span className="font-semibold text-rose-500 flex items-center gap-1">
-                <Heart className="w-3.5 h-3.5 fill-rose-500" />
-                {isBn ? 'সংরক্ষিত পণ্য' : 'Saved for Later'}
+              <span className={`font-semibold flex items-center gap-1 ${activeCollection === 'saved' ? 'text-[#315CFF]' : 'text-rose-500'}`}>
+                {activeCollection === 'saved' ? (
+                  <Bookmark className="w-3.5 h-3.5 fill-current" />
+                ) : (
+                  <Heart className="w-3.5 h-3.5 fill-rose-500" />
+                )}
+                {activeCollection === 'saved'
+                  ? isBn
+                    ? 'সংরক্ষিত পোস্ট'
+                    : 'Saved Posts'
+                  : isBn
+                    ? 'পছন্দের পণ্য'
+                    : 'Favourite Items'}
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums">
-                {wishlistCount} {isBn ? 'টি আইটেম' : wishlistCount === 1 ? 'item' : 'items'}
+                {activeCollection === 'saved'
+                  ? `${savedPosts.length} ${isBn ? 'টি পোস্ট' : savedPosts.length === 1 ? 'post' : 'posts'}`
+                  : `${wishlistCount} ${isBn ? 'টি আইটেম' : wishlistCount === 1 ? 'item' : 'items'}`}
               </span>
-              {wishlistCount > 0 && (
+              {activeCollection === 'favourites' && wishlistCount > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums font-semibold text-[var(--pm-text)]">
@@ -128,16 +167,26 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
               )}
             </div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--pm-text)]">
-              {isBn ? 'আমার উইশলিস্ট' : 'My Wishlist'}
+              {activeCollection === 'saved'
+                ? isBn
+                  ? 'সংরক্ষিত পোস্ট ও বুকমার্ক'
+                  : 'Saved Posts'
+                : isBn
+                  ? 'পছন্দ ও উইশলিস্ট'
+                  : 'Favourites & Wishlist'}
             </h1>
             <p className="text-xs sm:text-sm text-[var(--pm-muted)]">
-              {isBn
-                ? 'আপনার পছন্দের রিটেইল ও পাইকারি পণ্যগুলো সংরক্ষণ করুন এবং সুবিধামতো কার্টে যুক্ত করুন।'
-                : 'Keep track of retail and wholesale products you want to compare or buy later.'}
+              {activeCollection === 'saved'
+                ? isBn
+                  ? 'ফিড থেকে বুকমার্ক করা পোস্ট ও অফারগুলো এখানে দ্রুত দেখুন।'
+                  : 'Quickly revisit posts and merchant offers you bookmarked from the feed.'
+                : isBn
+                  ? 'আপনার পছন্দের রিটেইল ও পাইকারি পণ্যগুলো সংরক্ষণ করুন এবং সুবিধামতো কার্টে যুক্ত করুন।'
+                  : 'Keep track of retail and wholesale products you want to compare or buy later.'}
             </p>
           </div>
 
-          {wishlistCount > 0 && (
+          {activeCollection === 'favourites' && wishlistCount > 0 && (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -185,7 +234,37 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
           )}
         </div>
 
-        {bulkMovedBanner && (
+        {/* Collection Switcher: Favourites vs Saved Posts */}
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] w-fit">
+          <button
+            type="button"
+            onClick={() => setCollectionTab('favourites')}
+            aria-pressed={activeCollection === 'favourites'}
+            className={`min-h-10 px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              activeCollection === 'favourites'
+                ? 'bg-[var(--pm-card)] text-[var(--pm-text)] shadow-xs border border-[var(--pm-border)]'
+                : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
+            }`}
+          >
+            <Heart className="w-3.5 h-3.5 text-rose-500" />
+            <span>{isBn ? `পছন্দ (${wishlistCount})` : `Favourite (${wishlistCount})`}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollectionTab('saved')}
+            aria-pressed={activeCollection === 'saved'}
+            className={`min-h-10 px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              activeCollection === 'saved'
+                ? 'bg-[var(--pm-card)] text-[var(--pm-text)] shadow-xs border border-[var(--pm-border)]'
+                : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5 text-[#315CFF]" />
+            <span>{isBn ? `সংরক্ষিত (${savedPosts.length})` : `Saved (${savedPosts.length})`}</span>
+          </button>
+        </div>
+
+        {bulkMovedBanner && activeCollection === 'favourites' && (
           <div className="px-3.5 py-2.5 rounded-xl bg-[var(--pm-success-soft)] border border-[var(--pm-success)]/30 text-xs font-semibold text-[var(--pm-success)] flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{bulkMovedBanner}</span>
@@ -193,6 +272,112 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
         )}
       </section>
 
+      {activeCollection === 'saved' ? (
+        savedPosts.length === 0 ? (
+          <div className="rounded-3xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-8 sm:p-12 text-center space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-[#315CFF]/10 border border-[#315CFF]/20 text-[#315CFF] flex items-center justify-center mx-auto">
+              <Bookmark className="w-8 h-8" />
+            </div>
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h2 className="text-lg font-bold text-[var(--pm-text)]">
+                {isBn ? 'এখনো কোনো পোস্ট সংরক্ষণ করা হয়নি' : 'No saved posts yet'}
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--pm-muted)]">
+                {isBn
+                  ? 'ফিডে যেকোনো পোস্টের বুকমার্ক আইকনে ট্যাপ করলে সেটি এখানে সংরক্ষিত থাকবে।'
+                  : 'Bookmark any update, review, or merchant deal in the feed to revisit it here.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelectTab('feed')}
+              className="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <span>{isBn ? 'সোশ্যাল ফিডে যান' : 'Browse Feed'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {savedPosts.map((post) => (
+              <article
+                key={post.id}
+                className="rounded-2xl bg-[var(--pm-card)] border border-[var(--pm-border)] p-4 flex flex-col justify-between gap-3 shadow-xs"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          post.authorHandle
+                            ? `/u/${encodeURIComponent(post.authorHandle.replace(/^@/, ''))}`
+                            : '/portal/social'
+                        )
+                      }
+                      className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                    >
+                      <img
+                        src={safeMediaSrc(post.authorAvatar, DEFAULT_AVATAR_URL)}
+                        alt={post.authorName}
+                        referrerPolicy="no-referrer"
+                        className="w-9 h-9 rounded-full object-cover border border-[var(--pm-border)] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-[var(--pm-text)] block truncate">
+                          {post.authorName}
+                        </span>
+                        <span className="text-[11px] text-[var(--pm-muted)] block truncate">
+                          {post.timestamp || (isBn ? 'সংরক্ষিত পোস্ট' : 'Saved update')}
+                        </span>
+                      </div>
+                    </button>
+                    {onToggleSavedPost && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleSavedPost(post.id)}
+                        aria-label={isBn ? 'সংরক্ষিত থেকে সরান' : 'Remove bookmark'}
+                        className="min-h-10 min-w-10 rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface)] text-[#315CFF] hover:bg-rose-500/10 hover:text-rose-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      >
+                        <Bookmark className="w-4 h-4 fill-current" />
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm text-[var(--pm-text)] line-clamp-3 leading-relaxed">
+                    {post.content}
+                  </p>
+                  {post.mediaUrl && (
+                    <img
+                      src={post.mediaUrl}
+                      alt={post.authorName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-40 rounded-xl object-cover border border-[var(--pm-border)]"
+                    />
+                  )}
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--pm-border)]">
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('feed')}
+                    className="text-xs font-semibold text-[#315CFF] hover:underline cursor-pointer"
+                  >
+                    {isBn ? 'ফিডে দেখুন' : 'Open in Feed'}
+                  </button>
+                  {post.taggedProduct && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/hub/marketplace/product/${post.taggedProduct!.id}`)}
+                      className="text-xs font-bold text-[var(--pm-text)] hover:text-[#315CFF] cursor-pointer"
+                    >
+                      ৳{post.taggedProduct.price.toLocaleString()} →
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )
+      ) : (
+        <>
       {/* Filter & Sort Bar */}
       {wishlistCount > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
@@ -452,6 +637,8 @@ export const WishlistPortal: React.FC<WishlistPortalProps> = ({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

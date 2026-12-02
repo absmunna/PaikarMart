@@ -8,4 +8,12 @@ export {
   useSocialFeedStore,
   type UseSocialFeedStoreOptions,
 } from '@/features/social/hooks/useSocialFeedStore';
+export {
+  useFollowedShortcuts,
+  deriveLiveCatalogShortcuts,
+  toggleFollowedShortcutList,
+  matchesShortcut,
+  type FollowedShortcut,
+  type ShortcutEntityKind,
+} from '@/features/social/hooks/useFollowedShortcuts';
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, MessageSquare, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageSquare, X, Image, ShoppingBag } from 'lucide-react';
 import { StoriesTray } from '@/portals/community/social-feed/components/StoriesTray';
-import { PostComposer } from '@/portals/community/social-feed/components/PostComposer';
+import { UnifiedPostComposerModal } from '@/portals/community/social-feed/components/UnifiedPostComposerModal';
 import { FeedPostCard } from '@/features/social';
 import { PersonalVerificationModal } from '@/portals/utilities/user-profile/components/PersonalVerificationModal';
 import { useAuth } from '@/features/auth';
@@ -46,6 +46,9 @@ interface SocialPortalProps {
   onAddComment: (postId: string, commentText: string) => void;
   onToggleSavedPost: (postId: string) => void;
   onAddToCart: (item: CommerceItem) => void;
+  onUniversalContentCreated?: (created: unknown) => void;
+  onContentLifecycleChanged?: (contentId: string, newStatus: string) => void;
+  onContentUpdated?: (updatedItem: unknown) => void;
 }
 
 export const SocialPortal: React.FC<SocialPortalProps> = ({
@@ -61,6 +64,9 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
   onAddComment,
   onToggleSavedPost,
   onAddToCart,
+  onUniversalContentCreated,
+  onContentLifecycleChanged,
+  onContentUpdated,
 }) => {
   const { setCurrentUser } = useAuth();
   const { language } = useLanguage();
@@ -70,10 +76,10 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
   const [activeStory, setActiveStory] = useState<Story | null>(null);
   const [seenStoryIds, setSeenStoryIds] = useState<string[]>([]);
-  const [requestedPostType, setRequestedPostType] = useState<PostType | null>(null);
+  const [isUnifiedComposerOpen, setIsUnifiedComposerOpen] = useState(false);
+  const [composerInitialType, setComposerInitialType] = useState<PostType>('regular');
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const feedTopRef = useRef<HTMLDivElement>(null);
-  const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const viewableStories = useMemo(
     () => INITIAL_STORIES.filter((s) => s.id !== 'story_user'),
@@ -108,10 +114,9 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
     handleOpenStory(viewableStories[nextIdx]);
   };
 
-  const handleCreateStory = () => {
-    setRequestedPostType('story');
-    composerInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    composerInputRef.current?.focus();
+  const handleOpenComposer = (type: PostType = 'story') => {
+    setComposerInitialType(type);
+    setIsUnifiedComposerOpen(true);
   };
 
   const handlePublishPost: SocialPortalProps['onCreatePost'] = (...args) => {
@@ -126,31 +131,57 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
   };
 
   const filteredPosts = useMemo(() => {
+    const nowMs = Date.now();
     const seen = new Set<string>();
     const uniquePosts = posts.filter((p) => {
       if (!p?.id || seen.has(p.id)) return false;
+      if (
+        p.lifecycleStatus &&
+        ['draft', 'scheduled', 'expired', 'archived', 'deleted', 'cancelled'].includes(p.lifecycleStatus)
+      ) {
+        return false;
+      }
+      if (p.expiresAt && !Number.isNaN(Date.parse(p.expiresAt)) && Date.parse(p.expiresAt) <= nowMs) {
+        return false;
+      }
       seen.add(p.id);
       return true;
     });
 
     switch (feedFilter) {
       case 'products':
-        return uniquePosts.filter((p) => Boolean(p.taggedProduct && p.taggedProduct.type !== 'service'));
+        return uniquePosts.filter(
+          (p) => Boolean(p.taggedProduct && p.taggedProduct.type !== 'service') || p.contentType === 'product_listing'
+        );
       case 'wholesale':
         return uniquePosts.filter(
           (p) =>
             p.taggedProduct?.type === 'wholesale' ||
             p.postType === 'demand' ||
+            p.contentType === 'wholesale_offer' ||
+            p.contentType === 'wholesale_requirement' ||
             /wholesale|পাইকারি|লট|b2b/i.test(`${p.content} ${p.taggedProduct?.title || ''}`)
         );
       case 'media':
-        return uniquePosts.filter((p) => Boolean(p.mediaUrl?.trim()));
+        return uniquePosts.filter((p) =>
+          Boolean(
+            p.mediaUrl?.trim() ||
+              p.externalVideoId ||
+              p.externalUrl ||
+              p.contentType === 'youtube_review' ||
+              p.contentType === 'youtube_video'
+          )
+        );
       case 'services':
-        return uniquePosts.filter((p) => p.taggedProduct?.type === 'service');
+        return uniquePosts.filter(
+          (p) => p.taggedProduct?.type === 'service' || p.contentCategory === 'services'
+        );
       case 'demands':
-        return uniquePosts.filter((p) => p.postType === 'demand' || p.postType === 'sale');
+        return uniquePosts.filter(
+          (p) => p.postType === 'demand' || p.postType === 'sale' || p.contentCategory === 'demand'
+        );
       case 'verified':
-        return uniquePosts.filter((p) => Boolean(p.authorVerified));
+        return uniquePosts.filter((p) => Boolean(p.authorVerified || p.verifiedPurchase));
       default:
         return uniquePosts;
     }
@@ -173,25 +204,54 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
 
   return (
     <div ref={feedTopRef} className="space-y-4 sm:space-y-6 pb-2 animate-fadeIn">
-      {/* Horizontal Stories Carousel */}
+      {/* Horizontal Stories Carousel with Primary Unified Composer Trigger Card */}
       <StoriesTray
         stories={INITIAL_STORIES}
         currentUser={currentUser}
         seenStoryIds={seenStoryIds}
         onSelectStory={handleOpenStory}
-        onCreateStory={handleCreateStory}
+        onCreateStory={() => handleOpenComposer('story')}
+        onOpenComposer={handleOpenComposer}
       />
 
-      {/* "What's on your mind?" Post Composer */}
-      <PostComposer
-        currentUser={currentUser}
-        commerceItems={commerceItems}
-        onCreatePost={handlePublishPost}
-        onOpenVerificationModal={() => setIsVerificationModalOpen(true)}
-        composerInputRef={composerInputRef}
-        requestedPostType={requestedPostType}
-        onRequestedPostTypeHandled={() => setRequestedPostType(null)}
-      />
+      {/* Sleek Quick-Access Composer Bar */}
+      <div className="flex items-center gap-2.5 p-3 sm:p-4 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-[0_4px_16px_rgba(0,0,0,0.04)]">
+        <img
+          src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
+          alt={currentUser.name}
+          referrerPolicy="no-referrer"
+          className="w-10 h-10 rounded-full object-cover shrink-0 ring-2 ring-[var(--pm-border)]"
+        />
+        <button
+          type="button"
+          onClick={() => handleOpenComposer('regular')}
+          className="flex-1 text-left px-4 py-2.5 rounded-full bg-[var(--pm-surface)] hover:bg-[var(--pm-surface)]/80 text-[var(--pm-muted)] text-xs sm:text-sm font-medium border border-[var(--pm-border)] transition-colors cursor-pointer truncate"
+        >
+          {isBn
+            ? `${currentUser.name.split(' ')[0]}, আপনার মনের কথা বা অফার শেয়ার করুন...`
+            : `What's on your mind, ${currentUser.name.split(' ')[0]}? Share an update...`}
+        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleOpenComposer('regular')}
+            title={isBn ? 'ছবি' : 'Photo'}
+            className="p-2 sm:px-3 sm:py-2 rounded-xl text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Image className="w-4 h-4 text-emerald-500" />
+            <span className="hidden sm:inline">{isBn ? 'ছবি' : 'Photo'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleOpenComposer('demand')}
+            title={isBn ? 'চাহিদা / ডিমান্ড' : 'Demand'}
+            className="p-2 sm:px-3 sm:py-2 rounded-xl text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <ShoppingBag className="w-4 h-4 text-amber-500" />
+            <span className="hidden sm:inline">{isBn ? 'ডিমান্ড' : 'Demand'}</span>
+          </button>
+        </div>
+      </div>
 
       {/* Feed Category Filter Pills */}
       <div
@@ -281,6 +341,8 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
                 onToggleSave={onToggleSavedPost}
                 onAddToCart={onAddToCart}
                 commerceItems={commerceItems}
+                onLifecycleChanged={onContentLifecycleChanged}
+                onContentUpdated={onContentUpdated}
               />
               {((index === 2) || (visiblePosts.length < 3 && index === visiblePosts.length - 1)) && (
                 <AdMobBanner />
@@ -394,6 +456,18 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
             canPostUsedGoods: true,
           }));
         }}
+      />
+
+      {/* Unified Full-Page / Sheet Post & Story Composer */}
+      <UnifiedPostComposerModal
+        isOpen={isUnifiedComposerOpen}
+        onClose={() => setIsUnifiedComposerOpen(false)}
+        currentUser={currentUser}
+        commerceItems={commerceItems}
+        initialPostType={composerInitialType}
+        onCreatePost={handlePublishPost}
+        onOpenVerificationModal={() => setIsVerificationModalOpen(true)}
+        onUniversalContentCreated={onUniversalContentCreated}
       />
     </div>
   );

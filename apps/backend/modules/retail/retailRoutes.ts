@@ -12,6 +12,7 @@ import {
   requireFirebaseAuth,
   requireRole
 } from '../../middleware/requireFirebaseAuth.js';
+import { evaluateDynamicContentOfferPromo } from '../content/contentRepository.js';
 
 export const retailRouter = Router();
 
@@ -214,6 +215,16 @@ export function evaluateVoucher(
 
   const voucher = ACTIVE_VOUCHERS.find((v) => v.code === code && v.isActive);
   if (!voucher) {
+    const dynamicEval = evaluateDynamicContentOfferPromo(code, subtotalBdt);
+    if (dynamicEval.matched) {
+      return {
+        valid: dynamicEval.valid,
+        code: dynamicEval.code,
+        discountBdt: dynamicEval.discountBdt,
+        freeShipping: dynamicEval.freeShipping,
+        message: dynamicEval.message,
+      };
+    }
     return {
       valid: false,
       code,

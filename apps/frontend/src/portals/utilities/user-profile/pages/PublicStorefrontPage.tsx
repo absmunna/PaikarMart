@@ -31,7 +31,7 @@ import { CommerceItem, ReactionType, ServiceBooking, SocialPost, User } from '@/
 import { DEFAULT_AVATAR_URL, DEFAULT_PRODUCT_IMAGE_URL, safeMediaSrc } from '@/shared/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { vendorApiClient } from '@/features/vendors';
-import { FeedPostCard } from '@/features/social';
+import { FeedPostCard, useFollowedShortcuts, type ShortcutEntityKind } from '@/features/social';
 import { ServiceCard, ServiceBookingModal } from '@/features/services';
 
 interface PublicStorefrontPageProps {
@@ -82,7 +82,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<CommerceItem | null>(null);
-  const [isFollowing, setIsFollowing] = useState(false);
+  const { isFollowed, toggleFollow } = useFollowedShortcuts();
   const [showPostsPhotosOnly, setShowPostsPhotosOnly] = useState(false);
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -293,6 +293,39 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         ? `${publicProfile.category} স্টোর`
         : `${publicProfile.category} storefront`
       : undefined);
+
+  const resolvedFollowId = publicProfile?.storeId || storeId || targetSlug;
+  const resolvedFollowKind: ShortcutEntityKind =
+    matchingServices.length > 0 && allStoreProducts.length === 0
+      ? 'service'
+      : isMerchantProfile
+        ? 'shop'
+        : 'creator';
+  const resolvedFollowRoute = storeId
+    ? `/store/${encodeURIComponent(storeId)}`
+    : `/u/${encodeURIComponent(targetSlug)}`;
+  const isFollowing = isFollowed([
+    resolvedFollowId,
+    rawParam,
+    targetSlug,
+    resolvedHandle,
+    resolvedFollowRoute,
+  ]);
+
+  const handleToggleFollow = () => {
+    toggleFollow(
+      {
+        id: resolvedFollowId,
+        name: resolvedDisplayName,
+        handle: resolvedHandle,
+        logoUrl: resolvedAvatar || allStoreProducts[0]?.imageUrl || matchingServices[0]?.imageUrl,
+        kind: resolvedFollowKind,
+        route: resolvedFollowRoute,
+        categoryLabel: publicProfile?.category || allStoreProducts[0]?.category || matchingServices[0]?.category,
+      },
+      [rawParam, targetSlug, resolvedHandle, resolvedFollowRoute]
+    );
+  };
 
   const handleCopyProfileLink = async () => {
     try {
@@ -518,7 +551,7 @@ export const PublicStorefrontPage: React.FC<PublicStorefrontPageProps> = ({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setIsFollowing((prev) => !prev)}
+            onClick={handleToggleFollow}
             aria-pressed={isFollowing}
             className={`flex-1 min-h-[46px] rounded-full text-sm font-bold transition-all pm-touch active:scale-[0.98] flex items-center justify-center gap-2 ${
               isFollowing

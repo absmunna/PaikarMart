@@ -8,6 +8,11 @@ import {
   updateStoredPostEngagement,
 } from '../../services/dbService.js';
 import { isSafeMediaUrl } from '../../services/storageService.js';
+import {
+  listAllCanonicalContentsFromStore,
+  toSocialFeedPostProjection,
+} from '../content/contentRepository.js';
+import { isContentVisibleToViewer } from '../content-permissions/permissionService.js';
 
 export const socialRouter = Router();
 
@@ -26,9 +31,47 @@ const serverPosts: any[] = [
   },
 ];
 
-socialRouter.get('/', async (_req: Request, res: Response) => {
-  const posts = await getStoredFeedPosts(serverPosts);
-  res.json({ posts });
+socialRouter.get('/', optionalFirebaseAuth, async (_req: Request, res: Response) => {
+  const [legacyPosts, canonicalAll] = await Promise.all([
+    getStoredFeedPosts(serverPosts),
+    listAllCanonicalContentsFromStore(),
+  ]);
+
+  const nowMs = Date.now();
+  const visibleCanonical = canonicalAll
+    .filter((item) => isContentVisibleToViewer(item, res.locals.auth, nowMs))
+    .filter((item) => item.visibility === 'public' || item.visibility === 'followers')
+    .map(toSocialFeedPostProjection);
+
+  const canonicalByLegacyId = new Map<string, (typeof visibleCanonical)[number]>();
+  const hiddenLegacyIds = new Set<string>();
+  for (const item of canonicalAll) {
+    if (item.legacySocialPostId && !isContentVisibleToViewer(item, res.locals.auth, nowMs)) {
+      hiddenLegacyIds.add(item.legacySocialPostId);
+    }
+  }
+  for (const proj of visibleCanonical) {
+    if (proj.id) canonicalByLegacyId.set(proj.id, proj);
+  }
+
+  const seenIds = new Set<string>();
+  const mergedPosts: any[] = [];
+
+  for (const proj of visibleCanonical) {
+    if (!seenIds.has(proj.id)) {
+      seenIds.add(proj.id);
+      mergedPosts.push(proj);
+    }
+  }
+  for (const legacy of legacyPosts) {
+    if (!legacy?.id) continue;
+    if (hiddenLegacyIds.has(legacy.id)) continue;
+    if (seenIds.has(legacy.id)) continue;
+    seenIds.add(legacy.id);
+    mergedPosts.push(legacy);
+  }
+
+  res.json({ posts: mergedPosts });
 });
 
 const handleCreatePost = async (req: Request, res: Response) => {

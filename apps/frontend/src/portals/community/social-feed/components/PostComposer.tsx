@@ -18,6 +18,8 @@ import {
 import { User, CommerceItem, TaggedProduct, PostType, CitizenPostCategory } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { DEFAULT_AVATAR_URL, DEFAULT_PRODUCT_IMAGE_URL, safeMediaSrc } from '@/shared/utils';
+import { UniversalComposerModal } from '@/features/content-publishing';
+import type { UniversalContentType } from '@paikarmart/shared';
 
 interface PostComposerProps {
   currentUser: User;
@@ -32,6 +34,7 @@ interface PostComposerProps {
     aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged'
   ) => void;
   onOpenVerificationModal?: () => void;
+  onUniversalContentCreated?: (created: unknown) => void;
   composerInputRef?: React.RefObject<HTMLTextAreaElement | null>;
   requestedPostType?: PostType | null;
   onRequestedPostTypeHandled?: () => void;
@@ -45,6 +48,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({
   commerceItems,
   onCreatePost,
   onOpenVerificationModal,
+  onUniversalContentCreated,
   composerInputRef,
   requestedPostType,
   onRequestedPostTypeHandled,
@@ -60,12 +64,24 @@ export const PostComposer: React.FC<PostComposerProps> = ({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [postType, setPostType] = useState<PostType>('regular');
   const [citizenCategory, setCitizenCategory] = useState<CitizenPostCategory>('general');
+  const [isUniversalModalOpen, setIsUniversalModalOpen] = useState(false);
+  const [universalModalType, setUniversalModalType] = useState<UniversalContentType>('text_post');
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoInputRef = React.useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (requestedPostType) {
       setPostType(requestedPostType);
+      if (requestedPostType === 'demand') {
+        setUniversalModalType('product_demand');
+        setIsUniversalModalOpen(true);
+      } else if (requestedPostType === 'offer_promo') {
+        setUniversalModalType('special_offer');
+        setIsUniversalModalOpen(true);
+      } else if (requestedPostType === 'story') {
+        setUniversalModalType('temporary_photo');
+        setIsUniversalModalOpen(true);
+      }
       onRequestedPostTypeHandled?.();
     }
   }, [requestedPostType, onRequestedPostTypeHandled]);
@@ -196,6 +212,30 @@ export const PostComposer: React.FC<PostComposerProps> = ({
       'border-[var(--pm-border)]'
     }`}>
       
+      {/* Top Studio Trigger Bar */}
+      <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--pm-border)]">
+        <span className="text-xs font-bold text-[var(--pm-text)] flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+          {isBn ? 'নতুন প্রকাশনা তৈরি করুন' : 'Create Publication'}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            const mappedType: UniversalContentType =
+              postType === 'demand' ? 'product_demand' :
+              postType === 'sale' ? 'product_listing' :
+              postType === 'story' ? 'temporary_photo' :
+              postType === 'offer_promo' ? 'special_offer' : 'text_post';
+            setUniversalModalType(mappedType);
+            setIsUniversalModalOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full bg-gradient-to-r from-blue-600/10 to-indigo-600/15 text-indigo-700 dark:text-indigo-400 hover:from-blue-600/20 hover:to-indigo-600/25 border border-indigo-300/40 transition-all cursor-pointer shadow-xs"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-indigo-600 animate-pulse" />
+          <span>{isBn ? 'AI ইউনিভার্সাল স্টুডিও খুলুন' : 'Open AI Universal Studio'}</span>
+        </button>
+      </div>
+
       {/* Top Input Row */}
       <div className="flex items-start gap-3 sm:gap-4">
         <div className="relative shrink-0">
@@ -572,6 +612,28 @@ export const PostComposer: React.FC<PostComposerProps> = ({
           <Send className="h-4 w-4" />
         </button>
       </div>
+
+      {/* Universal Content Studio Modal */}
+      <UniversalComposerModal
+        isOpen={isUniversalModalOpen}
+        onClose={() => setIsUniversalModalOpen(false)}
+        currentUser={currentUser}
+        commerceItems={commerceItems}
+        initialContentType={universalModalType}
+        initialContent={content}
+        onSuccess={(created) => {
+          setIsUniversalModalOpen(false);
+          setContent('');
+          if (onUniversalContentCreated) {
+            onUniversalContentCreated(created);
+          } else {
+            const anyItem = created as { body?: string; title?: string; mediaUrls?: string[]; contentType?: string };
+            const postText = anyItem.body || anyItem.title || 'Universal Publication';
+            const media = anyItem.mediaUrls?.[0];
+            onCreatePost(postText, undefined, media, postType, citizenCategory);
+          }
+        }}
+      />
     </div>
   );
 };

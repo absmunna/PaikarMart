@@ -29,6 +29,9 @@ export interface SupabaseUserProfile {
   reward_points?: number;
   is_verified?: boolean;
   kyc_status?: KycStatus;
+  profession?: string | null;
+  education?: string | null;
+  skills?: string[] | null;
   created_at?: string;
   updated_at?: string;
   vendor_memberships?: Array<{
@@ -101,6 +104,9 @@ export interface UseFirebaseSupabaseSyncReturn {
     avatar?: string;
     location?: string;
     phone?: string;
+    profession?: string | null;
+    education?: string | null;
+    skills?: string[];
   }) => Promise<SupabaseUserProfile | null>;
 }
 
@@ -196,6 +202,9 @@ const SUPER_ADMIN_EMAILS = new Set([
       reward_points: typeof raw?.reward_points === 'number' ? raw.reward_points : 0,
       is_verified: isSuperAdminEmail || (raw?.is_verified ?? Boolean(fUser.emailVerified)),
       kyc_status: isSuperAdminEmail ? 'approved' : ((raw?.kyc_status as KycStatus) || 'none'),
+      profession: typeof raw?.profession === 'string' ? raw.profession : null,
+      education: typeof raw?.education === 'string' ? raw.education : null,
+      skills: Array.isArray(raw?.skills) ? raw.skills.filter((s: unknown): s is string => typeof s === 'string') : [],
       created_at: raw?.created_at,
       updated_at: raw?.updated_at,
       vendor_memberships: Array.isArray(raw?.vendor_memberships) ? raw.vendor_memberships : [],
@@ -228,6 +237,9 @@ const SUPER_ADMIN_EMAILS = new Set([
         rewardPoints: typeof profile.reward_points === 'number' ? profile.reward_points : 0,
         location: profile.location || stored.location || 'Dhaka, Bangladesh',
         phone: profile.phone || stored.phone,
+        profession: profile.profession || undefined,
+        education: profile.education || undefined,
+        skills: Array.isArray(profile.skills) ? profile.skills : undefined,
         transactions: Array.isArray(stored.transactions) ? stored.transactions : [],
       };
 
@@ -386,6 +398,9 @@ const SUPER_ADMIN_EMAILS = new Set([
       avatar?: string;
       location?: string;
       phone?: string;
+      profession?: string | null;
+      education?: string | null;
+      skills?: string[];
     }): Promise<SupabaseUserProfile | null> => {
       const currentAuthUser = auth.currentUser || firebaseUser;
       if (!currentAuthUser) {
@@ -403,6 +418,9 @@ const SUPER_ADMIN_EMAILS = new Set([
           avatar: payload.avatar || supabaseProfile?.avatar_url || currentAuthUser.photoURL || undefined,
           location: payload.location || supabaseProfile?.location || 'Dhaka, Bangladesh',
           phone: payload.phone || supabaseProfile?.phone || undefined,
+          ...(Object.prototype.hasOwnProperty.call(payload, 'profession') ? { profession: payload.profession } : {}),
+          ...(Object.prototype.hasOwnProperty.call(payload, 'education') ? { education: payload.education } : {}),
+          ...(Object.prototype.hasOwnProperty.call(payload, 'skills') ? { skills: payload.skills } : {}),
         });
 
         const mapped = mapRawToSupabaseProfile(updatedRaw, currentAuthUser);

@@ -27,6 +27,7 @@ export const ROUTE_PATHS = {
   NEARBY: '/portal/nearby',
   WISHLIST: '/portal/wishlist',
   AI_STUDIO: '/portal/ai-studio',
+  ACCOUNT: '/account',
   SETTINGS: '/settings',
 } as const;
 

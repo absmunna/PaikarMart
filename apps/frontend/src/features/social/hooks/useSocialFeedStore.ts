@@ -127,9 +127,11 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
       postType: PostType = 'regular',
       citizenCategory: CitizenPostCategory = 'general',
       aiSafetyVerified: boolean = true,
-      aiRiskAssessment: 'safe' | 'low_risk' | 'high_risk_flagged' = 'safe'
+      aiRiskAssessment: 'safe' | 'low_risk' | 'high_risk_flagged' = 'safe',
+      scheduledAt?: string
     ) => {
       const nowIso = new Date().toISOString();
+      const isScheduled = Boolean(scheduledAt && new Date(scheduledAt).getTime() > Date.now());
       const optimisticId = `post_${Date.now()}`;
       const expiresAt = computeOptimisticExpiresAt(postType, nowIso);
       const newPost: SocialPost = {
@@ -140,8 +142,9 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
         authorAvatar: currentUser.avatar,
         authorVerified:
           currentUser.isVendor || currentUser.personalVerification?.status === 'verified',
-        timestamp: 'Just now',
+        timestamp: isScheduled ? `Scheduled (${new Date(scheduledAt!).toLocaleString()})` : 'Just now',
         createdAt: nowIso,
+        ...(isScheduled ? { scheduledAt, lifecycleStatus: 'scheduled' as const } : {}),
         ...(expiresAt ? { expiresAt } : {}),
         content,
         mediaUrl,
@@ -158,7 +161,7 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
       setPosts((prev) => [newPost, ...prev]);
       onPostCreated?.(newPost);
 
-      if (auth.currentUser) {
+      if (auth.currentUser && !isScheduled) {
         void createSocialPostApi({
           content,
           authorName: currentUser.name,
@@ -257,6 +260,53 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
     );
   }, []);
 
+  const handleUniversalContentCreated = useCallback(
+    (createdRaw: unknown) => {
+      if (!createdRaw || typeof createdRaw !== 'object') return;
+      const anyCreated = createdRaw as { lifecycleStatus?: string; status?: string };
+      const status = anyCreated.lifecycleStatus || anyCreated.status;
+      if (status === 'draft' || status === 'scheduled') {
+        return;
+      }
+      const normalized = {
+        ...createdRaw,
+        timestamp: 'Just now',
+      };
+      // Dynamically normalize via socialFeedApiClient helper shape
+      const item = normalized as SocialPost;
+      if (!item.id) return;
+      setPosts((prev) => [item, ...prev.filter((p) => p.id !== item.id)]);
+      onPostCreated?.(item);
+    },
+    [onPostCreated]
+  );
+
+  const handleContentLifecycleChanged = useCallback(
+    (contentId: string, newStatus: string) => {
+      if (!contentId) return;
+      setPosts((prev) =>
+        prev
+          .map((item) =>
+            item.id === contentId || item.contentId === contentId
+              ? { ...item, lifecycleStatus: newStatus as SocialPost['lifecycleStatus'] }
+              : item
+          )
+          .filter((item) => item.lifecycleStatus !== 'deleted')
+      );
+    },
+    []
+  );
+
+  const handleContentUpdated = useCallback((updatedRaw: unknown) => {
+    if (!updatedRaw || typeof updatedRaw !== 'object') return;
+    const item = updatedRaw as SocialPost;
+    const matchId = item.contentId || item.id;
+    if (!matchId) return;
+    setPosts((prev) =>
+      prev.map((p) => (p.id === matchId || p.contentId === matchId ? { ...p, ...item } : p))
+    );
+  }, []);
+
   return {
     posts,
     savedPostIds,
@@ -265,6 +315,9 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
     mergeServerPosts,
     refreshServerPosts,
     handleCreatePost,
+    handleUniversalContentCreated,
+    handleContentLifecycleChanged,
+    handleContentUpdated,
     handleReactToPost,
     handleAddComment,
     handleToggleSavedPost,

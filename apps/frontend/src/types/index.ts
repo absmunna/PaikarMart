@@ -1,3 +1,12 @@
+import type {
+  ContentCategory,
+  ContentLifecycleStatus,
+  ContentTypeId,
+  DistributionSurface,
+  ExternalPlatform,
+  VisibilityScope,
+} from '@paikarmart/shared';
+
 export type PortalTab = 
   | 'feed'
   | 'hub'
@@ -9,6 +18,7 @@ export type PortalTab =
   | 'creator'
   | 'vendor-dash'
   | 'profile'
+  | 'account'
   | 'settings'
   | 'orders'
   | 'notifications'
@@ -269,8 +279,20 @@ export interface TaggedProduct {
 
 export type PostType = 'regular' | 'demand' | 'sale' | 'story' | 'offer_promo';
 
+export interface YouTubeEmbedMetadata {
+  videoId: string;
+  canonicalUrl: string;
+  embedUrl: string;
+  thumbnailUrl: string;
+  title?: string;
+  authorName?: string;
+  authorUrl?: string;
+  isShort?: boolean;
+}
+
 export interface SocialPost {
   id: string;
+  contentId?: string;
   authorId: string;
   authorName: string;
   authorHandle?: string;
@@ -278,10 +300,30 @@ export interface SocialPost {
   authorVerified?: boolean;
   timestamp: string;
   createdAt?: string;
+  startsAt?: string;
+  scheduledAt?: string;
   expiresAt?: string;
+  title?: string;
+  summary?: string;
   content: string;
   mediaUrl?: string;
+  mediaUrls?: string[];
   postType?: PostType;
+  contentType?: ContentTypeId;
+  contentCategory?: ContentCategory;
+  lifecycleStatus?: ContentLifecycleStatus;
+  visibility?: VisibilityScope;
+  businessId?: string;
+  structuredPayload?: Record<string, unknown>;
+  externalPlatform?: ExternalPlatform;
+  externalUrl?: string;
+  externalVideoId?: string;
+  externalMetadata?: YouTubeEmbedMetadata;
+  aiAssisted?: boolean;
+  aiMetadata?: Record<string, unknown>;
+  verifiedPurchase?: boolean;
+  responsesCount?: number;
+  surfaces?: DistributionSurface[];
   citizenCategory?: CitizenPostCategory;
   aiSafetyVerified?: boolean;
   aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged';

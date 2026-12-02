@@ -204,10 +204,103 @@ authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Respo
   res.json({ success: true, profile: plainData || null });
 });
 
+function sanitizeSingleLineText(raw: unknown, maxLen: number): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  return cleaned.slice(0, maxLen);
+}
+
+export function normalizeProfileProfessionalFields(body: Record<string, unknown> | null | undefined): {
+  hasProfession: boolean;
+  profession: string | null;
+  hasEducation: boolean;
+  education: string | null;
+  hasSkills: boolean;
+  skills: string[];
+  error?: string;
+} {
+  const safeBody = body && typeof body === 'object' ? body : {};
+  const hasProfession = Object.prototype.hasOwnProperty.call(safeBody, 'profession');
+  const hasEducation = Object.prototype.hasOwnProperty.call(safeBody, 'education');
+  const hasSkills = Object.prototype.hasOwnProperty.call(safeBody, 'skills');
+
+  if (hasProfession && safeBody.profession !== null && safeBody.profession !== undefined && typeof safeBody.profession !== 'string') {
+    return {
+      hasProfession,
+      profession: null,
+      hasEducation,
+      education: null,
+      hasSkills,
+      skills: [],
+      error: 'profession must be a string.',
+    };
+  }
+
+  if (hasEducation && safeBody.education !== null && safeBody.education !== undefined && typeof safeBody.education !== 'string') {
+    return {
+      hasProfession,
+      profession: null,
+      hasEducation,
+      education: null,
+      hasSkills,
+      skills: [],
+      error: 'education must be a string.',
+    };
+  }
+
+  let normalizedSkills: string[] = [];
+  if (hasSkills && safeBody.skills !== null && safeBody.skills !== undefined) {
+    let rawItems: unknown[];
+    if (Array.isArray(safeBody.skills)) {
+      rawItems = safeBody.skills;
+    } else if (typeof safeBody.skills === 'string') {
+      rawItems = safeBody.skills.split(',');
+    } else {
+      return {
+        hasProfession,
+        profession: null,
+        hasEducation,
+        education: null,
+        hasSkills,
+        skills: [],
+        error: 'skills must be an array of strings.',
+      };
+    }
+
+    const seen = new Set<string>();
+    for (const entry of rawItems) {
+      if (typeof entry !== 'string') continue;
+      const cleaned = sanitizeSingleLineText(entry, 60);
+      if (!cleaned) continue;
+      const dedupeKey = cleaned.toLowerCase();
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      normalizedSkills.push(cleaned);
+      if (normalizedSkills.length >= 20) break;
+    }
+  }
+
+  return {
+    hasProfession,
+    profession: hasProfession ? sanitizeSingleLineText(safeBody.profession, 120) : null,
+    hasEducation,
+    education: hasEducation ? sanitizeSingleLineText(safeBody.education, 160) : null,
+    hasSkills,
+    skills: normalizedSkills,
+  };
+}
+
 authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   const uid = res.locals.auth.uid;
   const email = String(res.locals.auth.email || '').trim().slice(0, 160);
+  const professionalInput = normalizeProfileProfessionalFields(req.body);
+  if (professionalInput.error) {
+    res.status(400).json({ error: professionalInput.error });
+    return;
+  }
+
   const isSuperAdminEmail = Boolean(
     isAllowlistedSuperAdminEmail(res.locals.auth.email, res.locals.auth.emailVerified) ||
     res.locals.auth.role === 'super_admin'
@@ -264,6 +357,9 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
         ...(isSuperAdminEmail ? { role: 'super_admin', active_roles: Array.from(new Set(['super_admin', 'admin', 'moderator', 'vendor', 'consumer', ...(existing.data.active_roles || [])])) } : {}),
         ...(phone ? { phone } : {}),
         ...(isVerifiedClaim && !existing.data.is_verified ? { is_verified: true } : {}),
+        ...(professionalInput.hasProfession ? { profession: professionalInput.profession } : {}),
+        ...(professionalInput.hasEducation ? { education: professionalInput.education } : {}),
+        ...(professionalInput.hasSkills ? { skills: professionalInput.skills } : {}),
         updated_at: new Date().toISOString(),
       }
     : {
@@ -276,6 +372,9 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
         active_roles: isSuperAdminEmail ? ['super_admin', 'admin', 'moderator', 'vendor', 'consumer'] : ['consumer'],
         location,
         phone,
+        ...(professionalInput.hasProfession ? { profession: professionalInput.profession } : {}),
+        ...(professionalInput.hasEducation ? { education: professionalInput.education } : {}),
+        ...(professionalInput.hasSkills ? { skills: professionalInput.skills } : {}),
         trust_level: isSuperAdminEmail ? 5 : 1,
         wallet_balance: 0,
         reward_points: isSuperAdminEmail ? 25000 : 0,

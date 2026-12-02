@@ -82,6 +82,7 @@ export function normalizeFeedPost(raw: any, index = 0): SocialPost {
 
   return {
     id: String(raw?.id || `post_feed_${Date.now()}_${index}`),
+    ...(raw?.contentId ? { contentId: String(raw.contentId) } : {}),
     authorId: String(raw?.authorId || joinedAuthor?.auth_uid || raw?.author_id || 'paikarmart_member'),
     authorName: String(authorName),
     authorHandle:
@@ -103,10 +104,30 @@ export function normalizeFeedPost(raw: any, index = 0): SocialPost {
       ? String(raw.timestamp)
       : formatRelativeTimestamp(createdAt),
     createdAt: createdAt ? String(createdAt) : undefined,
+    startsAt: raw?.startsAt || raw?.starts_at || undefined,
+    scheduledAt: raw?.scheduledAt || raw?.scheduled_at || undefined,
     expiresAt: expiresAt ? String(expiresAt) : undefined,
-    content: String(raw?.content || ''),
-    mediaUrl: raw?.mediaUrl || raw?.media_url || undefined,
+    title: raw?.title ? String(raw.title) : undefined,
+    summary: raw?.summary ? String(raw.summary) : undefined,
+    content: String(raw?.content || raw?.body || ''),
+    mediaUrl: raw?.mediaUrl || raw?.media_url || (Array.isArray(raw?.mediaUrls) ? raw.mediaUrls[0] : undefined),
+    mediaUrls: Array.isArray(raw?.mediaUrls) ? raw.mediaUrls : undefined,
     postType: mapPostType(raw?.postType || raw?.post_type),
+    contentType: raw?.contentType || raw?.content_type || undefined,
+    contentCategory: raw?.contentCategory || raw?.content_category || raw?.category || undefined,
+    lifecycleStatus: raw?.lifecycleStatus || raw?.lifecycle_status || undefined,
+    visibility: raw?.visibility || undefined,
+    businessId: raw?.businessId || raw?.business_id || undefined,
+    structuredPayload: raw?.structuredPayload || raw?.structured_payload || undefined,
+    externalPlatform: raw?.externalPlatform || raw?.external_platform || undefined,
+    externalUrl: raw?.externalUrl || raw?.external_url || undefined,
+    externalVideoId: raw?.externalVideoId || raw?.external_video_id || undefined,
+    externalMetadata: raw?.externalMetadata || raw?.external_metadata || undefined,
+    aiAssisted: typeof raw?.aiAssisted === 'boolean' ? raw.aiAssisted : undefined,
+    aiMetadata: raw?.aiMetadata || raw?.ai_metadata || undefined,
+    verifiedPurchase: typeof raw?.verifiedPurchase === 'boolean' ? raw.verifiedPurchase : undefined,
+    responsesCount: typeof raw?.responsesCount === 'number' ? raw.responsesCount : undefined,
+    surfaces: Array.isArray(raw?.surfaces) ? raw.surfaces : undefined,
     citizenCategory: (raw?.citizenCategory || raw?.citizen_category || 'general') as CitizenPostCategory,
     aiSafetyVerified:
       typeof raw?.aiSafetyVerified === 'boolean'
