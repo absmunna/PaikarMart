@@ -4,7 +4,7 @@
   "installCommand": "npm install --legacy-peer-deps",
   "buildCommand": "npm run build:frontend",
   "outputDirectory": "apps/frontend/dist",
-  "cleanUrls": true,
+  "cleanUrls": false,
   "trailingSlash": false,
   "rewrites": [
     {
@@ -12,7 +12,7 @@
       "destination": "https://paikarmart-web-api.onrender.com/api/:path*"
     },
     {
-      "source": "/:path*",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ],
