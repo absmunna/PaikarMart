@@ -192,6 +192,8 @@ async function executeComposerAiAction(
       providerId: requestedProvider,
       prompt: `${instructionPrompt}\n\n---\n${contextBlock}`,
       systemInstruction: GROUNDING_SYSTEM_RULE,
+      platformAiConsent: false,
+      allowPlatformBilling: false,
     });
 
     let parsed: Record<string, unknown> = {};

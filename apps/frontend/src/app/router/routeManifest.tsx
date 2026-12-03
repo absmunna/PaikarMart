@@ -75,6 +75,7 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
 
 // Lazy-loaded Domain-Grouped Portal Modules
 const SocialPortal = lazyWithRetry(() => import('@/portals/community/social-feed').then((m) => ({ default: m.SocialPortal })));
+const PostDetailsPage = lazyWithRetry(() => import('@/portals/community/social-feed').then((m) => ({ default: m.PostDetailsPage })));
 const ExplorePortal = lazyWithRetry(() => import('@/portals/utilities/explore').then((m) => ({ default: m.ExplorePortal })));
 const MarketplaceHub = lazyWithRetry(() => import('@/hubs/marketplace-hub').then((m) => ({ default: m.MarketplaceHub })));
 const WholesalePortal = lazyWithRetry(() => import('@/portals/marketplaces/wholesale').then((m) => ({ default: m.WholesalePortal })));
@@ -159,13 +160,23 @@ export interface AppRouteManifestProps {
     postType?: PostType,
     citizenCategory?: CitizenPostCategory,
     aiSafetyVerified?: boolean,
-    aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged'
+    aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged',
+    scheduledAt?: string,
+    title?: string,
+    summary?: string
   ) => void;
   onUniversalContentCreated?: (created: unknown) => void;
   onContentLifecycleChanged?: (contentId: string, newStatus: string) => void;
   onContentUpdated?: (updatedItem: unknown) => void;
   onReactToPost: (postId: string, reaction: ReactionType) => void;
   onAddComment: (postId: string, commentText: string) => void;
+  onAddPostReview?: (postId: string, rating: number, comment: string) => void;
+  onAddPostQuestion?: (postId: string, question: string) => void;
+  onAnswerPostQuestion?: (postId: string, questionId: string, answer: string) => void;
+  onAddPostBid?: (
+    postId: string,
+    payload: { amountBdt?: number; deliveryEta?: string; comment: string }
+  ) => void;
   onToggleSavedPost: (postId: string) => void;
   onAddToCart: (product: CommerceItem, quantity?: number, isWholesale?: boolean, specialInstructions?: string) => void;
   onBuyNow: (product: CommerceItem, quantity?: number, isWholesale?: boolean, specialInstructions?: string) => void;
@@ -224,6 +235,10 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
   onContentUpdated,
   onReactToPost,
   onAddComment,
+  onAddPostReview,
+  onAddPostQuestion,
+  onAnswerPostQuestion,
+  onAddPostBid,
   onToggleSavedPost,
   onAddToCart,
   onBuyNow,
@@ -284,6 +299,31 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
               onAddComment={onAddComment}
               onToggleSavedPost={onToggleSavedPost}
               onAddToCart={(item) => onAddToCart(item, 1, item.type === 'wholesale')}
+            />
+          }
+        />
+
+        <Route
+          path={ROUTE_PATHS.POST_DETAILS}
+          element={
+            <PostDetailsPage
+              posts={posts}
+              commerceItems={commerceItems}
+              currentUser={currentUser}
+              savedPostIds={savedPostIds}
+              onReact={onReactToPost}
+              onAddComment={onAddComment}
+              onAddPostReview={onAddPostReview ?? (() => {})}
+              onAddPostQuestion={onAddPostQuestion ?? (() => {})}
+              onAnswerPostQuestion={onAnswerPostQuestion ?? (() => {})}
+              onAddPostBid={onAddPostBid ?? (() => {})}
+              onToggleSave={onToggleSavedPost}
+              onAddToCart={(item, qty = 1, isWholesale = item.type === 'wholesale') =>
+                onAddToCart(item, qty, isWholesale)
+              }
+              onBuyNow={(item, qty = 1, isWholesale = item.type === 'wholesale') =>
+                onBuyNow(item, qty, isWholesale)
+              }
             />
           }
         />

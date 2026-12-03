@@ -128,12 +128,17 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
       citizenCategory: CitizenPostCategory = 'general',
       aiSafetyVerified: boolean = true,
       aiRiskAssessment: 'safe' | 'low_risk' | 'high_risk_flagged' = 'safe',
-      scheduledAt?: string
+      scheduledAt?: string,
+      title?: string,
+      summary?: string
     ) => {
       const nowIso = new Date().toISOString();
       const isScheduled = Boolean(scheduledAt && new Date(scheduledAt).getTime() > Date.now());
       const optimisticId = `post_${Date.now()}`;
       const expiresAt = computeOptimisticExpiresAt(postType, nowIso);
+      const cleanTitle = title?.trim() || undefined;
+      const cleanSummary = summary?.trim() || undefined;
+      const cleanContent = content.trim() || cleanSummary || cleanTitle || '';
       const newPost: SocialPost = {
         id: optimisticId,
         authorId: currentUser.id,
@@ -146,7 +151,9 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
         createdAt: nowIso,
         ...(isScheduled ? { scheduledAt, lifecycleStatus: 'scheduled' as const } : {}),
         ...(expiresAt ? { expiresAt } : {}),
-        content,
+        ...(cleanTitle ? { title: cleanTitle } : {}),
+        ...(cleanSummary ? { summary: cleanSummary } : {}),
+        content: cleanContent,
         mediaUrl,
         postType,
         citizenCategory,
@@ -163,7 +170,9 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
 
       if (auth.currentUser && !isScheduled) {
         void createSocialPostApi({
-          content,
+          ...(cleanTitle ? { title: cleanTitle } : {}),
+          ...(cleanSummary ? { summary: cleanSummary } : {}),
+          content: cleanContent,
           authorName: currentUser.name,
           authorHandle: currentUser.handle,
           authorAvatar: currentUser.avatar,
@@ -177,7 +186,15 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
         }).then((savedPost) => {
           if (!savedPost) return;
           setPosts((prev) =>
-            prev.map((item) => (item.id === optimisticId ? savedPost : item))
+            prev.map((item) =>
+              item.id === optimisticId
+                ? {
+                    ...savedPost,
+                    ...(cleanTitle && !savedPost.title ? { title: cleanTitle } : {}),
+                    ...(cleanSummary && !savedPost.summary ? { summary: cleanSummary } : {}),
+                  }
+                : item
+            )
           );
         });
       }
@@ -244,6 +261,104 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
           return {
             ...p,
             comments: [...p.comments, newComment],
+          };
+        })
+      );
+    },
+    [currentUser]
+  );
+
+  const handleAddPostReview = useCallback(
+    (postId: string, rating: number, comment: string) => {
+      const cleanComment = comment.trim();
+      if (!cleanComment) return;
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          const nextReview = {
+            id: `rev_${Date.now()}`,
+            authorId: currentUser.id,
+            authorName: currentUser.name,
+            authorAvatar: currentUser.avatar,
+            rating: Math.min(5, Math.max(1, Math.round(rating))),
+            comment: cleanComment,
+            verifiedPurchase: Boolean(p.verifiedPurchase),
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...p,
+            reviews: [nextReview, ...(p.reviews || [])],
+          };
+        })
+      );
+    },
+    [currentUser]
+  );
+
+  const handleAddPostQuestion = useCallback(
+    (postId: string, question: string) => {
+      const cleanQ = question.trim();
+      if (!cleanQ) return;
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          const nextQ = {
+            id: `qna_${Date.now()}`,
+            authorId: currentUser.id,
+            authorName: currentUser.name,
+            question: cleanQ,
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...p,
+            qna: [nextQ, ...(p.qna || [])],
+          };
+        })
+      );
+    },
+    [currentUser]
+  );
+
+  const handleAnswerPostQuestion = useCallback(
+    (postId: string, questionId: string, answer: string) => {
+      const cleanA = answer.trim();
+      if (!cleanA) return;
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          return {
+            ...p,
+            qna: (p.qna || []).map((q) =>
+              q.id === questionId ? { ...q, answer: cleanA, answeredBy: currentUser.name } : q
+            ),
+          };
+        })
+      );
+    },
+    [currentUser]
+  );
+
+  const handleAddPostBid = useCallback(
+    (postId: string, payload: { amountBdt?: number; deliveryEta?: string; comment: string }) => {
+      const cleanComment = payload.comment.trim();
+      if (!cleanComment) return;
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          const nextBid = {
+            id: `bid_${Date.now()}`,
+            bidderId: currentUser.id,
+            bidderName: currentUser.name,
+            bidderAvatar: currentUser.avatar,
+            amountBdt: payload.amountBdt,
+            deliveryEta: payload.deliveryEta?.trim() || undefined,
+            comment: cleanComment,
+            status: 'submitted' as const,
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...p,
+            bids: [nextBid, ...(p.bids || [])],
           };
         })
       );
@@ -320,6 +435,10 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
     handleContentUpdated,
     handleReactToPost,
     handleAddComment,
+    handleAddPostReview,
+    handleAddPostQuestion,
+    handleAnswerPostQuestion,
+    handleAddPostBid,
     handleToggleSavedPost,
   };
 }

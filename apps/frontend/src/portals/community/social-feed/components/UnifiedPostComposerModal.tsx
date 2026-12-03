@@ -40,7 +40,9 @@ interface UnifiedPostComposerModalProps {
     citizenCategory?: CitizenPostCategory,
     aiSafetyVerified?: boolean,
     aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged',
-    scheduledAt?: string
+    scheduledAt?: string,
+    title?: string,
+    summary?: string
   ) => void;
   onOpenVerificationModal?: () => void;
   onUniversalContentCreated?: (created: unknown) => void;
@@ -91,6 +93,8 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
       }, 150);
       return () => clearTimeout(timer);
     } else {
+      setIsScheduledMode(false);
+      setScheduledDate('');
       setPostTitle('');
       setPostSummary('');
       setContent('');
@@ -172,8 +176,9 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
 
   // Real-time AI Safety & Moderation Analysis
   const aiRiskAssessment = useMemo<'safe' | 'low_risk' | 'high_risk_flagged'>(() => {
-    if (!content.trim()) return 'safe';
-    const lower = content.toLowerCase();
+    const combined = `${postTitle} ${postSummary} ${content}`.trim();
+    if (!combined) return 'safe';
+    const lower = combined.toLowerCase();
     const highRiskKeywords = [
       'অস্ত্র', 'পিস্তল', 'বন্দুক', 'weapon', 'gun', 'explosive',
       'মাদক', 'হেরোইন', 'ড্রাগ', 'drug', 'ইয়াবা', 'গাঁজা',
@@ -182,7 +187,7 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
     ];
     const hasHighRisk = highRiskKeywords.some((keyword) => lower.includes(keyword));
     return hasHighRisk ? 'high_risk_flagged' : 'safe';
-  }, [content]);
+  }, [postTitle, postSummary, content]);
 
   const pickerItems = useMemo(() => {
     const base = pickerMode === 'service'
@@ -200,10 +205,13 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
 
   const isCitizenVerified = currentUser.personalVerification?.status === 'verified';
   const requiresCitizenVerification = citizenCategory !== 'general';
+  const hasAnyContent = Boolean(
+    postTitle.trim() || postSummary.trim() || content.trim() || selectedProduct || mediaPreview
+  );
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!content.trim() && !selectedProduct && !mediaPreview) return;
+    if (!hasAnyContent) return;
 
     if (requiresCitizenVerification && !isCitizenVerified && onOpenVerificationModal) {
       onOpenVerificationModal();
@@ -223,15 +231,21 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
         }
       : undefined;
 
+    const cleanTitle = postTitle.trim() || undefined;
+    const cleanSummary = postSummary.trim() || undefined;
+    const finalContent = content.trim() || cleanSummary || cleanTitle || '';
+
     onCreatePost(
-      content.trim(),
+      finalContent,
       tagged,
       mediaPreview || undefined,
       postType,
       citizenCategory,
       aiRiskAssessment === 'safe',
       aiRiskAssessment,
-      isScheduledMode && scheduledDate ? scheduledDate : undefined
+      isScheduledMode && scheduledDate ? scheduledDate : undefined,
+      cleanTitle,
+      cleanSummary
     );
 
     onClose();
@@ -299,7 +313,7 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
             <button
               type="button"
               onClick={() => handleSubmit()}
-              disabled={!content.trim() && !selectedProduct && !mediaPreview}
+              disabled={!hasAnyContent}
               className="inline-flex min-h-10 items-center gap-1.5 px-5 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white font-bold text-xs shadow-md shadow-[#315CFF]/20 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer active:scale-95"
             >
               <span>{isBn ? 'শেয়ার করুন' : 'Publish'}</span>
@@ -501,36 +515,119 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
             </div>
           )}
 
-          {/* Main Text Input Area */}
-          <div className="space-y-2">
-            <textarea
-              ref={textareaRef}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={
-                postType === 'story'
-                  ? isBn
-                    ? '২৪ ঘণ্টার স্টোরি আপডেট বা লাইভ ড্রপ লিখুন...'
-                    : 'Share a 24h story update, drop, or moment...'
-                  : postType === 'demand'
-                  ? isBn
-                    ? 'কী পণ্য কত পরিমাণ কিনতে চান? বাজেট ও ডেলিভারি লোকেশন লিখুন...'
-                    : 'What wholesale item do you need? State quantity, target price, and delivery district...'
-                  : postType === 'sale'
-                  ? isBn
-                    ? 'পণ্যটির বিস্তারিত বিবরণ, পাইকারি লট সাইজ ও মূল্য উল্লেখ করুন...'
-                    : 'Describe the products, wholesale lot specifications, and terms...'
-                  : postType === 'offer_promo'
-                  ? isBn
-                    ? 'বিশেষ অফার, ছাড়ের শর্ত বা ভাউচার কোড বিবরণ লিখুন...'
-                    : 'Post your promotional campaign, voucher details, or discount terms...'
-                  : isBn
-                  ? `${currentUser.name.split(' ')[0]}, আপনার মনের কথা বা ব্যবসার আপডেট লিখুন...`
-                  : `What's on your mind, ${currentUser.name.split(' ')[0]}?`
-              }
-              rows={postType === 'story' ? 4 : 5}
-              className="w-full resize-none rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3.5 sm:p-4 text-sm leading-relaxed text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:border-[#315CFF] focus:outline-none focus:ring-1 focus:ring-[#315CFF]/30"
-            />
+          {/* Structured Product-Style Post Writing System: Heading + Short Details + Full Details */}
+          <div className="space-y-3 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)]/50 p-3.5 sm:p-4">
+            {/* 1. Heading (Bold Post Title) */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between px-0.5">
+                <label
+                  htmlFor="unified-post-heading"
+                  className="text-[11px] font-extrabold text-[var(--pm-text)]"
+                >
+                  {isBn ? 'শিরোনাম (Heading)' : 'Heading'}
+                </label>
+                <span className="text-[10px] font-medium text-[var(--pm-muted)]">
+                  {isBn ? 'কার্ডে বোল্ড হেডার হিসেবে দেখাবে' : 'Shown bold on feed card'}
+                </span>
+              </div>
+              <input
+                id="unified-post-heading"
+                type="text"
+                maxLength={140}
+                value={postTitle}
+                onChange={(e) => setPostTitle(e.target.value)}
+                placeholder={
+                  postType === 'demand'
+                    ? isBn
+                      ? 'যেমন: জরুরি ৫০০ বস্তা প্রিমিয়াম মিনিকেট চাল প্রয়োজন...'
+                      : 'e.g., Need 500 Bags of Premium Grade A Rice...'
+                    : postType === 'sale'
+                    ? isBn
+                      ? 'যেমন: প্রিমিয়াম কটন টি-শার্ট হোলসেল লট ও রিটেল সেল...'
+                      : 'e.g., Premium Cotton T-Shirts Wholesale Lot & Retail...'
+                    : postType === 'offer_promo'
+                    ? isBn
+                      ? 'যেমন: ঈদ ধামাকা ২০% ফ্ল্যাশ ডিসকাউন্ট অফার!'
+                      : 'e.g., Flash 20% Bulk Order Discount Campaign!'
+                    : isBn
+                    ? 'আপনার পোস্ট বা পণ্যের আকর্ষণীয় শিরোনাম লিখুন...'
+                    : 'Write a clear, bold headline for your post...'
+                }
+                className="w-full rounded-xl border border-[var(--pm-border)] bg-[var(--pm-card)] px-3.5 py-2.5 text-sm sm:text-[15px] font-extrabold text-[var(--pm-text)] placeholder:font-medium placeholder:text-[var(--pm-muted)] focus:border-[#315CFF] focus:outline-none focus:ring-1 focus:ring-[#315CFF]/30"
+              />
+            </div>
+
+            {/* 2. Short Details (Expandable Summary) */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between px-0.5">
+                <label
+                  htmlFor="unified-post-summary"
+                  className="text-[11px] font-extrabold text-[var(--pm-text)]"
+                >
+                  {isBn ? 'সংক্ষিপ্ত বিবরণ (Short Details)' : 'Short Details'}
+                </label>
+                <span className="text-[10px] font-medium text-[var(--pm-muted)]">
+                  {isBn ? 'ক্লিক করলে কার্ডের ভেতরে খুলবে' : 'Expands inline on card tap'}
+                </span>
+              </div>
+              <textarea
+                id="unified-post-summary"
+                rows={2}
+                maxLength={320}
+                value={postSummary}
+                onChange={(e) => setPostSummary(e.target.value)}
+                placeholder={
+                  isBn
+                    ? '১–২ লাইনের মূল তথ্য লিখুন (দাম, স্টক, কোয়ালিটি বা দ্রুত সারসংক্ষেপ)...'
+                    : 'Write a 1–2 line summary (key highlights, pricing, quantity, or takeaway)...'
+                }
+                className="w-full resize-none rounded-xl border border-[var(--pm-border)] bg-[var(--pm-card)] px-3.5 py-2 text-xs sm:text-[13px] leading-relaxed text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:border-[#315CFF] focus:outline-none focus:ring-1 focus:ring-[#315CFF]/30"
+              />
+            </div>
+
+            {/* 3. Full Details (Complete Product / Story / Spec Body) */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between px-0.5">
+                <label
+                  htmlFor="unified-post-details"
+                  className="text-[11px] font-extrabold text-[var(--pm-text)]"
+                >
+                  {isBn ? 'বিস্তারিত তথ্য (Full Details)' : 'Full Details'}
+                </label>
+                <span className="text-[10px] font-medium text-[var(--pm-muted)]">
+                  {isBn ? '“See More Details” পেজে সম্পূর্ণ দেখাবে' : 'Shown in full post details page'}
+                </span>
+              </div>
+              <textarea
+                id="unified-post-details"
+                ref={textareaRef}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={
+                  postType === 'story'
+                    ? isBn
+                      ? '২৪ ঘণ্টার স্টোরির বিস্তারিত বিবরণ বা লাইভ আপডেট লিখুন...'
+                      : 'Share full 24h story update, drop details, or moment...'
+                    : postType === 'demand'
+                    ? isBn
+                      ? 'পণ্যটির স্পেসিফিকেশন, বাজেট, পরিমাণ এবং ডেলিভারি লোকেশনের সম্পূর্ণ তথ্য লিখুন...'
+                      : 'Add complete item specs, quantity, target budget, and delivery district...'
+                    : postType === 'sale'
+                    ? isBn
+                      ? 'পণ্যটির সম্পূর্ণ স্পেসিফিকেশন, ব্র্যান্ড, ওয়ারেন্টি, MOQ ও ডেলিভারি শর্ত লিখুন...'
+                      : 'Add full product specifications, warranty, MOQ, pricing, and delivery terms...'
+                    : postType === 'offer_promo'
+                    ? isBn
+                      ? 'ক্যাম্পেইনের সম্পূর্ণ শর্তাবলি, ডিসকাউন্ট ও ভাউচার কোড বিবরণ লিখুন...'
+                      : 'Add complete offer terms, eligibility, voucher code, and validity details...'
+                    : isBn
+                    ? `${currentUser.name.split(' ')[0]}, সম্পূর্ণ বিবরণ, স্পেসিফিকেশন বা গল্প লিখুন...`
+                    : `Write full details, product specs, or complete story, ${currentUser.name.split(' ')[0]}...`
+                }
+                rows={postType === 'story' ? 3 : 4}
+                className="w-full resize-none rounded-xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3 sm:p-3.5 text-sm leading-relaxed text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:border-[#315CFF] focus:outline-none focus:ring-1 focus:ring-[#315CFF]/30"
+              />
+            </div>
 
             {/* Media Upload Error */}
             {mediaError && (
@@ -820,7 +917,7 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
             <button
               type="button"
               onClick={() => handleSubmit()}
-              disabled={!content.trim() && !selectedProduct && !mediaPreview}
+              disabled={!hasAnyContent}
               className="flex-1 sm:flex-initial inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-6 text-xs font-bold text-white shadow-md shadow-[#315CFF]/20 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer active:scale-95"
             >
               <span>{isBn ? 'শেয়ার করুন' : 'Share'}</span>
@@ -844,10 +941,10 @@ export const UnifiedPostComposerModal: React.FC<UnifiedPostComposerModalProps> =
           if (onUniversalContentCreated) {
             onUniversalContentCreated(created);
           } else {
-            const anyItem = created as { body?: string; title?: string; mediaUrls?: string[]; contentType?: string };
+            const anyItem = created as { body?: string; title?: string; summary?: string; mediaUrls?: string[]; contentType?: string };
             const postText = anyItem.body || anyItem.title || 'Universal Publication';
             const media = anyItem.mediaUrls?.[0];
-            onCreatePost(postText, undefined, media, postType, citizenCategory);
+            onCreatePost(postText, undefined, media, postType, citizenCategory, true, 'safe', undefined, anyItem.title, anyItem.summary);
           }
         }}
       />

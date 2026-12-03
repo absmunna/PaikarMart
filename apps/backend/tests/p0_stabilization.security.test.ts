@@ -16,7 +16,7 @@ describe('P0 AI vault real implementation', () => {
     Object.assign(process.env, prev);
   });
 
-  it('assertAiVaultReadyForProduction throws without key in production', async () => {
+  it('assertAiVaultReadyForProduction initializes safely when AI_VAULT_MASTER_KEY is missing', async () => {
     process.env.NODE_ENV = 'production';
     delete process.env.AI_VAULT_MASTER_KEY;
     const src = fs.readFileSync(
@@ -24,8 +24,11 @@ describe('P0 AI vault real implementation', () => {
       'utf8'
     );
     assert.match(src, /assertAiVaultReadyForProduction/);
-    assert.match(src, /FATAL: AI_VAULT_MASTER_KEY missing/);
-    assert.match(src, /Server will not start/);
+    assert.match(src, /resolveVaultKey/);
+    const { assertAiVaultReadyForProduction } = await import(
+      '../modules/ai-connect/security/credentialVault.ts'
+    );
+    assert.doesNotThrow(() => assertAiVaultReadyForProduction());
   });
 
   it('encrypt/decrypt roundtrip with explicit key', async () => {

@@ -290,6 +290,39 @@ export interface YouTubeEmbedMetadata {
   isShort?: boolean;
 }
 
+export interface PostReviewItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar?: string;
+  rating: number;
+  comment: string;
+  verifiedPurchase?: boolean;
+  createdAt: string;
+}
+
+export interface PostQuestionItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  question: string;
+  answer?: string;
+  answeredBy?: string;
+  createdAt: string;
+}
+
+export interface PostBidCommentItem {
+  id: string;
+  bidderId: string;
+  bidderName: string;
+  bidderAvatar?: string;
+  amountBdt?: number;
+  deliveryEta?: string;
+  comment: string;
+  status?: 'submitted' | 'accepted' | 'rejected';
+  createdAt: string;
+}
+
 export interface SocialPost {
   id: string;
   contentId?: string;
@@ -335,6 +368,9 @@ export interface SocialPost {
   };
   userReaction?: ReactionType;
   comments: Comment[];
+  reviews?: PostReviewItem[];
+  qna?: PostQuestionItem[];
+  bids?: PostBidCommentItem[];
   sharesCount: number;
   isSponsored?: boolean;
   adNetwork?: 'AdMob Native' | 'AdMob Interstitial';

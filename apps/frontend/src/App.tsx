@@ -185,6 +185,10 @@ function AppInner() {
     handleContentUpdated,
     handleReactToPost,
     handleAddComment,
+    handleAddPostReview,
+    handleAddPostQuestion,
+    handleAnswerPostQuestion,
+    handleAddPostBid,
     handleToggleSavedPost,
   } = useSocialFeedStore({
     currentUser,
@@ -626,6 +630,10 @@ function AppInner() {
             onContentUpdated={handleContentUpdated}
             onReactToPost={handleReactToPost}
             onAddComment={handleAddComment}
+            onAddPostReview={handleAddPostReview}
+            onAddPostQuestion={handleAddPostQuestion}
+            onAnswerPostQuestion={handleAnswerPostQuestion}
+            onAddPostBid={handleAddPostBid}
             onToggleSavedPost={handleToggleSavedPost}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}

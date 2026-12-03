@@ -197,6 +197,8 @@ export async function fetchSocialFeedResult(
 }
 
 export interface CreateSocialPostPayload {
+  title?: string;
+  summary?: string;
   content: string;
   authorName?: string;
   authorHandle?: string;

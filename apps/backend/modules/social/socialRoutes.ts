@@ -75,14 +75,16 @@ socialRouter.get('/', optionalFirebaseAuth, async (_req: Request, res: Response)
 });
 
 const handleCreatePost = async (req: Request, res: Response) => {
-  const content = String(req.body?.content || '').trim().slice(0, 2000);
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) || undefined : undefined;
+  const summary = typeof req.body?.summary === 'string' ? req.body.summary.trim().slice(0, 400) || undefined : undefined;
+  const content = String(req.body?.content || summary || title || '').trim().slice(0, 4000);
   const safeMediaUrl = isSafeMediaUrl(req.body?.mediaUrl) || undefined;
   const taggedProduct = req.body?.taggedProduct && typeof req.body.taggedProduct === 'object'
     ? req.body.taggedProduct
     : undefined;
 
-  if (!content && !safeMediaUrl && !taggedProduct) {
-    res.status(400).json({ error: 'Post content or media is required.' });
+  if (!content && !title && !summary && !safeMediaUrl && !taggedProduct) {
+    res.status(400).json({ error: 'Post content, heading, or media is required.' });
     return;
   }
 
@@ -137,6 +139,8 @@ const handleCreatePost = async (req: Request, res: Response) => {
     authorAvatar:
       isSafeMediaUrl(req.body?.authorAvatar) ||
       'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&h=150&q=80',
+    ...(title ? { title } : {}),
+    ...(summary ? { summary } : {}),
     content,
     mediaUrl: safeMediaUrl,
     postType,
@@ -155,6 +159,8 @@ const handleCreatePost = async (req: Request, res: Response) => {
   const finalPost = persisted
     ? {
         ...persisted,
+        ...(title ? { title } : {}),
+        ...(summary ? { summary } : {}),
         ...(taggedProduct && !persisted.taggedProduct ? { taggedProduct } : {}),
       }
     : fallbackPost;

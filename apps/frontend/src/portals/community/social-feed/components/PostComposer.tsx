@@ -31,7 +31,10 @@ interface PostComposerProps {
     postType?: PostType,
     citizenCategory?: CitizenPostCategory,
     aiSafetyVerified?: boolean,
-    aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged'
+    aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged',
+    scheduledAt?: string,
+    title?: string,
+    summary?: string
   ) => void;
   onOpenVerificationModal?: () => void;
   onUniversalContentCreated?: (created: unknown) => void;

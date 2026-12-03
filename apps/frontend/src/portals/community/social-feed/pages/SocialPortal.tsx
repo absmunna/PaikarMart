@@ -40,7 +40,10 @@ interface SocialPortalProps {
     postType?: PostType,
     citizenCategory?: CitizenPostCategory,
     aiSafetyVerified?: boolean,
-    aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged'
+    aiRiskAssessment?: 'safe' | 'low_risk' | 'high_risk_flagged',
+    scheduledAt?: string,
+    title?: string,
+    summary?: string
   ) => void;
   onReactToPost: (postId: string, reaction: ReactionType) => void;
   onAddComment: (postId: string, commentText: string) => void;

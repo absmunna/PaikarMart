@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   ThumbsUp, 
@@ -22,7 +22,11 @@ import {
   Building2,
   Clock,
   Copy,
-  Check
+  Check,
+  Briefcase,
+  MessageSquare,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { formatDisplayHandle, normalizeHandle, CONTENT_TYPE_REGISTRY, parseAndValidateYouTubeUrl } from '@paikarmart/shared';
 import { SocialPost, ReactionType, User, CommerceItem } from '@/types';
@@ -92,6 +96,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isTextExpanded, setIsTextExpanded] = useState(false);
   const commentInputRef = React.useRef<HTMLInputElement | null>(null);
   const postMenuRef = React.useRef<HTMLDivElement | null>(null);
   const inlineVideoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -198,6 +203,66 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const linkedProduct = post.taggedProduct 
     ? commerceItems.find(i => i.id === post.taggedProduct?.id)
     : null;
+
+  const explicitTitle = post.title?.trim() || '';
+  const explicitSummary = post.summary?.trim() || '';
+  const fullContent = post.content?.trim() || '';
+
+  const boldHeadline = useMemo(() => {
+    if (explicitTitle) return explicitTitle;
+    if (post.taggedProduct?.title && !fullContent.toLowerCase().startsWith(post.taggedProduct.title.toLowerCase())) {
+      return post.taggedProduct.title;
+    }
+    const firstLine = fullContent.split(/\n+/)[0]?.trim() || '';
+    if (firstLine.length <= 92) return firstLine;
+    return `${firstLine.slice(0, 88).trimEnd()}...`;
+  }, [explicitTitle, post.taggedProduct?.title, fullContent]);
+
+  const shortDescription = useMemo(() => {
+    if (explicitSummary) return explicitSummary;
+    if (explicitTitle) {
+      return fullContent.length > 180 ? `${fullContent.slice(0, 176).trimEnd()}...` : fullContent;
+    }
+    if (post.taggedProduct?.title && boldHeadline === post.taggedProduct.title) {
+      return fullContent.length > 180 ? `${fullContent.slice(0, 176).trimEnd()}...` : fullContent;
+    }
+    const cleanHead = boldHeadline.replace(/\.\.\.$/, '').trim();
+    const remainder = fullContent.slice(cleanHead.length).trim();
+    if (remainder) {
+      return remainder.length > 170 ? `${remainder.slice(0, 166).trimEnd()}...` : remainder;
+    }
+    return fullContent;
+  }, [explicitSummary, explicitTitle, fullContent, boldHeadline, post.taggedProduct?.title]);
+
+  const hasLongOrExtraDetails = useMemo(() => {
+    const hasDistinctFullBody =
+      Boolean(fullContent) &&
+      (fullContent !== boldHeadline || (Boolean(explicitSummary) && fullContent !== explicitSummary)) &&
+      (fullContent.length > 120 || Boolean(explicitTitle && explicitSummary && fullContent.length > 0));
+    return Boolean(
+      hasDistinctFullBody ||
+        post.taggedProduct ||
+        isDemandPost ||
+        post.postType === 'sale' ||
+        post.postType === 'offer_promo' ||
+        (post.reviews?.length ?? 0) > 0 ||
+        (post.qna?.length ?? 0) > 0 ||
+        (post.bids?.length ?? 0) > 0
+    );
+  }, [
+    fullContent,
+    boldHeadline,
+    explicitSummary,
+    explicitTitle,
+    post.taggedProduct,
+    isDemandPost,
+    post.postType,
+    post.reviews?.length,
+    post.qna?.length,
+    post.bids?.length,
+  ]);
+
+  const postDetailsPath = `/portal/social/post/${encodeURIComponent(post.id)}`;
 
   return (
     <ContentCard id={`post-${post.id}`} className="p-4 sm:p-6 space-y-3 sm:space-y-4">
@@ -465,12 +530,60 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
         </div>
       </div>
 
-      {/* Post Text Content */}
-      <p className={`text-[15px] leading-relaxed whitespace-pre-line px-1 ${
-        post.postType === 'demand' ? 'text-[var(--pm-text)] font-bold italic' : 'text-[var(--pm-text)] font-medium'
-      }`}>
-        {post.content}
-      </p>
+      {/* Structured Post Text: Clickable Bold Header -> Short Details -> See More Details */}
+      {(boldHeadline || fullContent) && (
+        <div className="px-1 space-y-2">
+          <button
+            type="button"
+            onClick={() => setIsTextExpanded((prev) => !prev)}
+            aria-expanded={isTextExpanded}
+            className="w-full text-left group/headline cursor-pointer flex items-start justify-between gap-2 rounded-xl py-0.5 transition-colors hover:text-[#315CFF]"
+          >
+            <h3
+              className={`text-[15px] sm:text-[16px] leading-snug font-extrabold text-[var(--pm-text)] group-hover/headline:text-[#315CFF] transition-colors ${
+                post.postType === 'demand' ? 'italic' : ''
+              }`}
+            >
+              {boldHeadline || fullContent}
+            </h3>
+            <span className="shrink-0 inline-flex items-center gap-0.5 text-[11px] font-bold text-[#315CFF] pt-0.5">
+              <span>{isTextExpanded ? (isBn ? 'সংক্ষেপ' : 'Hide') : (isBn ? 'দেখুন' : 'See')}</span>
+              {isTextExpanded ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </span>
+          </button>
+
+          {isTextExpanded && (
+            <div className="space-y-2.5 animate-fade-in border-l-2 border-[#315CFF]/30 pl-3">
+              {shortDescription && shortDescription !== boldHeadline && (
+                <p className="text-[14px] leading-relaxed whitespace-pre-line font-medium text-[var(--pm-text)]/90">
+                  {shortDescription}
+                </p>
+              )}
+              {(!shortDescription || shortDescription === boldHeadline) && fullContent && (
+                <p className="text-[14px] leading-relaxed whitespace-pre-line font-medium text-[var(--pm-text)]/90">
+                  {fullContent}
+                </p>
+              )}
+              {hasLongOrExtraDetails && (
+                <div className="pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(postDetailsPath)}
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#315CFF] hover:text-[#7557F5] hover:underline cursor-pointer"
+                  >
+                    <span>{isBn ? 'আরও বিস্তারিত দেখুন' : 'See More Details'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* YouTube Review Video Embed */}
       {isYouTubePost && (
@@ -796,6 +909,25 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
           count={effectiveSharesCount}
           onClick={handleShare}
         />
+        {(isDemandPost || post.postType === 'demand') && (
+          <CardActionButton
+            icon={Briefcase}
+            label={isBn ? 'প্রস্তাব / কোটেশন পাঠান' : 'Send Proposal / Quote'}
+            active={isDemandDrawerOpen}
+            onClick={() => setIsDemandDrawerOpen(true)}
+          />
+        )}
+        {post.postType === 'sale' && !isDemandPost && (
+          <CardActionButton
+            icon={MessageSquare}
+            label={isBn ? 'বিক্রেতাকে বার্তা দিন' : 'Contact Seller'}
+            active={Boolean(sentNotice)}
+            onClick={() => {
+              setSentNotice(isBn ? 'বিক্রেতাকে বার্তা পাঠানো হয়েছে!' : 'Message sent to seller!');
+              setTimeout(() => setSentNotice(null), 2500);
+            }}
+          />
+        )}
       </CardActionBar>
       {shareStatus && (
         <p role="status" className="text-center text-[11px] text-[var(--pm-muted)]">
@@ -807,6 +939,14 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                 ? (isBn ? 'এই ডিভাইসে শেয়ার সুবিধা নেই।' : 'Sharing is unavailable on this device.')
                 : (isBn ? 'পোস্ট শেয়ার করা যায়নি।' : 'Could not share this post.')}
         </p>
+      )}
+      {sentNotice && (
+        <div
+          role="status"
+          className="p-2.5 rounded-2xl bg-[var(--pm-success-soft)] border border-[var(--pm-success)]/25 text-[var(--pm-success)] text-xs font-black text-center animate-scale-in"
+        >
+          {sentNotice}
+        </div>
       )}
 
       {/* Embedded Tagged Commercial Item Card */}
@@ -879,42 +1019,6 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
         </div>
       )}
 
-      {/* Demand & Used Product CTA Bar */}
-      {(post.postType === 'demand' || post.postType === 'sale') && (
-        <div className="space-y-3 pt-2">
-          {sentNotice && (
-            <div className="p-3 rounded-2xl bg-[var(--pm-success-soft)] border border-[var(--pm-success)]/25 text-[var(--pm-success)] text-xs font-black text-center animate-scale-in">
-              {sentNotice}
-            </div>
-          )}
-          <div className="flex items-center gap-3">
-            <button 
-              type="button"
-              onClick={() => {
-                const msg =
-                  post.postType === 'demand'
-                    ? isBn
-                      ? 'ক্রেতাকে প্রস্তাব পাঠানো হয়েছে!'
-                      : 'Proposal sent to buyer!'
-                    : isBn
-                      ? 'বিক্রেতাকে বার্তা পাঠানো হয়েছে!'
-                      : 'Message sent to seller!';
-                setSentNotice(msg);
-                setTimeout(() => setSentNotice(null), 2500);
-              }}
-              className={`flex-1 py-3.5 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all active-scale shadow-lg cursor-pointer ${
-                post.postType === 'demand' 
-                  ? 'bg-orange-600 hover:bg-orange-700 text-white shadow-orange-600/30' 
-                  : 'bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)]'
-              }`}
-            >
-              {post.postType === 'demand'
-                ? isBn ? 'প্রস্তাব পাঠান' : 'I Have This / Send Proposal'
-                : isBn ? 'বিক্রেতাকে বার্তা দিন' : 'Contact Seller'}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Comment Section - Refined */}
       {showComments && (

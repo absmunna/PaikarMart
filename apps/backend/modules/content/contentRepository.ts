@@ -357,7 +357,7 @@ export async function insertCanonicalContent(record: CanonicalContentRecord, req
     if (!shouldUseSupabase() || !supabaseAdmin) throw new Error('Database required for insertCanonicalContent');
   }
   memoryContents.set(record.id, record);
-  for (let i = 0; i < (record.mediaUrls || []).length; i++) {
+  for (let i = 0; i < record.mediaUrls.length; i++) {
     const url = record.mediaUrls[i];
     const mediaItem: ContentMediaRecord = {
       id: crypto.randomUUID(),
@@ -480,10 +480,13 @@ export async function listDemandResponsesForContent(contentId: string): Promise<
   return memoryDemandResponses.get(contentId) || [];
 }
 
-export async function updateDemandResponseStatus(params: { responseId: string; contentId: string; status: string }): Promise<DemandResponseRecord | null> {
+export async function updateDemandResponseStatus(params: { responseId: string; contentId: string; status: DemandResponseRecord['status'] | string }): Promise<DemandResponseRecord | null> {
   const list = memoryDemandResponses.get(params.contentId) || [];
   const item = list.find((r) => r.id === params.responseId);
-  if (item) (item as any).status = params.status;
+  if (item) {
+    (item as any).status = params.status;
+    (item as any).updatedAt = new Date().toISOString();
+  }
   return item || null;
 }
 
@@ -578,32 +581,147 @@ export function clearInMemoryContentStores(): void {
   resetContentRepositoryForTests();
 }
 
-export const createUniversalContentRecord = async (authorUidOrInput: string | any, inputArg?: any) => {
-  const input = typeof authorUidOrInput === 'string' ? { authorUid: authorUidOrInput, ...inputArg } : authorUidOrInput;
-  const record = { ...input } as CanonicalContentRecord;
-  if (!record.id) record.id = crypto.randomUUID();
-  if (!record.createdAt) record.createdAt = new Date().toISOString();
-  if (!record.updatedAt) record.updatedAt = record.createdAt;
+export const createUniversalContentRecord = async (
+  authorUidOrInput: string | Record<string, any>,
+  maybeInput?: {
+    contentType?: string;
+    body?: string;
+    title?: string;
+    summary?: string;
+    expiresAt?: string;
+    structuredPayload?: Record<string, unknown>;
+    requestedSurfaces?: DistributionSurface[];
+  }
+): Promise<CanonicalContentRecord> => {
+  if (typeof authorUidOrInput === 'object' && authorUidOrInput !== null) {
+    const record = { ...authorUidOrInput } as CanonicalContentRecord;
+    if (!record.id) record.id = crypto.randomUUID();
+    if (!record.mediaUrls) record.mediaUrls = [];
+    if (!record.createdAt) record.createdAt = new Date().toISOString();
+    if (!record.updatedAt) record.updatedAt = record.createdAt;
+    return insertCanonicalContent(record, (authorUidOrInput as any).requestedSurfaces);
+  }
+  const input = maybeInput || {};
+  const now = new Date().toISOString();
+  const def = getContentTypeDefinition(input.contentType || 'text_post') || getContentTypeDefinition('text_post')!;
+  const record: CanonicalContentRecord = {
+    id: crypto.randomUUID(),
+    authorProfileId: null,
+    authorUid: authorUidOrInput,
+    authorName: 'Test Author',
+    authorAvatar: null,
+    authorVerified: false,
+    businessId: null,
+    contentType: def.id,
+    category: def.category,
+    title: input.title || null,
+    summary: input.summary || null,
+    body: input.body || '',
+    structuredPayload: input.structuredPayload || {},
+    mediaUrls: [],
+    visibility: 'public',
+    lifecycleStatus: def.category === 'demand' ? 'open' : 'published',
+    moderationStatus: 'approved',
+    aiAssisted: false,
+    aiMetadata: {},
+    scheduledAt: null,
+    publishedAt: now,
+    startsAt: now,
+    expiresAt: input.expiresAt || null,
+    completedAt: null,
+    archivedAt: null,
+    deletedAt: null,
+    externalPlatform: null,
+    externalUrl: null,
+    externalVideoId: null,
+    externalMetadata: {},
+    taggedProductId: null,
+    citizenCategory: 'general',
+    legacySocialPostId: null,
+    verifiedPurchase: false,
+    responsesCount: 0,
+    viewsCount: 0,
+    likesCount: 0,
+    commentsCount: 0,
+    sharesCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
   return insertCanonicalContent(record, input.requestedSurfaces);
 };
 
 export const getUniversalContentById = findCanonicalContentById;
 
-export const saveUniversalContentDraft = async (authorUidOrInput: string | any, inputArg?: any) => {
-  const input = typeof authorUidOrInput === 'string' ? { authorUid: authorUidOrInput, ...inputArg } : authorUidOrInput;
-  const record = { ...input, lifecycleStatus: 'draft' } as CanonicalContentRecord;
-  return insertCanonicalContent(record);
+export const saveUniversalContentDraft = async (
+  authorUidOrInput: string | Record<string, any>,
+  maybeInput?: {
+    contentType?: string;
+    body?: string;
+    title?: string;
+  }
+): Promise<CanonicalContentRecord> => {
+  if (typeof authorUidOrInput === 'object' && authorUidOrInput !== null) {
+    const record = { mediaUrls: [], ...authorUidOrInput, lifecycleStatus: 'draft' } as CanonicalContentRecord;
+    if (!record.id) record.id = crypto.randomUUID();
+    if (!record.createdAt) record.createdAt = new Date().toISOString();
+    if (!record.updatedAt) record.updatedAt = record.createdAt;
+    return insertCanonicalContent(record);
+  }
+  const item = await createUniversalContentRecord(authorUidOrInput, maybeInput);
+  item.lifecycleStatus = 'draft';
+  item.publishedAt = null;
+  return updateCanonicalContentRecord(item);
 };
 
-export const updateUniversalContentLifecycle = async (idOrInput: string | { id: string; lifecycleStatus: ContentLifecycleStatus }, statusArg?: ContentLifecycleStatus) => {
-  const input = typeof idOrInput === 'string' ? { id: idOrInput, lifecycleStatus: statusArg as ContentLifecycleStatus } : idOrInput;
-  const existing = await findCanonicalContentById(input.id);
+export const updateUniversalContentLifecycle = async (
+  idOrInput: string | { id: string; lifecycleStatus: ContentLifecycleStatus },
+  maybeStatus?: ContentLifecycleStatus
+): Promise<CanonicalContentRecord> => {
+  const id = typeof idOrInput === 'string' ? idOrInput : idOrInput.id;
+  const newStatus = typeof idOrInput === 'string' ? maybeStatus! : idOrInput.lifecycleStatus;
+  const existing = await findCanonicalContentById(id);
   if (!existing) throw new Error('Content not found');
-  existing.lifecycleStatus = input.lifecycleStatus;
+  existing.lifecycleStatus = newStatus;
+  if (newStatus === 'archived') existing.archivedAt = new Date().toISOString();
+  if (newStatus === 'expired') existing.expiresAt = new Date().toISOString();
   return updateCanonicalContentRecord(existing);
 };
 
-export const createDemandResponse = async (input: any) => addDemandResponseRecord(input);
+export const createDemandResponse = async (input: {
+  contentId: string;
+  responderId?: string;
+  responderUid?: string;
+  responderName?: string;
+  proposedPrice?: number;
+  proposedPriceBdt?: number | null;
+  quantityOffered?: number;
+  deliveryDays?: number;
+  message?: string;
+}): Promise<DemandResponseRecord> => {
+  const content = await findCanonicalContentById(input.contentId);
+  if (
+    content &&
+    ['fulfilled', 'completed', 'expired', 'cancelled', 'archived', 'deleted'].includes(content.lifecycleStatus)
+  ) {
+    throw new Error(`Cannot submit proposal: demand is already ${content.lifecycleStatus} (closed or fulfilled).`);
+  }
+  const now = new Date().toISOString();
+  const resp: DemandResponseRecord = {
+    id: crypto.randomUUID(),
+    contentId: input.contentId,
+    responderProfileId: null,
+    responderUid: input.responderUid || input.responderId || 'supplier',
+    responderName: input.responderName || 'Verified Supplier',
+    proposedPriceBdt: input.proposedPriceBdt ?? input.proposedPrice ?? null,
+    message: input.message || '',
+    deliveryEta: input.deliveryDays ? `${input.deliveryDays} days` : null,
+    taggedProductId: null,
+    status: 'submitted',
+    createdAt: now,
+    updatedAt: now,
+  };
+  return addDemandResponseRecord(resp);
+};
 
 export const listDemandResponses = listDemandResponsesForContent;
 

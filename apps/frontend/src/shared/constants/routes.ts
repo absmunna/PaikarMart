@@ -1,6 +1,7 @@
 export const ROUTE_PATHS = {
   ROOT: '/',
   SOCIAL: '/portal/social',
+  POST_DETAILS: '/portal/social/post/:postId',
   EXPLORE: '/portal/explore',
   MARKETPLACE_HUB: '/hub/marketplace',
   MARKETPLACE_LEGACY: '/portal/marketplace',
@@ -33,6 +34,7 @@ export const ROUTE_PATHS = {
 
 export const PUBLIC_RESTORABLE_PREFIXES: readonly string[] = [
   ROUTE_PATHS.SOCIAL,
+  '/portal/social/post/',
   ROUTE_PATHS.EXPLORE,
   ROUTE_PATHS.MARKETPLACE_HUB,
   '/hub/marketplace/product/',
