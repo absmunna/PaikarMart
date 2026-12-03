@@ -357,7 +357,7 @@ export async function insertCanonicalContent(record: CanonicalContentRecord, req
     if (!shouldUseSupabase() || !supabaseAdmin) throw new Error('Database required for insertCanonicalContent');
   }
   memoryContents.set(record.id, record);
-  for (let i = 0; i < record.mediaUrls.length; i++) {
+  for (let i = 0; i < (record.mediaUrls || []).length; i++) {
     const url = record.mediaUrls[i];
     const mediaItem: ContentMediaRecord = {
       id: crypto.randomUUID(),
@@ -480,10 +480,11 @@ export async function listDemandResponsesForContent(contentId: string): Promise<
   return memoryDemandResponses.get(contentId) || [];
 }
 
-export async function updateDemandResponseStatus(params: { responseId: string; contentId: string; status: string }): Promise<void> {
+export async function updateDemandResponseStatus(params: { responseId: string; contentId: string; status: string }): Promise<DemandResponseRecord | null> {
   const list = memoryDemandResponses.get(params.contentId) || [];
   const item = list.find((r) => r.id === params.responseId);
   if (item) (item as any).status = params.status;
+  return item || null;
 }
 
 export async function recordContentAnalyticsEvent(params: any): Promise<void> {
@@ -577,8 +578,9 @@ export function clearInMemoryContentStores(): void {
   resetContentRepositoryForTests();
 }
 
-export const createUniversalContentRecord = async (input: any) => {
-  const record = input as CanonicalContentRecord;
+export const createUniversalContentRecord = async (authorUidOrInput: string | any, inputArg?: any) => {
+  const input = typeof authorUidOrInput === 'string' ? { authorUid: authorUidOrInput, ...inputArg } : authorUidOrInput;
+  const record = { ...input } as CanonicalContentRecord;
   if (!record.id) record.id = crypto.randomUUID();
   if (!record.createdAt) record.createdAt = new Date().toISOString();
   if (!record.updatedAt) record.updatedAt = record.createdAt;
@@ -587,12 +589,14 @@ export const createUniversalContentRecord = async (input: any) => {
 
 export const getUniversalContentById = findCanonicalContentById;
 
-export const saveUniversalContentDraft = async (input: any) => {
+export const saveUniversalContentDraft = async (authorUidOrInput: string | any, inputArg?: any) => {
+  const input = typeof authorUidOrInput === 'string' ? { authorUid: authorUidOrInput, ...inputArg } : authorUidOrInput;
   const record = { ...input, lifecycleStatus: 'draft' } as CanonicalContentRecord;
   return insertCanonicalContent(record);
 };
 
-export const updateUniversalContentLifecycle = async (input: { id: string; lifecycleStatus: ContentLifecycleStatus }) => {
+export const updateUniversalContentLifecycle = async (idOrInput: string | { id: string; lifecycleStatus: ContentLifecycleStatus }, statusArg?: ContentLifecycleStatus) => {
+  const input = typeof idOrInput === 'string' ? { id: idOrInput, lifecycleStatus: statusArg as ContentLifecycleStatus } : idOrInput;
   const existing = await findCanonicalContentById(input.id);
   if (!existing) throw new Error('Content not found');
   existing.lifecycleStatus = input.lifecycleStatus;

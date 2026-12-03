@@ -204,7 +204,6 @@ test('Universal Content Publishing — System & Security Test Suite', async (t) 
       /Invalid lifecycle transition/i
     );
   });
-
   await t.test('8. Background Lifecycle Sweep (Auto-expiry & Idempotency)', async () => {
     // Create a 24h story with expired timestamp
     const story = await createUniversalContentRecord('user_bob', {

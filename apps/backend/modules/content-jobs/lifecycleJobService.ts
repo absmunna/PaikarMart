@@ -1,4 +1,4 @@
-import { getContentTypeDefinition } from '../../../../packages/shared/src/contentPublishing.js';
+import { getContentTypeDefinition, CONTENT_TYPE_REGISTRY } from '../../../../packages/shared/src/contentPublishing.js';
 import { logger } from '../../services/logger.js';
 import {
   appendActivityLog,
@@ -50,7 +50,7 @@ async function runSingleJobWithIdempotency(params: {
     idempotencyKey: params.idempotencyKey,
   });
 
-  if (alreadyExisted && (job.status === 'completed' || job.status === 'skipped' || job.status === 'running')) {
+  if (alreadyExisted && (job.status === 'completed' || job.status === 'skipped' || job.status === 'processing')) {
     return 'duplicate';
   }
 
@@ -58,7 +58,7 @@ async function runSingleJobWithIdempotency(params: {
   if (!claimed && alreadyExisted) {
     return 'duplicate';
   }
-  job.status = 'running';
+  job.status = 'processing';
   job.attempts += 1;
   await updateContentJobRecord(job);
 
@@ -126,7 +126,9 @@ export async function runContentLifecycleSweep(nowMs: number = Date.now()): Prom
 
       if (
         def?.category === 'social' &&
-        (item.contentType === 'temporary_photo' || item.contentType === 'story_availability') &&
+        CONTENT_TYPE_REGISTRY[item.contentType]?.id &&
+        (item.contentType === 'temporary_photo' ||
+          (def as { legacyPostType?: string }).legacyPostType === 'story') &&
         (item.lifecycleStatus === 'active' || item.lifecycleStatus === 'published') &&
         item.expiresAt
       ) {

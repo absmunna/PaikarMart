@@ -15,7 +15,7 @@ describe('credentialVault runtime', () => {
     process.env.NODE_ENV = 'test';
     process.env.AI_VAULT_MASTER_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
     const { encryptApiKey, decryptApiKey, assertAiVaultReadyForProduction } = await import(
-      '../modules/ai-connect/security/credentialVault.ts'
+      '../modules/ai-connect/security/credentialVault.js'
     );
     assertAiVaultReadyForProduction();
     const { encryptedKey, iv } = encryptApiKey('sk-live-test-secret-value');
@@ -27,7 +27,7 @@ describe('credentialVault runtime', () => {
     process.env.NODE_ENV = 'test';
     process.env.AI_VAULT_MASTER_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
     const { encryptApiKey, decryptApiKey } = await import(
-      '../modules/ai-connect/security/credentialVault.ts'
+      '../modules/ai-connect/security/credentialVault.js'
     );
     const { encryptedKey, iv } = encryptApiKey('secret-data');
     const [enc, tag] = encryptedKey.split(':');
