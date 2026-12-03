@@ -9,4 +9,4 @@ Disallow: /portal/notifications
 Disallow: /portal/profile
 Disallow: /api/
 
-Sitemap: https://paikarmart.vercel.app/sitemap.xml
+Sitemap: https://www.paikarmart.com/sitemap.xml
