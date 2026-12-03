@@ -4,14 +4,7 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import {
-  backendEnv,
-  getConfiguredCorsOrigins,
-  isCourierWebhookConfigured,
-  isLiveDatabaseConfigured,
-  isPersistentFinanceEnabled,
-  assertProductionConfig,
-} from './config/env.js';
+import { backendEnv, assertProductionConfig, getConfigGaps, isLiveDatabaseConfigured, isPersistentFinanceEnabled, isCourierWebhookConfigured } from './config/env.js';
 import { aiRouter } from './modules/ai/aiRoutes.js';
 import { aiConnectRouter } from './modules/ai-connect/routes/aiConnectRoutes.js';
 import { messagingRouter } from './modules/messaging/messagingRoutes.js';
@@ -201,6 +194,7 @@ app.use('/api/v1/jobs/content-lifecycle', contentJobRouter);
 const handleHealthCheck = async (_req: Request, res: Response) => {
   const dbStatus = await checkDatabaseConnection();
   const configWarnings = assertProductionConfig();
+  const configGaps = getConfigGaps();
   res.json({
     status: 'ok',
     version: '1.7.0',
@@ -218,6 +212,7 @@ const handleHealthCheck = async (_req: Request, res: Response) => {
       frontend: 'Vercel (Vite React SPA)',
       firebaseHostingRequired: false,
     },
+    configGaps,
     configWarnings,
   });
 };
