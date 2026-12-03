@@ -1,5 +1,4 @@
 services:
-  # Render Free Web Service — Node Express API (no billing card required)
   - type: web
     name: paikarmart-backend
     runtime: node
@@ -23,6 +22,8 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: DATABASE_URL
+        sync: false
+      - key: AI_VAULT_MASTER_KEY
         sync: false
       - key: CORS_ORIGINS
         sync: false
