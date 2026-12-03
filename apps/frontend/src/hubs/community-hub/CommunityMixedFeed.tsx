@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ClipboardList, MessageSquare, Newspaper, Video } from 'lucide-react';
-import type { CitizenPostCategory, CommerceItem, PortalTab, PostType, ReactionType, SocialPost, TaggedProduct, User } from '@/types';
+import type { CitizenPostCategory, CommerceItem, PortalTab, PostType, ReactionType, SocialPost, Story, StoryReactionType, TaggedProduct, User } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { findRegisteredPortal, getPortalsForHub } from '@/hubs/shared/portalRegistry';
 import { HubFeedCard } from '@/hubs/shared/HubFeedCard';
@@ -18,6 +18,7 @@ const COMMUNITY_ICONS: Record<string, React.ComponentType<{ className?: string }
 interface CommunityMixedFeedProps {
   currentUser: User;
   posts: SocialPost[];
+  stories?: Story[];
   savedPostIds: string[];
   commerceItems: CommerceItem[];
   isLoading?: boolean;
@@ -34,6 +35,7 @@ interface CommunityMixedFeedProps {
     summary?: string
   ) => void;
   onReactToPost: (postId: string, reaction: ReactionType) => void;
+  onReactToStory?: (storyId: string, reaction: StoryReactionType) => void;
   onAddComment: (postId: string, commentText: string) => void;
   onToggleSavedPost: (postId: string) => void;
   onAddToCart: (item: CommerceItem) => void;
@@ -45,11 +47,13 @@ interface CommunityMixedFeedProps {
 export const CommunityMixedFeed: React.FC<CommunityMixedFeedProps> = ({
   currentUser,
   posts,
+  stories,
   savedPostIds,
   commerceItems,
   isLoading = false,
   onCreatePost,
   onReactToPost,
+  onReactToStory,
   onAddComment,
   onToggleSavedPost,
   onAddToCart,
@@ -189,12 +193,14 @@ export const CommunityMixedFeed: React.FC<CommunityMixedFeedProps> = ({
           <SocialPortal
             currentUser={currentUser}
             posts={posts}
+            stories={stories}
             savedPostIds={savedPostIds}
             commerceItems={commerceItems}
             isLoading={isLoading}
             onCreatePost={onCreatePost}
             onUniversalContentCreated={onUniversalContentCreated}
             onReactToPost={onReactToPost}
+            onReactToStory={onReactToStory}
             onAddComment={onAddComment}
             onToggleSavedPost={onToggleSavedPost}
             onAddToCart={onAddToCart}

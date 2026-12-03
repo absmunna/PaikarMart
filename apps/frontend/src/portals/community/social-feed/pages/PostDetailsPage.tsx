@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -116,6 +116,11 @@ export const PostDetailsPage: React.FC<PostDetailsPageProps> = ({
     post?.lifecycleStatus || (post?.postType === 'demand' ? 'open' : '')
   );
 
+  useEffect(() => {
+    setActiveBottomTab(isDemandOrBid ? 'bids' : 'comments');
+    setDemandStatus(post?.lifecycleStatus || (post?.postType === 'demand' ? 'open' : ''));
+  }, [post?.id, isDemandOrBid, post?.lifecycleStatus, post?.postType]);
+
   // Comment state
   const [commentInput, setCommentInput] = useState('');
   const [likedCommentIds, setLikedCommentIds] = useState<string[]>([]);
@@ -163,7 +168,13 @@ export const PostDetailsPage: React.FC<PostDetailsPageProps> = ({
     currentUser.id === post.authorId ||
     (Boolean(currentUser.name) && currentUser.name.toLowerCase() === post.authorName.toLowerCase());
   const totalReactions =
-    post.reactionsCount.like + post.reactionsCount.love + post.reactionsCount.care;
+    post.reactionsCount.like +
+    post.reactionsCount.love +
+    post.reactionsCount.care +
+    (post.reactionsCount.haha ?? 0) +
+    (post.reactionsCount.clap ?? 0) +
+    (post.reactionsCount.wow ?? 0) +
+    (post.reactionsCount.sad ?? 0);
 
   const isYouTubePost = Boolean(
     post.externalPlatform === 'youtube' ||
@@ -654,7 +665,7 @@ export const PostDetailsPage: React.FC<PostDetailsPageProps> = ({
             onClick={handleShare}
           />
 
-          {post.postType === 'demand' && (
+          {isDemandOrBid && (
             <CardActionButton
               icon={Briefcase}
               label={isBn ? 'প্রস্তাব / বিড পাঠান' : 'Send Proposal'}
@@ -663,7 +674,7 @@ export const PostDetailsPage: React.FC<PostDetailsPageProps> = ({
             />
           )}
 
-          {post.postType === 'sale' && (
+          {post.postType === 'sale' && !isDemandOrBid && (
             <CardActionButton
               icon={MessageSquare}
               label={isBn ? 'বিক্রেতাকে বার্তা দিন' : 'Contact Seller'}

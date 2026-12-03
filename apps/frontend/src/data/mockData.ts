@@ -173,32 +173,44 @@ export const INITIAL_STORIES: Story[] = [
   },
   {
     id: 'story_1',
+    authorId: 'vendor_urban_grill',
     authorName: 'Urban Grill HQ',
     authorAvatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&h=150&q=80',
     mediaUrl: '/assets/images/food_delivery_gourmet_burger_1794246670761.jpg',
+    caption: 'Fresh smash burgers sizzling live — 20% off flash combo this hour!',
     isLive: true,
-    viewed: false
+    viewed: false,
+    reactionsCount: { heart: 14, clap: 5, laugh: 2 },
   },
   {
     id: 'story_2',
+    authorId: 'vendor_apex_electronics',
     authorName: 'Apex Electronics',
     authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&h=150&q=80',
     mediaUrl: '/assets/images/wholesale_electronics_pallet_1794246669477.jpg',
-    viewed: false
+    caption: 'New wholesale electronics shipment just landed at Dhaka Hub.',
+    viewed: false,
+    reactionsCount: { heart: 9, clap: 8, laugh: 1 },
   },
   {
     id: 'story_3',
+    authorId: 'vendor_fixpro',
     authorName: 'FixPro Care',
     authorAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&h=150&q=80',
     mediaUrl: '/assets/images/service_technician_home_repair_1794246675258.jpg',
-    viewed: true
+    caption: 'Same-day AC & home appliance servicing across Dhaka.',
+    viewed: true,
+    reactionsCount: { heart: 6, clap: 4, laugh: 0 },
   },
   {
     id: 'story_4',
+    authorId: 'vendor_voltride',
     authorName: 'VoltRide Fleet',
     authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&h=150&q=80',
     mediaUrl: '/assets/images/rideshare_urban_electric_car_1794246674656.jpg',
-    viewed: false
+    caption: 'Quiet, zero-emission city EV rides now 15% faster.',
+    viewed: false,
+    reactionsCount: { heart: 11, clap: 7, laugh: 3 },
   }
 ];
 
@@ -774,7 +786,9 @@ export const INITIAL_POSTS: SocialPost[] = [
     authorName: 'Maya Lin',
     authorAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=120&h=120&q=80',
     timestamp: '15m ago',
-    content: 'Looking for a reliable plumber in the downtown area who can fix a leak today. Need someone available within 2 hours! #PlumberNeeded #BuyingRequest',
+    title: 'Urgent Certified Plumber Needed Today — Downtown Emergency Pipe Repair',
+    summary: 'Need an experienced plumber within 2 hours for a kitchen main-line leak fix. Instant payment upon completion.',
+    content: 'Looking for a reliable, licensed plumber in the downtown area who can inspect and fix a pressurized kitchen pipe leak today. Need someone available within 2 hours with standard copper/PPR fittings ready. Please submit your quote or ETA below if available today!',
     postType: 'demand',
     reactionsCount: { like: 12, love: 2, care: 1 },
     sharesCount: 5,
@@ -786,7 +800,9 @@ export const INITIAL_POSTS: SocialPost[] = [
     authorName: 'Carlos Vega',
     authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=120&h=120&q=80',
     timestamp: '1h ago',
-    content: 'Selling my gently used mechanical keyboard. Switches are Brown, great condition. $45 OBO. DM me if interested! #UsedItems #ForSale',
+    title: 'Hot-Swappable Mechanical Keyboard (Tactile Brown Switches) — Mint Condition',
+    summary: 'Gently used compact mechanical keyboard with tactile Brown switches, PBT keycaps, and USB-C braided cable ($45 OBO).',
+    content: 'Selling my gently used 75% mechanical keyboard. Features tactile Brown switches, double-shot PBT keycaps, per-key white backlight, and detachable USB-C cable. Tested and 100% functional with zero key chatter. $45 OBO — message or post a question in Q&A for pickup/delivery details.',
     postType: 'sale',
     mediaUrl: '/assets/images/paikarmart_electronics_wholesale_1794489877741.jpg',
     reactionsCount: { like: 24, love: 5, care: 0 },
@@ -800,7 +816,9 @@ export const INITIAL_POSTS: SocialPost[] = [
     authorAvatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&h=150&q=80',
     authorVerified: true,
     timestamp: '3h ago',
-    content: 'The new S24 Ultra is redefining mobile intelligence. Order today for same-day delivery through our PaikarMart portal!',
+    title: 'Samsung Galaxy S24 Ultra — Official Warranty & Same-Day Dispatch',
+    summary: 'Flagship Galaxy AI experience with Titanium frame, 200MP pro camera, and built-in S Pen. Ready for express delivery.',
+    content: 'The new Samsung Galaxy S24 Ultra is redefining mobile intelligence with real-time call translation, Titanium durability, 200MP quad-telephoto camera, and 5000mAh all-day battery. Order today for official warranty coverage and same-day dispatch through our verified PaikarMart storefront.',
     postType: 'regular',
     mediaUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/fa/Samsung_Galaxy_S24_Ultra_with_retail_box%2C_front.jpg',
     taggedProduct: {

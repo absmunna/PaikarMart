@@ -6,6 +6,7 @@ export {
 } from '@/features/social/services/socialFeedApiClient';
 export {
   useSocialFeedStore,
+  type StoryReactionEntry,
   type UseSocialFeedStoreOptions,
 } from '@/features/social/hooks/useSocialFeedStore';
 export {

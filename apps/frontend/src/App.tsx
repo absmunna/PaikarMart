@@ -176,6 +176,7 @@ function AppInner() {
 
   const {
     posts,
+    stories,
     savedPostIds,
     isFeedLoading,
     refreshServerPosts,
@@ -184,6 +185,7 @@ function AppInner() {
     handleContentLifecycleChanged,
     handleContentUpdated,
     handleReactToPost,
+    handleReactToStory,
     handleAddComment,
     handleAddPostReview,
     handleAddPostQuestion,
@@ -629,6 +631,8 @@ function AppInner() {
             onContentLifecycleChanged={handleContentLifecycleChanged}
             onContentUpdated={handleContentUpdated}
             onReactToPost={handleReactToPost}
+            stories={stories}
+            onReactToStory={handleReactToStory}
             onAddComment={handleAddComment}
             onAddPostReview={handleAddPostReview}
             onAddPostQuestion={handleAddPostQuestion}

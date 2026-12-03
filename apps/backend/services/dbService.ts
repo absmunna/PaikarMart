@@ -111,6 +111,8 @@ export function mapDbFeedPostRow(row: Record<string, any>) {
     timestamp: formatRelativeTimestamp(createdAt),
     createdAt,
     ...(expiresAt ? { expiresAt } : {}),
+    ...(row.title ? { title: String(row.title) } : {}),
+    ...(row.summary ? { summary: String(row.summary) } : {}),
     content: String(row.content || ''),
     mediaUrl: isSafeMediaUrl(row.media_url) || undefined,
     postType,
@@ -485,6 +487,8 @@ export async function insertStoredPost(post: {
   authorEmail?: string;
   authorName?: string;
   authorAvatar?: string;
+  title?: string;
+  summary?: string;
   content: string;
   mediaUrl?: string;
   fileAssetId?: string;
@@ -520,6 +524,8 @@ export async function insertStoredPost(post: {
 
     const fullPayload: Record<string, any> = {
       author_id: authorUuid,
+      ...(post.title ? { title: post.title } : {}),
+      ...(post.summary ? { summary: post.summary } : {}),
       content: post.content,
       media_url: isSafeMediaUrl(post.mediaUrl),
       file_asset_id: isUuidString(post.fileAssetId) ? post.fileAssetId : null,

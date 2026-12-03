@@ -129,17 +129,11 @@ export const DynamicContentFormFields: React.FC<DynamicContentFormFieldsProps> =
 
   return (
     <div className="space-y-3.5">
-      {/* 1. Article / Title Header for Articles, Events, Announcements */}
-      {(isArticleKind ||
-        contentType.id === 'announcement' ||
-        contentType.id === 'public_announcement' ||
-        contentType.id === 'event' ||
-        contentType.id === 'job_post' ||
-        contentType.id === 'document_file' ||
-        Boolean(title)) && (
+      {/* 1. Structured Heading & Short Details across all content types */}
+      <div className="space-y-2.5 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)]/50 p-3">
         <div>
           <label className="text-xs font-bold text-[var(--pm-text)] mb-1 block">
-            {isBn ? 'শিরোনাম / হেডলাইন' : 'Title / Headline'}
+            {isBn ? 'শিরোনাম (Heading)' : 'Heading / Title'}
             {isArticleKind && <span className="text-red-500 ml-1">*</span>}
           </label>
           <input
@@ -152,13 +146,31 @@ export const DynamicContentFormFields: React.FC<DynamicContentFormFieldsProps> =
                   ? 'যেমন: ঢাকার সেরা ৫টি পাইকারি কাপড়ের বাজার গাইড...'
                   : 'e.g. Complete Guide to Dhaka Wholesale Apparel Markets...'
                 : isBn
-                  ? 'সংক্ষিপ্ত ও আকর্ষণীয় শিরোনাম দিন...'
-                  : 'Catchy headline or subject...'
+                  ? 'আকর্ষণীয় বোল্ড শিরোনাম লিখুন...'
+                  : 'Write a clear bold headline...'
             }
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] text-xs font-semibold text-[var(--pm-text)] outline-none focus:border-[var(--pm-accent)] transition-all"
+            className="w-full px-3.5 py-2 rounded-xl bg-[var(--pm-card)] border border-[var(--pm-border)] text-xs font-bold text-[var(--pm-text)] outline-none focus:border-[var(--pm-accent)] transition-all"
           />
         </div>
-      )}
+
+        <div>
+          <label className="text-xs font-bold text-[var(--pm-text)] mb-1 block">
+            {isBn ? 'সংক্ষিপ্ত বিবরণ (Short Details)' : 'Short Details'}
+          </label>
+          <textarea
+            rows={2}
+            maxLength={320}
+            value={summary}
+            onChange={(e) => onChangeSummary(e.target.value)}
+            placeholder={
+              isBn
+                ? '১–২ লাইনের সংক্ষিপ্ত সারসংক্ষেপ লিখুন (কার্ডে ক্লিক করলে খুলবে)...'
+                : '1–2 line quick summary (expands inline on card tap)...'
+            }
+            className="w-full resize-none px-3.5 py-2 rounded-xl bg-[var(--pm-card)] border border-[var(--pm-border)] text-xs text-[var(--pm-text)] outline-none focus:border-[var(--pm-accent)] transition-all"
+          />
+        </div>
+      </div>
 
       {/* 2. YouTube Link Input & Preview Card */}
       {contentType.supportsYoutubeUrl && (

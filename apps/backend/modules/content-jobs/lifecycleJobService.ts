@@ -50,7 +50,7 @@ async function runSingleJobWithIdempotency(params: {
     idempotencyKey: params.idempotencyKey,
   });
 
-  if (alreadyExisted && (job.status === 'completed' || job.status === 'skipped' || job.status === 'processing')) {
+  if (alreadyExisted && (job.status === 'completed' || job.status === 'skipped' || job.status === 'running')) {
     return 'duplicate';
   }
 
@@ -58,7 +58,7 @@ async function runSingleJobWithIdempotency(params: {
   if (!claimed && alreadyExisted) {
     return 'duplicate';
   }
-  job.status = 'processing';
+  job.status = 'running';
   job.attempts += 1;
   await updateContentJobRecord(job);
 

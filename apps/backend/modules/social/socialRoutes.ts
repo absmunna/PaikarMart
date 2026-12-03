@@ -121,6 +121,8 @@ const handleCreatePost = async (req: Request, res: Response) => {
     authorEmail: res.locals.auth.email,
     authorName: String(req.body?.authorName || 'PaikarMart Member').slice(0, 100),
     authorAvatar: isSafeMediaUrl(req.body?.authorAvatar) || undefined,
+    title,
+    summary,
     content,
     mediaUrl: safeMediaUrl,
     fileAssetId: typeof req.body?.fileAssetId === 'string' ? req.body.fileAssetId : undefined,

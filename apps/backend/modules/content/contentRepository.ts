@@ -661,7 +661,7 @@ export const saveUniversalContentDraft = async (
   }
 ): Promise<CanonicalContentRecord> => {
   if (typeof authorUidOrInput === 'object' && authorUidOrInput !== null) {
-    const record = { mediaUrls: [], ...authorUidOrInput, lifecycleStatus: 'draft' } as CanonicalContentRecord;
+    const record = { mediaUrls: [], ...authorUidOrInput, lifecycleStatus: 'draft' } as unknown as CanonicalContentRecord;
     if (!record.id) record.id = crypto.randomUUID();
     if (!record.createdAt) record.createdAt = new Date().toISOString();
     if (!record.updatedAt) record.updatedAt = record.createdAt;

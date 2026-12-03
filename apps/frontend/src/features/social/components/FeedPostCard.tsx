@@ -26,7 +26,8 @@ import {
   Briefcase,
   MessageSquare,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Gavel
 } from 'lucide-react';
 import { formatDisplayHandle, normalizeHandle, CONTENT_TYPE_REGISTRY, parseAndValidateYouTubeUrl } from '@paikarmart/shared';
 import { SocialPost, ReactionType, User, CommerceItem } from '@/types';
@@ -158,7 +159,11 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const totalReactions = 
     post.reactionsCount.like + 
     post.reactionsCount.love + 
-    post.reactionsCount.care;
+    post.reactionsCount.care +
+    (post.reactionsCount.haha ?? 0) +
+    (post.reactionsCount.clap ?? 0) +
+    (post.reactionsCount.wow ?? 0) +
+    (post.reactionsCount.sad ?? 0);
 
   const handleCommentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,8 +242,9 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
   const hasLongOrExtraDetails = useMemo(() => {
     const hasDistinctFullBody =
       Boolean(fullContent) &&
-      (fullContent !== boldHeadline || (Boolean(explicitSummary) && fullContent !== explicitSummary)) &&
-      (fullContent.length > 120 || Boolean(explicitTitle && explicitSummary && fullContent.length > 0));
+      (fullContent.length > 120 ||
+        (Boolean(explicitSummary) && fullContent !== explicitSummary) ||
+        (Boolean(explicitTitle) && fullContent !== shortDescription));
     return Boolean(
       hasDistinctFullBody ||
         post.taggedProduct ||
@@ -251,7 +257,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
     );
   }, [
     fullContent,
-    boldHeadline,
+    shortDescription,
     explicitSummary,
     explicitTitle,
     post.taggedProduct,
@@ -557,7 +563,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
           </button>
 
           {isTextExpanded && (
-            <div className="space-y-2.5 animate-fade-in border-l-2 border-[#315CFF]/30 pl-3">
+            <div className="space-y-2.5 animate-fade-in rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-surface)]/70 px-3.5 py-2.5">
               {shortDescription && shortDescription !== boldHeadline && (
                 <p className="text-[14px] leading-relaxed whitespace-pre-line font-medium text-[var(--pm-text)]/90">
                   {shortDescription}
@@ -793,33 +799,13 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
             ) : null}
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <span className="text-[11px] text-orange-800 dark:text-orange-300 font-medium">
-              {demandStatus === 'fulfilled'
-                ? (isBn ? 'চাহিদাটি সফলভাবে সম্পন্ন হয়েছে।' : 'Demand has been fulfilled.')
-                : isOwner
-                ? (isBn ? 'সাপ্লায়ারদের কোটেশন দেখুন বা চাহিদা সম্পন্ন করুন' : 'Review supplier quotes & fulfill')
-                : (isBn ? 'আপনার হোলসেল কোটেশন প্রস্তাব জমা দিন' : 'Submit your wholesale supply quote')}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setIsDemandDrawerOpen(true)}
-              className={`rounded-xl px-4 py-2 text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer ${
-                isOwner
-                  ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                  : demandStatus === 'fulfilled'
-                  ? 'bg-slate-200 text-slate-600 cursor-not-allowed'
-                  : 'bg-orange-600 text-white hover:bg-orange-700'
-              }`}
-            >
-              {isOwner
-                ? (isBn ? 'কোটেশন রিভিউ / ফুলফিল' : 'Manage Quotes & Fulfill')
-                : demandStatus === 'fulfilled'
-                ? (isBn ? 'সম্পন্ন হয়েছে' : 'Demand Closed')
-                : (isBn ? 'কোটেশন জমা দিন' : 'Submit Quote')}
-            </button>
-          </div>
+          <p className="text-[11px] text-orange-800 dark:text-orange-300 font-medium pt-0.5">
+            {demandStatus === 'fulfilled'
+              ? (isBn ? 'চাহিদাটি সফলভাবে সম্পন্ন হয়েছে।' : 'Demand has been fulfilled.')
+              : isOwner
+              ? (isBn ? 'নিচের প্রস্তাব আইকনে ক্লিক করে কোটেশন রিভিউ ও ফুলফিল করুন' : 'Use the proposal icon below to review quotes & fulfill')
+              : (isBn ? 'নিচের প্রস্তাব আইকনে ক্লিক করে আপনার হোলসেল কোটেশন জমা দিন' : 'Use the proposal icon below to submit your wholesale quote')}
+          </p>
         </div>
       )}
 
@@ -926,6 +912,14 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               setSentNotice(isBn ? 'বিক্রেতাকে বার্তা পাঠানো হয়েছে!' : 'Message sent to seller!');
               setTimeout(() => setSentNotice(null), 2500);
             }}
+          />
+        )}
+        {post.citizenCategory === 'bid' && !isDemandPost && post.postType !== 'demand' && (
+          <CardActionButton
+            icon={Gavel}
+            label={isBn ? 'বিড / অফার দিন' : 'Place Bid'}
+            count={post.bids?.length}
+            onClick={() => navigate(postDetailsPath)}
           />
         )}
       </CardActionBar>

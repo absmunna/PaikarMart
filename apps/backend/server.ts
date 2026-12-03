@@ -52,7 +52,12 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const portArgIndex = process.argv.indexOf('--port');
-const cliPort = portArgIndex !== -1 ? Number(process.argv[portArgIndex + 1]) : Number.NaN;
+const eqPortArg = process.argv.find((arg) => arg.startsWith('--port='));
+const cliPort = eqPortArg
+  ? Number(eqPortArg.slice('--port='.length))
+  : portArgIndex !== -1
+    ? Number(process.argv[portArgIndex + 1])
+    : Number.NaN;
 const PORT = Number.isFinite(cliPort) && cliPort > 0 ? cliPort : backendEnv.port;
 
 app.set('trust proxy', 1);
@@ -227,6 +232,8 @@ async function startServer() {
   }
   startContentLifecycleScheduler(60_000);
 
+  let viteInstance: { close: () => Promise<void> } | null = null;
+
   if (process.env.NODE_ENV === 'production') {
     const distCandidates = [
       path.resolve(__dirname, 'dist'),
@@ -261,13 +268,20 @@ async function startServer() {
       server: {
         middlewareMode: true,
         host: '0.0.0.0',
-        port: 3000,
+        port: PORT,
+        strictPort: false,
         allowedHosts: true,
+        proxy: {},
         hmr: false,
         ws: false,
         watch: null,
       },
       appType: 'spa',
+    });
+    viteInstance = vite;
+
+    app.use('/api', (_req: Request, res: Response) => {
+      res.status(404).json({ error: 'API route not found.' });
     });
 
     app.use(async (req: Request, res: Response, next) => {
@@ -319,9 +333,64 @@ async function startServer() {
     res.status(500).json({ error: 'Internal server error.' });
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
-    logger.info('PaikarMart Super App Server started', { module: 'server', port: PORT });
-  });
+  const listenWithRetry = (attempt = 0): void => {
+    const httpServer = app.listen(PORT, '0.0.0.0', () => {
+      logger.info('PaikarMart Super App Server started', { module: 'server', port: PORT });
+    });
+
+    httpServer.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EADDRINUSE' && attempt < 6) {
+        logger.info(`Port ${PORT} busy, retrying listen (attempt ${attempt + 1})`, { module: 'server' });
+        setTimeout(() => listenWithRetry(attempt + 1), 400);
+        return;
+      }
+      logger.error('server.listen_failed', {
+        module: 'server',
+        port: PORT,
+        code: err.code,
+        error: err.message,
+      });
+      process.exit(1);
+    });
+
+    const shutdown = async () => {
+      try {
+        httpServer.close();
+      } catch {
+        // ignore
+      }
+      if (viteInstance) {
+        try {
+          await viteInstance.close();
+        } catch {
+          // ignore
+        }
+      }
+      process.exit(0);
+    };
+
+    process.once('SIGTERM', () => {
+      void shutdown();
+    });
+    process.once('SIGINT', () => {
+      void shutdown();
+    });
+  };
+
+  listenWithRetry();
 }
 
-startServer();
+process.on('unhandledRejection', (reason) => {
+  logger.error('server.unhandled_rejection', {
+    module: 'server',
+    error: reason instanceof Error ? reason.message : String(reason),
+  });
+});
+
+startServer().catch((err) => {
+  logger.error('server.startup_failed', {
+    module: 'server',
+    error: err instanceof Error ? err.message : String(err),
+  });
+  process.exit(1);
+});

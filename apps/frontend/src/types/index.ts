@@ -255,7 +255,15 @@ export interface VendorDelegate {
   addedAt: string;
 }
 
-export type ReactionType = 'like' | 'love' | 'care' | 'haha' | 'wow' | 'sad';
+export type ReactionType = 'like' | 'love' | 'care' | 'haha' | 'wow' | 'sad' | 'clap';
+
+export type StoryReactionType = 'heart' | 'clap' | 'laugh';
+
+export interface StoryReactionsCount {
+  heart: number;
+  clap: number;
+  laugh: number;
+}
 
 export interface Comment {
   id: string;
@@ -365,6 +373,10 @@ export interface SocialPost {
     like: number;
     love: number;
     care: number;
+    haha?: number;
+    clap?: number;
+    wow?: number;
+    sad?: number;
   };
   userReaction?: ReactionType;
   comments: Comment[];
@@ -378,11 +390,16 @@ export interface SocialPost {
 
 export interface Story {
   id: string;
+  postId?: string;
+  authorId?: string;
   authorName: string;
   authorAvatar: string;
   mediaUrl?: string;
+  caption?: string;
   isLive?: boolean;
   viewed?: boolean;
+  reactionsCount?: StoryReactionsCount;
+  userReaction?: StoryReactionType;
 }
 
 export interface WholesaleTier {

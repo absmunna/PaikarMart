@@ -542,10 +542,10 @@ export const UniversalComposerModal: React.FC<UniversalComposerModalProps> = ({
             </div>
           )}
 
-          {/* Primary Textarea / Caption */}
+          {/* Primary Textarea / Full Details */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-bold text-slate-700">Post Text / Caption / Story</label>
+              <label className="text-xs font-bold text-slate-700">Full Details / Story / Specs</label>
               <span className="text-[11px] text-slate-400">{body.length} chars</span>
             </div>
             <textarea

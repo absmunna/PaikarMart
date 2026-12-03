@@ -48,14 +48,18 @@ export default defineConfig(() => {
     server: {
       port: 3000,
       host: '0.0.0.0',
-      strictPort: true,
+      strictPort: false,
       allowedHosts: true as const,
-      proxy: {
-        '/api': {
-          target: `http://localhost:${process.env.PORT || 3000}`,
-          changeOrigin: true,
-        },
-      },
+      ...(process.env.VITE_API_PROXY_TARGET
+        ? {
+            proxy: {
+              '/api': {
+                target: process.env.VITE_API_PROXY_TARGET,
+                changeOrigin: true,
+              },
+            },
+          }
+        : {}),
       hmr: process.env.DISABLE_HMR !== 'true',
       ws: process.env.DISABLE_HMR === 'true' ? (false as const) : undefined,
       watch: process.env.DISABLE_HMR === 'true' ? null : {},

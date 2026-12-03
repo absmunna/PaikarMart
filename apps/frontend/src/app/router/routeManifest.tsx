@@ -9,6 +9,8 @@ import type {
   ReactionType,
   ServiceBooking,
   SocialPost,
+  Story,
+  StoryReactionType,
   TaggedProduct,
   CitizenPostCategory,
   User,
@@ -169,6 +171,8 @@ export interface AppRouteManifestProps {
   onContentLifecycleChanged?: (contentId: string, newStatus: string) => void;
   onContentUpdated?: (updatedItem: unknown) => void;
   onReactToPost: (postId: string, reaction: ReactionType) => void;
+  stories?: Story[];
+  onReactToStory?: (storyId: string, reaction: StoryReactionType) => void;
   onAddComment: (postId: string, commentText: string) => void;
   onAddPostReview?: (postId: string, rating: number, comment: string) => void;
   onAddPostQuestion?: (postId: string, question: string) => void;
@@ -234,6 +238,8 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
   onContentLifecycleChanged,
   onContentUpdated,
   onReactToPost,
+  stories,
+  onReactToStory,
   onAddComment,
   onAddPostReview,
   onAddPostQuestion,
@@ -288,6 +294,7 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
             <SocialPortal
               currentUser={currentUser}
               posts={filteredPosts}
+              stories={stories}
               savedPostIds={savedPostIds}
               commerceItems={commerceItems}
               isLoading={isFeedLoading}
@@ -296,6 +303,7 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
               onContentLifecycleChanged={onContentLifecycleChanged}
               onContentUpdated={onContentUpdated}
               onReactToPost={onReactToPost}
+              onReactToStory={onReactToStory}
               onAddComment={onAddComment}
               onToggleSavedPost={onToggleSavedPost}
               onAddToCart={(item) => onAddToCart(item, 1, item.type === 'wholesale')}
@@ -433,12 +441,14 @@ export const AppRouteManifest: React.FC<AppRouteManifestProps> = ({
             <CommunityHub
               currentUser={currentUser}
               posts={filteredPosts}
+              stories={stories}
               savedPostIds={savedPostIds}
               commerceItems={commerceItems}
               isLoading={isFeedLoading}
               onCreatePost={onCreatePost}
               onUniversalContentCreated={onUniversalContentCreated}
               onReactToPost={onReactToPost}
+              onReactToStory={onReactToStory}
               onAddComment={onAddComment}
               onToggleSavedPost={onToggleSavedPost}
               onAddToCart={(item) => onAddToCart(item, 1, item.type === 'wholesale')}

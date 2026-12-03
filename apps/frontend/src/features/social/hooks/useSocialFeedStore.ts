@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   CitizenPostCategory,
   PostType,
   ReactionType,
   SocialPost,
+  Story,
+  StoryReactionsCount,
+  StoryReactionType,
   TaggedProduct,
   User,
 } from '@/types';
-import { INITIAL_POSTS } from '@/data/mockData';
+import { INITIAL_POSTS, INITIAL_STORIES } from '@/data/mockData';
 import { auth } from '@/lib/firebase';
 import { loadStoredData, saveStoredData } from '@/lib/supabase';
 import {
@@ -16,6 +19,61 @@ import {
   reactToSocialPostApi,
   type FeedSource,
 } from '../services/socialFeedApiClient';
+
+export interface StoryReactionEntry {
+  counts: StoryReactionsCount;
+  userReaction?: StoryReactionType;
+}
+
+const STORY_TO_POST_REACTION: Record<StoryReactionType, ReactionType> = {
+  heart: 'love',
+  clap: 'clap',
+  laugh: 'haha',
+};
+
+function postReactionToStory(rx?: ReactionType): StoryReactionType | undefined {
+  if (rx === 'love' || rx === 'like' || rx === 'care') return 'heart';
+  if (rx === 'clap') return 'clap';
+  if (rx === 'haha') return 'laugh';
+  return undefined;
+}
+
+function getInitialStoryReactionMap(): Record<string, StoryReactionEntry> {
+  const defaults: Record<string, StoryReactionEntry> = {};
+  for (const s of INITIAL_STORIES) {
+    if (s.id === 'story_user') continue;
+    defaults[s.id] = {
+      counts: {
+        heart: s.reactionsCount?.heart ?? 0,
+        clap: s.reactionsCount?.clap ?? 0,
+        laugh: s.reactionsCount?.laugh ?? 0,
+      },
+      userReaction: s.userReaction,
+    };
+  }
+  const stored = loadStoredData<Record<string, StoryReactionEntry>>('STORY_REACTIONS', {});
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    return defaults;
+  }
+  const merged: Record<string, StoryReactionEntry> = { ...defaults };
+  for (const [id, entry] of Object.entries(stored)) {
+    if (!entry || typeof entry !== 'object' || !entry.counts) continue;
+    merged[id] = {
+      counts: {
+        heart: Math.max(0, Number(entry.counts.heart ?? 0)),
+        clap: Math.max(0, Number(entry.counts.clap ?? 0)),
+        laugh: Math.max(0, Number(entry.counts.laugh ?? 0)),
+      },
+      userReaction:
+        entry.userReaction === 'heart' ||
+        entry.userReaction === 'clap' ||
+        entry.userReaction === 'laugh'
+          ? entry.userReaction
+          : undefined,
+    };
+  }
+  return merged;
+}
 
 export interface UseSocialFeedStoreOptions {
   currentUser: User;
@@ -50,6 +108,9 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
       ? [...new Set(storedIds.filter((postId): postId is string => typeof postId === 'string'))]
       : [];
   });
+  const [storyReactions, setStoryReactions] = useState<Record<string, StoryReactionEntry>>(() =>
+    getInitialStoryReactionMap()
+  );
   const [isFeedLoading, setIsFeedLoading] = useState(true);
 
   useEffect(() => {
@@ -59,6 +120,10 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
   useEffect(() => {
     saveStoredData('SAVED_SOCIAL_POSTS', savedPostIds);
   }, [savedPostIds]);
+
+  useEffect(() => {
+    saveStoredData('STORY_REACTIONS', storyReactions);
+  }, [storyReactions]);
 
   const mergeServerPosts = useCallback((serverPosts: SocialPost[], source: FeedSource = 'api') => {
     if (!serverPosts.length) return;
@@ -71,11 +136,25 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
         return existing
           ? {
               ...serverPost,
+              title: serverPost.title || existing.title,
+              summary: serverPost.summary || existing.summary,
               userReaction: existing.userReaction ?? serverPost.userReaction,
               comments:
                 existing.comments.length > serverPost.comments.length
                   ? existing.comments
                   : serverPost.comments,
+              reviews:
+                (existing.reviews?.length ?? 0) >= (serverPost.reviews?.length ?? 0)
+                  ? existing.reviews
+                  : serverPost.reviews,
+              qna:
+                (existing.qna?.length ?? 0) >= (serverPost.qna?.length ?? 0)
+                  ? existing.qna
+                  : serverPost.qna,
+              bids:
+                (existing.bids?.length ?? 0) >= (serverPost.bids?.length ?? 0)
+                  ? existing.bids
+                  : serverPost.bids,
             }
           : serverPost;
       });
@@ -219,15 +298,20 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
           likesDelta = -1;
         }
 
-        const counts = { ...p.reactionsCount };
-        if (currentRx && counts[currentRx as keyof typeof counts] !== undefined) {
-          counts[currentRx as keyof typeof counts] = Math.max(
-            0,
-            counts[currentRx as keyof typeof counts] - 1
-          );
+        const counts = {
+          like: Number(p.reactionsCount?.like ?? 0),
+          love: Number(p.reactionsCount?.love ?? 0),
+          care: Number(p.reactionsCount?.care ?? 0),
+          haha: Number(p.reactionsCount?.haha ?? 0),
+          clap: Number(p.reactionsCount?.clap ?? 0),
+          wow: Number(p.reactionsCount?.wow ?? 0),
+          sad: Number(p.reactionsCount?.sad ?? 0),
+        };
+        if (currentRx) {
+          counts[currentRx] = Math.max(0, counts[currentRx] - 1);
         }
-        if (nextRx && counts[nextRx as keyof typeof counts] !== undefined) {
-          counts[nextRx as keyof typeof counts] = counts[nextRx as keyof typeof counts] + 1;
+        if (nextRx) {
+          counts[nextRx] = counts[nextRx] + 1;
         }
 
         return {
@@ -242,6 +326,114 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
       void reactToSocialPostApi(postId, likesDelta);
     }
   }, []);
+
+  const stories = useMemo<Story[]>(() => {
+    const nowMs = Date.now();
+    const activeStoryPosts = posts.filter((p) => {
+      if (p.postType !== 'story') return false;
+      if (
+        p.lifecycleStatus &&
+        ['draft', 'scheduled', 'expired', 'archived', 'deleted', 'cancelled'].includes(
+          p.lifecycleStatus
+        )
+      ) {
+        return false;
+      }
+      if (p.expiresAt && !Number.isNaN(Date.parse(p.expiresAt)) && Date.parse(p.expiresAt) <= nowMs) {
+        return false;
+      }
+      return true;
+    });
+
+    const userCreatedStories: Story[] = activeStoryPosts.map((p) => {
+      const heartCount =
+        Number(p.reactionsCount?.love ?? 0) +
+        Number(p.reactionsCount?.like ?? 0) +
+        Number(p.reactionsCount?.care ?? 0);
+      const clapCount = Number(p.reactionsCount?.clap ?? 0);
+      const laughCount = Number(p.reactionsCount?.haha ?? 0);
+      return {
+        id: `story_post_${p.id}`,
+        postId: p.id,
+        authorId: p.authorId,
+        authorName: p.authorName,
+        authorAvatar: p.authorAvatar,
+        mediaUrl: p.mediaUrl || p.taggedProduct?.image,
+        caption: p.title || p.summary || p.content,
+        viewed: false,
+        reactionsCount: {
+          heart: heartCount,
+          clap: clapCount,
+          laugh: laughCount,
+        },
+        userReaction: postReactionToStory(p.userReaction),
+      };
+    });
+
+    const seededStories: Story[] = INITIAL_STORIES.map((base) => {
+      if (base.id === 'story_user') return base;
+      const reactionState = storyReactions[base.id];
+      return {
+        ...base,
+        reactionsCount: reactionState?.counts ??
+          base.reactionsCount ?? { heart: 0, clap: 0, laugh: 0 },
+        userReaction: reactionState?.userReaction ?? base.userReaction,
+      };
+    });
+
+    const userCard = seededStories.find((s) => s.id === 'story_user');
+    const restSeeded = seededStories.filter((s) => s.id !== 'story_user');
+    return [...(userCard ? [userCard] : []), ...userCreatedStories, ...restSeeded];
+  }, [posts, storyReactions]);
+
+  const handleReactToStory = useCallback(
+    (storyId: string, reaction: StoryReactionType) => {
+      if (!storyId) return;
+      const linkedPostId = storyId.startsWith('story_post_')
+        ? storyId.slice('story_post_'.length)
+        : undefined;
+      const matchingPost =
+        (linkedPostId && posts.find((p) => p.id === linkedPostId)) ||
+        posts.find((p) => p.id === storyId);
+
+      if (matchingPost) {
+        handleReactToPost(matchingPost.id, STORY_TO_POST_REACTION[reaction]);
+        return;
+      }
+
+      setStoryReactions((prev) => {
+        const baseStory = INITIAL_STORIES.find((s) => s.id === storyId);
+        const currentEntry: StoryReactionEntry = prev[storyId] || {
+          counts: {
+            heart: baseStory?.reactionsCount?.heart ?? 0,
+            clap: baseStory?.reactionsCount?.clap ?? 0,
+            laugh: baseStory?.reactionsCount?.laugh ?? 0,
+          },
+          userReaction: baseStory?.userReaction,
+        };
+
+        const currentRx = currentEntry.userReaction;
+        const nextRx = currentRx === reaction ? undefined : reaction;
+        const nextCounts = { ...currentEntry.counts };
+
+        if (currentRx) {
+          nextCounts[currentRx] = Math.max(0, nextCounts[currentRx] - 1);
+        }
+        if (nextRx) {
+          nextCounts[nextRx] = nextCounts[nextRx] + 1;
+        }
+
+        return {
+          ...prev,
+          [storyId]: {
+            counts: nextCounts,
+            userReaction: nextRx,
+          },
+        };
+      });
+    },
+    [posts, handleReactToPost]
+  );
 
   const handleAddComment = useCallback(
     (postId: string, commentText: string) => {
@@ -424,6 +616,7 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
 
   return {
     posts,
+    stories,
     savedPostIds,
     isFeedLoading,
     setPosts,
@@ -434,6 +627,7 @@ export function useSocialFeedStore({ currentUser, onPostCreated }: UseSocialFeed
     handleContentLifecycleChanged,
     handleContentUpdated,
     handleReactToPost,
+    handleReactToStory,
     handleAddComment,
     handleAddPostReview,
     handleAddPostQuestion,

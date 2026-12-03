@@ -136,7 +136,7 @@ export interface ContentJobRecord {
     | 'cleanup_orphaned_media';
   contentId?: string | null;
   runAt: string;
-  status: 'pending' | 'processing' | 'completed' | 'failed' | 'skipped';
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
   attempts: number;
   idempotencyKey: string;
   lastError?: string | null;
