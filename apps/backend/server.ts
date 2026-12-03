@@ -4,7 +4,15 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { backendEnv, assertProductionConfig, getConfigGaps, isLiveDatabaseConfigured, isPersistentFinanceEnabled, isCourierWebhookConfigured } from './config/env.js';
+import {
+  backendEnv,
+  getConfiguredCorsOrigins,
+  getConfigGaps,
+  isCourierWebhookConfigured,
+  isLiveDatabaseConfigured,
+  isPersistentFinanceEnabled,
+  assertProductionConfig,
+} from './config/env.js';
 import { aiRouter } from './modules/ai/aiRoutes.js';
 import { aiConnectRouter } from './modules/ai-connect/routes/aiConnectRoutes.js';
 import { messagingRouter } from './modules/messaging/messagingRoutes.js';
