@@ -60,18 +60,18 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
   return (
     <ContentCard
       onClick={handleViewDetails}
-      className={`p-2 sm:p-2.5 transition-all hover:shadow-xl flex flex-col justify-between space-y-2 sm:space-y-2.5 group cursor-pointer premium-shadow active-scale ${
+      className={`p-2 sm:p-2.5 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between space-y-2 sm:space-y-2.5 group cursor-pointer ${
         isDemand
           ? 'border-orange-500/30 hover:border-orange-500/60'
           : isUsed
             ? 'border-teal-500/30 hover:border-teal-500/60'
             : isWholesale
               ? 'border-amber-500/30 hover:border-amber-500/60'
-              : 'border-[var(--pm-border)] hover:border-[var(--pm-accent)]'
+              : 'border-[var(--pm-border)] hover:border-[var(--pm-accent-border)]'
       }`}
     >
       <div className="space-y-2">
-        <ContentCardMedia className="group aspect-square sm:aspect-[4/3] rounded-[18px] sm:rounded-[1.5rem] bg-[var(--pm-surface)]">
+        <ContentCardMedia className="group aspect-square sm:aspect-[4/3] rounded-2xl bg-[var(--pm-surface)]">
           <img
             src={safeMediaSrc(item.imageUrl, DEFAULT_PRODUCT_IMAGE_URL)}
             alt={item.title}
@@ -81,7 +81,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
             onError={(event) => {
               event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
             }}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
           />
 
           {(item.galleryImages?.length || item.sellerRealPhotos?.length) ? (
@@ -189,7 +189,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
             <div className="grid grid-cols-3 gap-1 pt-0.5">
               {item.wholesaleTiers.slice(0, 3).map((t: any, idx: number) => (
                 <div key={idx} className="bg-[var(--pm-surface)] p-0.5 rounded-lg text-center border border-[var(--pm-border)]">
-                  <span className="block text-[7px] font-bold text-[var(--pm-muted)] uppercase tracking-tighter">{t.minQty}+</span>
+                  <span className="block text-[7px] font-bold text-[var(--pm-muted)] uppercase tracking-tighter tabular-nums">{t.minQty}+</span>
                   <span className="text-[8px] text-amber-500 font-black font-mono tabular-nums">৳{t.pricePerUnit}</span>
                 </div>
               ))}
@@ -235,7 +235,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
 
         {isWholesale && (
           <div className="flex items-center justify-between bg-[var(--pm-surface)] px-2.5 py-1 rounded-full border border-[var(--pm-border)]">
-            <span className="text-[9px] font-bold text-[var(--pm-muted)] uppercase tracking-tight">
+            <span className="text-[9px] font-bold text-[var(--pm-muted)] uppercase tracking-tight tabular-nums">
               {isBn ? `মিনিমাম: ${item.minWholesaleQty || 25}` : `Min: ${item.minWholesaleQty || 25}`}
             </span>
             <div className="flex items-center gap-1">
@@ -302,10 +302,10 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                     ? 'তুলনায় যোগ করুন'
                     : 'Add to compare'
               }
-              className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-[var(--pm-accent)] ${
+              className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--pm-accent)] ${
                 compared
-                  ? 'border-transparent bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-sm'
-                  : 'border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-muted)] hover:text-[#315CFF]'
+                  ? 'border-transparent bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs'
+                  : 'border-[var(--pm-border)] bg-[var(--pm-surface)] text-[var(--pm-muted)] hover:text-[var(--pm-accent)] hover:border-[var(--pm-accent-border)]'
               }`}
             >
               {compared ? <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Scale className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
@@ -318,7 +318,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                     e.stopPropagation();
                     navigate('/portal/demand');
                   }}
-                  className="w-full min-h-9 sm:min-h-10 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1 cursor-pointer pm-touch px-2"
+                  className="w-full min-h-9 sm:min-h-10 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-xs transition-all active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer pm-touch px-2"
                 >
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{isBn ? 'প্রস্তাব পাঠান' : 'Send Quote'}</span>
@@ -330,7 +330,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                     e.stopPropagation();
                     navigate('/portal/messages');
                   }}
-                  className="w-full min-h-9 sm:min-h-10 rounded-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1 cursor-pointer pm-touch px-2"
+                  className="w-full min-h-9 sm:min-h-10 rounded-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-xs transition-all active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer pm-touch px-2"
                 >
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{isBn ? 'মেসেজ দিন' : 'Message'}</span>
@@ -346,7 +346,7 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                       navigate('/hub/services');
                     }
                   }}
-                  className="w-full min-h-9 sm:min-h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1 cursor-pointer pm-touch px-2"
+                  className="w-full min-h-9 sm:min-h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-[10px] uppercase tracking-wide shadow-xs transition-all active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer pm-touch px-2"
                 >
                   <Wrench className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{isBn ? 'বুকিং দিন' : 'Book Now'}</span>
@@ -359,10 +359,10 @@ export const CommerceProductCard: React.FC<CommerceProductCardProps> = ({
                     onBuyNow(item, isWholesale);
                   }}
                   aria-label={isBn ? 'এখনই কিনুন' : 'Buy product now'}
-                  className={`w-full min-h-9 sm:min-h-10 rounded-full font-bold text-[10px] sm:text-[11px] uppercase tracking-wide shadow-md transition-all active:scale-95 flex items-center justify-center gap-1 cursor-pointer pm-touch px-2 ${
+                  className={`w-full min-h-9 sm:min-h-10 rounded-full font-bold text-[10px] sm:text-[11px] uppercase tracking-wide shadow-xs transition-all active:scale-[0.98] flex items-center justify-center gap-1 cursor-pointer pm-touch px-2 ${
                     isWholesale
-                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 shadow-amber-500/25'
-                      : 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] hover:opacity-95 text-white shadow-[#315CFF]/25'
+                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950'
+                      : 'bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)]'
                   }`}
                 >
                   <ShoppingBag className="w-3.5 h-3.5 shrink-0" />

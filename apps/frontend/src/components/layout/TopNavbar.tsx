@@ -649,7 +649,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       {/* Separate glass layer so backdrop-filter does not trap position:fixed popovers inside header */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 pm-header-glass shadow-[0_6px_24px_rgba(0,0,0,0.06)]"
+        className="pointer-events-none absolute inset-0 -z-10 pm-header-glass shadow-[0_1px_14px_rgba(0,0,0,0.04)]"
       />
         {/* ============================================================ */}
         {/* 1. DESKTOP NAVBAR (hidden md:flex) */}
@@ -673,10 +673,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               className="flex items-center gap-2.5 group active-scale cursor-pointer shrink-0"
               aria-label="PaikarMart Home"
             >
-              <div className="w-10 h-10 rounded-xl bg-[var(--pm-accent)] flex items-center justify-center text-[var(--pm-accent-fg)] font-black text-xl shadow-md group-hover:scale-105 transition-transform">
+              <div className="w-9 h-9 rounded-xl bg-[var(--pm-accent)] flex items-center justify-center text-[var(--pm-accent-fg)] font-display font-black text-lg shadow-sm group-hover:scale-[1.03] transition-transform">
                 P
               </div>
-              <span className="hidden lg:inline font-black text-xl tracking-tight text-[var(--pm-text)]">
+              <span className="hidden lg:inline font-display font-extrabold text-lg tracking-tight text-[var(--pm-text)] whitespace-nowrap">
                 PaikarMart
               </span>
             </button>
@@ -701,7 +701,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   if (!isSearchFocused) setIsSearchFocused(true);
                 }}
                 placeholder={isBn ? 'পণ্য, ক্যাটাগরি বা সেবা খুঁজুন...' : t.nav.searchPlaceholder || 'Search PaikarMart...'}
-                className="w-full min-w-0 h-10 pl-9 pr-24 rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] focus:bg-[var(--pm-card)] focus:border-[var(--pm-accent)] focus:ring-2 focus:ring-[var(--pm-accent)]/20 text-xs sm:text-sm text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] transition-all outline-none"
+                className="w-full min-w-0 h-10 pl-9 pr-24 xl:pr-36 rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] focus:bg-[var(--pm-card)] focus:border-[var(--pm-accent)] focus:ring-2 focus:ring-[var(--pm-accent)]/20 text-xs sm:text-sm text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] transition-all outline-none"
               />
               <div className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex items-center gap-1">
                 {searchQuery && (
@@ -723,7 +723,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                     aria-label="AI Voice Search"
                     className="p-1.5 rounded-lg text-[var(--pm-muted)] hover:text-[var(--pm-accent)] hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
                   >
-                    <Mic className="w-4 h-4 text-[var(--pm-accent)] animate-pulse" />
+                    <Mic className="w-4 h-4 text-[var(--pm-accent)]" />
                   </button>
                 )}
                 {onOpenRfqModal && (
@@ -732,9 +732,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                     onClick={onOpenRfqModal}
                     title={isBn ? 'এআই আরএফকিউ ও চাহিদা পূর্বাভাস' : 'AI RFQ & Demand Forecasting'}
                     aria-label="Option 4 RFQ & Demand Forecasting"
-                    className="hidden xl:flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                    className="hidden xl:flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] hover:brightness-95 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <Sparkles className="w-3 h-3 text-amber-500" />
+                    <Sparkles className="w-3 h-3 shrink-0" />
                     <span>RFQ</span>
                   </button>
                 )}
@@ -773,12 +773,11 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenSuperAdminModal}
-                className="relative w-10 h-10 flex items-center justify-center rounded-xl bg-purple-500/10 text-purple-500 hover:bg-purple-500/20 active-scale transition-all border border-purple-500/25 cursor-pointer shrink-0"
+                className="relative w-10 h-10 flex items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 active-scale transition-all border border-purple-500/25 cursor-pointer shrink-0"
                 title="Super Admin Center"
                 aria-label="Super Admin Center"
               >
                 <ShieldAlert className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-purple-500 ring-2 ring-[var(--pm-card)] animate-pulse" />
               </button>
             )}
 
@@ -789,14 +788,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 onClick={() => onSelectTab('messages')}
                 className={`relative w-10 h-10 flex items-center justify-center rounded-xl active-scale transition-all cursor-pointer shrink-0 ${
                   currentTab === 'messages'
-                    ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-md'
+                    ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-sm'
                     : 'bg-[var(--pm-surface)] text-[var(--pm-text)] border border-[var(--pm-border)] hover:border-[var(--pm-accent)] hover:text-[var(--pm-accent)]'
                 }`}
                 title={isBn ? 'মেসেজ ও কোটেশন' : 'Messages & Quotes'}
                 aria-label={isBn ? 'মেসেজ ও কোটেশন' : 'Messages & Quotes'}
               >
                 <MessageSquare className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--pm-success)] ring-2 ring-[var(--pm-card)]" />
               </button>
             )}
 
@@ -818,11 +816,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             >
               <Bell className="w-5 h-5" />
               {unreadNotificationsCount > 0 && (
-                <span
-                  className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] text-[10px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)] ${
-                    firebaseUser ? 'animate-bounce' : ''
-                  }`}
-                >
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] text-[10px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                   {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
                 </span>
               )}
@@ -874,7 +868,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             >
               <ShoppingCart className="w-5 h-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--pm-danger)] text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--pm-danger)] text-white text-[10px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                   {cartCount > 99 ? '99+' : cartCount}
                 </span>
               )}
@@ -888,10 +882,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   const nextMode = activeProfileMode === 'personal' ? 'paikarmart' : 'personal';
                   switchProfileMode(nextMode);
                 }}
-                className={`hidden xl:flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-bold transition-all active-scale cursor-pointer shrink-0 ${
+                className={`hidden xl:flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-bold transition-all active-scale cursor-pointer shrink-0 whitespace-nowrap ${
                   activeProfileMode === 'paikarmart'
-                    ? 'bg-purple-600 text-white border-purple-600 shadow-md'
-                    : 'bg-[var(--pm-surface)] text-[var(--pm-text)] border-[var(--pm-border)] hover:border-purple-500 hover:text-purple-600'
+                    ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                    : 'bg-[var(--pm-surface)] text-[var(--pm-text)] border-[var(--pm-border)] hover:border-purple-500 hover:text-purple-600 dark:hover:text-purple-400'
                 }`}
                 title={isBn ? 'ব্যক্তিগত প্রোফাইল ও পাইকারমার্ট সুপার অ্যাডমিন প্রোফাইল সুইচ করুন' : 'Switch between Personal Profile and PaikarMart Organization'}
                 aria-label="Switch Active Profile Mode"

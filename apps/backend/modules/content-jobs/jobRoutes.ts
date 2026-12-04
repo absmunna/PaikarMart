@@ -1,11 +1,12 @@
 import { Router, type Request, type Response } from 'express';
 import { requireFirebaseAuth, requireRole } from '../../middleware/requireFirebaseAuth.js';
 import {
-  getContentJobById,
-  listContentJobs,
+  getContentJobByIdAsync,
+  listContentJobsAsync,
   updateContentJobRecord,
 } from '../content/contentRepository.js';
 import { runContentLifecycleSweep } from './lifecycleJobService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const contentJobRouter = Router();
 
@@ -14,8 +15,8 @@ contentJobRouter.get(
   '/status',
   requireFirebaseAuth,
   requireRole(['moderator', 'admin', 'super_admin']),
-  (_req: Request, res: Response) => {
-    const jobs = listContentJobs(100);
+  asyncRoute(async (_req: Request, res: Response) => {
+    const jobs = await listContentJobsAsync(100);
     res.json({
       success: true,
       jobs,
@@ -26,7 +27,7 @@ contentJobRouter.get(
         pending: jobs.filter((j) => j.status === 'pending').length,
       },
     });
-  }
+  })
 );
 
 // POST /api/jobs/content-lifecycle/run
@@ -34,7 +35,7 @@ contentJobRouter.post(
   '/run',
   requireFirebaseAuth,
   requireRole(['moderator', 'admin', 'super_admin']),
-  async (req: Request, res: Response) => {
+  asyncRoute(async (req: Request, res: Response) => {
     const overrideNow =
       typeof req.body?.nowIso === 'string' && !Number.isNaN(Date.parse(req.body.nowIso))
         ? Date.parse(req.body.nowIso)
@@ -44,7 +45,7 @@ contentJobRouter.post(
       success: true,
       summary,
     });
-  }
+  })
 );
 
 // POST /api/jobs/content-lifecycle/:id/retry
@@ -52,22 +53,25 @@ contentJobRouter.post(
   '/:id/retry',
   requireFirebaseAuth,
   requireRole(['moderator', 'admin', 'super_admin']),
-  async (req: Request, res: Response) => {
-    const job = getContentJobById(String(req.params.id || '').trim());
+  asyncRoute(async (req: Request, res: Response) => {
+    const job = await getContentJobByIdAsync(String(req.params.id || '').trim());
     if (!job) {
       res.status(404).json({ success: false, error: 'Lifecycle job not found.' });
       return;
     }
 
     job.status = 'pending';
+    job.attempts = 0;
+    job.runAt = new Date().toISOString();
     job.lastError = null;
     await updateContentJobRecord(job);
 
     const summary = await runContentLifecycleSweep(Date.now());
+    const refreshed = await getContentJobByIdAsync(job.id);
     res.json({
       success: true,
-      job: getContentJobById(job.id),
+      job: refreshed,
       summary,
     });
-  }
+  })
 );

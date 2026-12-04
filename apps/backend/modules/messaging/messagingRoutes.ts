@@ -339,9 +339,10 @@ messagingRouter.post('/conversations/init', async (req: Request, res: Response) 
   }
 
   const buyerName = String(buyer?.name || auth.email?.split('@')[0] || 'PaikarMart Member').slice(0, 80);
-  const buyerAvatar = typeof buyer?.avatar === 'string'
-    ? buyer.avatar.slice(0, 512)
-    : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&h=150&q=80';
+  const defaultBuyerAvatar =
+    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&h=150&q=80';
+  const buyerAvatar =
+    isSafeMediaUrl(typeof buyer?.avatar === 'string' ? buyer.avatar : undefined) || defaultBuyerAvatar;
 
   const vendorId = vendor.id || `vendor_${vendor.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
   const existing = conversations.find(
@@ -349,6 +350,11 @@ messagingRouter.post('/conversations/init', async (req: Request, res: Response) 
       c.ownerId === buyerId &&
       (c.participantId === vendorId || c.participantName.toLowerCase().includes(String(vendor.name).toLowerCase()))
   );
+
+  const defaultVendorAvatar =
+    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&h=150&q=80';
+  const safeParticipantAvatar =
+    isSafeMediaUrl(typeof vendor?.avatar === 'string' ? vendor.avatar : undefined) || defaultVendorAvatar;
 
   let activeConv = existing;
   if (!activeConv) {
@@ -358,7 +364,7 @@ messagingRouter.post('/conversations/init', async (req: Request, res: Response) 
       ownerId: buyerId,
       participantId: vendorId,
       participantName: String(vendor.name).slice(0, 120),
-      participantAvatar: vendor.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&h=150&q=80',
+      participantAvatar: safeParticipantAvatar,
       participantRole: vendor.role || 'vendor',
       lastMessage: initialMessage || (productContext ? `ইনকোয়ারি: ${productContext.title}` : 'চ্যাট শুরু হয়েছে'),
       lastMessageTimestamp: 'Just now',

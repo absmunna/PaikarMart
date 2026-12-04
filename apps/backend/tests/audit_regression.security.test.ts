@@ -12,6 +12,13 @@ import { analyticsRouter } from '../modules/analytics/analyticsRoutes.js';
 import { messagingRouter } from '../modules/messaging/messagingRoutes.js';
 import { retailRouter } from '../modules/retail/retailRoutes.js';
 import { authRouter } from '../modules/auth/authRoutes.js';
+import { vendorRouter } from '../modules/vendors/vendorRoutes.js';
+import { submitVerification, getVerificationStatus } from '../modules/identity/identityService.js';
+import { registerFleetVehicle } from '../modules/logistics/logisticsService.js';
+import { listFlaggedPosts } from '../modules/ai/moderationRepository.js';
+import { listUserAiConnections } from '../modules/ai-connect/security/aiConnectRepository.js';
+import { resolveRequestHosts, isAllowedApiOrigin } from '../utils/cors.js';
+import { isLiveDatabaseConfigured } from '../config/env.js';
 import { requireFirebaseAuth } from '../middleware/requireFirebaseAuth.js';
 
 function startTestServer(app: express.Express): Promise<{ baseUrl: string; close: () => Promise<void> }> {
@@ -253,4 +260,233 @@ test('Auth address delete/default routes reject non-UUID path IDs with 400 after
 
 test('requireFirebaseAuth does not rely on req.body.email for role assignment', () => {
   assert.equal(typeof requireFirebaseAuth, 'function');
+});
+
+function createMockResponse() {
+  let resolveDone!: () => void;
+  let rejectDone!: (err: unknown) => void;
+  const done = new Promise<void>((resolve, reject) => {
+    resolveDone = resolve;
+    rejectDone = reject;
+  });
+  const res: any = {
+    statusCode: 200,
+    locals: {},
+    body: null,
+    status(code: number) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload: unknown) {
+      this.body = payload;
+      resolveDone();
+      return this;
+    },
+  };
+  return {
+    res,
+    done,
+    next: (err?: unknown) => {
+      if (err) rejectDone(err);
+      else resolveDone();
+    },
+  };
+}
+
+async function invokeFinalRouteHandler(
+  router: express.Router,
+  method: 'get' | 'post' | 'patch' | 'put' | 'delete',
+  routePath: string,
+  reqOverrides: { params?: Record<string, string>; body?: Record<string, unknown>; headers?: Record<string, string> },
+  auth: Record<string, unknown>
+) {
+  const layer = (router as any).stack.find(
+    (entry: any) => entry.route && entry.route.path === routePath && entry.route.methods?.[method]
+  );
+  assert.ok(layer, `Expected route ${method.toUpperCase()} ${routePath} to be registered`);
+  const stack = layer.route.stack;
+  const handler = stack[stack.length - 1].handle;
+  const { res, done, next } = createMockResponse();
+  res.locals.auth = auth;
+  const req: any = {
+    headers: {},
+    params: {},
+    body: {},
+    ...reqOverrides,
+  };
+  handler(req, res, next);
+  await done;
+  return res;
+}
+
+test('CORS helper ignores spoofed X-Forwarded-Host headers', () => {
+  const req = {
+    hostname: 'api.paikarmart.com',
+    get(headerName: string) {
+      const lower = headerName.toLowerCase();
+      if (lower === 'host') return 'api.paikarmart.com';
+      if (lower === 'x-forwarded-host') return 'evil-attacker.example';
+      return undefined;
+    },
+  };
+
+  assert.deepEqual(resolveRequestHosts(req as any), ['api.paikarmart.com']);
+  assert.equal(isAllowedApiOrigin('https://evil-attacker.example', req as any, new Set(), true), false);
+  assert.equal(isAllowedApiOrigin('https://api.paikarmart.com', req as any, new Set(), true), true);
+});
+
+test('Public fleet endpoints strip driverPhone, licensePlate, and ownerUid PII', async () => {
+  registerFleetVehicle({
+    ownerUid: 'fleet_owner_secret_uid',
+    type: 'bike',
+    model: 'Suzuki Gixxer Test',
+    licensePlate: 'DHA-MET-9999',
+    capacity: '20kg',
+    driverName: 'Test Rider',
+    driverPhone: '+8801711223344',
+    currentArea: 'Banani',
+  });
+
+  const app = express();
+  app.use('/api/logistics', logisticsRouter);
+  const srv = await startTestServer(app);
+  try {
+    for (const endpoint of ['/api/logistics/fleet', '/api/logistics/vehicles/nearby?includeOffline=true']) {
+      const res = await fetch(`${srv.baseUrl}${endpoint}`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { vehicles: Array<Record<string, unknown>> };
+      assert.ok(Array.isArray(body.vehicles) && body.vehicles.length > 0);
+      for (const vehicle of body.vehicles) {
+        assert.equal('driverPhone' in vehicle, false);
+        assert.equal('licensePlate' in vehicle, false);
+        assert.equal('ownerUid' in vehicle, false);
+      }
+    }
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Vendor analytics enforces fail-closed ownership (403 for unowned vendor stores)', async () => {
+  const res = await invokeFinalRouteHandler(
+    vendorRouter,
+    'get',
+    '/:vendorId/analytics',
+    { params: { vendorId: 'unowned-store-xyz' } },
+    { uid: 'vendor_attacker', role: 'vendor', roles: ['vendor'] }
+  );
+  assert.equal(res.statusCode, 403);
+});
+
+test('Order creation rejects empty cart items even when client passes a positive subtotal', async () => {
+  const res = await invokeFinalRouteHandler(
+    orderRouter,
+    'post',
+    '/',
+    {
+      body: {
+        items: [],
+        subtotal: 5000,
+        total: 5000,
+        deliveryAddress: 'Dhaka',
+        customerPhone: '01700000000',
+      },
+    },
+    { uid: 'buyer_test_1', role: 'consumer', roles: ['consumer'], emailVerified: true }
+  );
+  assert.equal(res.statusCode, 400);
+});
+
+test('Fleet availability update and courier assignment block unauthorized callers', async () => {
+  const created = registerFleetVehicle({
+    ownerUid: 'fleet_owner_alpha',
+    type: 'bike',
+    model: 'Toyota Probox',
+    licensePlate: 'DHA-11-2233',
+    capacity: '500kg',
+    driverName: 'Owner Driver',
+    driverPhone: '+8801811223344',
+    currentArea: 'Motijheel',
+  });
+
+  const resAvail = await invokeFinalRouteHandler(
+    logisticsRouter,
+    'patch',
+    '/fleet/:vehicleId/availability',
+    { params: { vehicleId: created.id }, body: { isOnline: false } },
+    { uid: 'vendor_other', role: 'vendor', roles: ['vendor'] }
+  );
+  assert.equal(resAvail.statusCode, 403);
+
+  const resAssign = await invokeFinalRouteHandler(
+    logisticsRouter,
+    'post',
+    '/shipments/:orderId/assign-courier',
+    { params: { orderId: 'nonexistent-order-123' }, body: { courierPartner: 'RedX' } },
+    { uid: 'unrelated_driver', role: 'driver', roles: ['driver'] }
+  );
+  assert.equal(resAssign.statusCode, 403);
+
+  const resReturn = await invokeFinalRouteHandler(
+    logisticsRouter,
+    'post',
+    '/returns',
+    { body: { orderId: 'phantom-return-order', reason: 'Damaged', pickupAddress: 'Dhaka' } },
+    { uid: 'consumer_test', role: 'consumer', roles: ['consumer'] }
+  );
+  assert.ok(resReturn.statusCode === 404 || resReturn.statusCode === 403 || resReturn.statusCode === 503);
+});
+
+test('Identity verification rejects malformed/traversal verification IDs with 400', async () => {
+  const mockSubmit = createMockResponse();
+  mockSubmit.res.locals.auth = { uid: 'user_kyc_1' };
+  await submitVerification(
+    {
+      body: {
+        documentType: 'NID',
+        documentNumber: '1234567890',
+        existingVerificationId: '../../etc/passwd',
+      },
+    } as any,
+    mockSubmit.res
+  );
+  assert.equal(mockSubmit.res.statusCode, 400);
+
+  const mockStatus = createMockResponse();
+  mockStatus.res.locals.auth = { uid: 'user_kyc_1', role: 'consumer', roles: ['consumer'] };
+  await getVerificationStatus({ params: { id: '../admin' } } as any, mockStatus.res);
+  assert.equal(mockStatus.res.statusCode, 400);
+});
+
+test('Moderation and AI Connect repositories fail closed in production when DB is unavailable', async () => {
+  if (isLiveDatabaseConfigured()) return;
+  const prevNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await assert.rejects(() => listFlaggedPosts(10), /MODERATION_DB_REQUIRED/);
+    await assert.rejects(() => listUserAiConnections('user_1'), /database|SUPABASE/i);
+  } finally {
+    process.env.NODE_ENV = prevNodeEnv;
+  }
+});
+
+test('Analytics events safely bounds oversized metadata payloads', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/analytics', analyticsRouter);
+  const srv = await startTestServer(app);
+  try {
+    const hugeMeta: Record<string, string> = {};
+    for (let i = 0; i < 40; i += 1) {
+      hugeMeta[`key_${i}`] = 'x'.repeat(500);
+    }
+    const res = await fetch(`${srv.baseUrl}/api/analytics/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventType: 'product_view', metadata: hugeMeta }),
+    });
+    assert.equal(res.status, 201);
+  } finally {
+    await srv.close();
+  }
 });

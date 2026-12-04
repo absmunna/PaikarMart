@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Search, Globe, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { fetchSearchGrounding } from '@/features/ai/services/aiApiClient';
 import { GroundingSource } from '@/features/ai/types/ai';
+import { safeExternalHref } from '@/shared/utils';
 
 interface SearchGroundingWidgetProps {
   initialPrompt?: string;
@@ -101,18 +102,28 @@ export const SearchGroundingWidget: React.FC<SearchGroundingWidgetProps> = ({
                 Verified Web Source Citations ({sources.length})
               </span>
               <div className="flex flex-wrap gap-2">
-                {sources.map((source, idx) => (
-                  <a
-                    key={idx}
-                    href={source.uri}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--pm-accent-soft)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-accent-border)] text-[var(--pm-accent)] text-[10px] font-bold transition-colors"
-                  >
-                    <span className="truncate max-w-[180px]">{source.title}</span>
-                    <ExternalLink className="w-3 h-3 shrink-0" />
-                  </a>
-                ))}
+                {sources.map((source, idx) => {
+                  const safeUri = safeExternalHref(source.uri);
+                  return safeUri ? (
+                    <a
+                      key={idx}
+                      href={safeUri}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--pm-accent-soft)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-accent-border)] text-[var(--pm-accent)] text-[10px] font-bold transition-colors"
+                    >
+                      <span className="truncate max-w-[180px]">{source.title}</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </a>
+                  ) : (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] text-[var(--pm-muted)] text-[10px] font-bold"
+                    >
+                      <span className="truncate max-w-[180px]">{source.title}</span>
+                    </span>
+                  );
+                })}
               </div>
             </div>
           )}

@@ -237,8 +237,8 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
   };
 
   return (
-    <div className="space-y-5 pb-20 animate-fadeIn">
-      <section className={`rounded-3xl bg-gradient-to-r ${config.accentGradient} p-5 sm:p-6 text-white shadow-lg overflow-hidden`}>
+    <div className="space-y-5 pb-20 animate-fade-in">
+      <section className={`rounded-3xl border border-white/15 bg-gradient-to-r ${config.accentGradient} p-5 sm:p-6 text-white shadow-[0_10px_28px_-12px_rgba(6,78,59,0.45)] overflow-hidden`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="max-w-2xl space-y-1.5">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/75">
@@ -277,7 +277,7 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
 
       <div className="px-1 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-lg font-black tracking-tight text-[var(--pm-text)]">
+          <h2 className="text-lg font-black tracking-tight tabular-nums text-[var(--pm-text)]">
             {isLoading
               ? isBn
                 ? 'পণ্য লোড হচ্ছে...'
@@ -331,8 +331,8 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
             aria-pressed={selectedLocalCategory === 'all'}
             className={`min-h-9 px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer pm-touch ${
               selectedLocalCategory === 'all'
-                ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-sm'
-                : 'border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
+                ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs'
+                : 'border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-muted)] hover:text-[var(--pm-text)] hover:border-[var(--pm-accent-border)]'
             }`}
           >
             {isBn ? 'সব ক্যাটাগরি' : 'All'}
@@ -345,8 +345,8 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
               aria-pressed={selectedLocalCategory === cat.name}
               className={`min-h-9 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer pm-touch ${
                 selectedLocalCategory === cat.name
-                  ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-sm'
-                  : 'border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] hover:border-[#315CFF]/40'
+                  ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs'
+                  : 'border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] hover:border-[var(--pm-accent-border)]'
               }`}
             >
               {cat.name}
@@ -367,7 +367,7 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
         <section aria-label={isBn ? 'নির্বাচিত স্টোরসমূহ' : 'Featured stores'} className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
             <h3 className="text-sm font-bold text-[var(--pm-text)] flex items-center gap-1.5">
-              <Store className="h-4 w-4 text-[#315CFF]" />
+              <Store className="h-4 w-4 text-[var(--pm-accent)]" />
               <span>{isBn ? 'জনপ্রিয় স্টোরসমূহ' : 'Featured Stores'}</span>
             </h3>
             <span className="text-[11px] font-mono tabular-nums text-[var(--pm-muted)]">
@@ -379,15 +379,15 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
               <Link
                 key={store.handle}
                 to={`/u/${encodeURIComponent(store.handle)}`}
-                className="shrink-0 w-44 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3 hover:border-[#315CFF]/40 hover:bg-[var(--pm-card-hover)] transition-all flex items-center gap-2.5 pm-touch"
+                className="shrink-0 w-44 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3 hover:border-[var(--pm-accent-border)] hover:bg-[var(--pm-card-hover)] transition-all flex items-center gap-2.5 pm-touch"
               >
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white font-black text-xs flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] font-black text-xs flex items-center justify-center shrink-0">
                   {store.name.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1">
                     <span className="text-xs font-bold text-[var(--pm-text)] truncate">{store.name}</span>
-                    <ShieldCheck className="h-3 w-3 text-[#315CFF] shrink-0" />
+                    <ShieldCheck className="h-3 w-3 text-[var(--pm-accent)] shrink-0" />
                   </div>
                   <span className="block text-[10px] text-[var(--pm-muted)] truncate font-mono tabular-nums">
                     {store.category} · {store.count}
@@ -404,7 +404,7 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
           <button
             type="button"
             onClick={() => onSelectTab?.('nearby')}
-            className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3.5 text-left hover:border-[#315CFF]/45 transition-all flex items-center gap-3 cursor-pointer pm-touch"
+            className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3.5 text-left hover:border-[var(--pm-accent-border)] hover:bg-[var(--pm-card-hover)] transition-all flex items-center gap-3 cursor-pointer pm-touch"
           >
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <MapPin className="w-5 h-5" />
@@ -420,7 +420,7 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
           <button
             type="button"
             onClick={() => onSelectTab?.('wholesale')}
-            className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3.5 text-left hover:border-[#315CFF]/45 transition-all flex items-center gap-3 cursor-pointer pm-touch"
+            className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3.5 text-left hover:border-[var(--pm-accent-border)] hover:bg-[var(--pm-card-hover)] transition-all flex items-center gap-3 cursor-pointer pm-touch"
           >
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Package className="w-5 h-5" />
@@ -436,7 +436,7 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
           <button
             type="button"
             onClick={() => onSelectTab?.('services')}
-            className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3.5 text-left hover:border-[#315CFF]/45 transition-all flex items-center gap-3 cursor-pointer pm-touch"
+            className="rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] p-3.5 text-left hover:border-[var(--pm-accent-border)] hover:bg-[var(--pm-card-hover)] transition-all flex items-center gap-3 cursor-pointer pm-touch"
           >
             <div className="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
               <Wrench className="w-5 h-5" />
@@ -466,7 +466,7 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex min-h-11 items-center gap-1.5 px-5 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white text-xs font-bold cursor-pointer"
+              className="inline-flex min-h-11 items-center gap-1.5 px-5 rounded-full bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] text-xs font-bold shadow-xs transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{isBn ? 'আবার চেষ্টা করুন' : 'Try again'}</span>
@@ -544,7 +544,7 @@ export const MarketplaceCategoryPortal: React.FC<MarketplaceCategoryPortalProps>
             <button
               type="button"
               onClick={onResetChildPortal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--pm-accent)] text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] text-xs font-bold transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{isBn ? 'সব মার্কেট ফিড দেখুন' : 'View All Marketplace'}</span>

@@ -18,6 +18,7 @@ import {
 } from './vendorService.js';
 import { isPrivilegedRole, requireFirebaseAuth, requireRole } from '../../middleware/requireFirebaseAuth.js';
 import { createUserNotification } from '../notifications/notificationService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const vendorRouter = Router();
 
@@ -30,7 +31,7 @@ function extractRequesterRole(res: Response): UserRole | undefined {
   return undefined;
 }
 
-vendorRouter.post('/register', requireFirebaseAuth, async (req: Request, res: Response) => {
+vendorRouter.post('/register', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   try {
     const { autoApproveDemo: _ignored, ...safeBody } = req.body || {};
     const applicantUid = res.locals.auth.uid;
@@ -46,9 +47,9 @@ vendorRouter.post('/register', requireFirebaseAuth, async (req: Request, res: Re
   } catch (err: any) {
     res.status(400).json({ error: err?.message || 'Failed to register vendor KYC application.' });
   }
-});
+}));
 
-vendorRouter.get('/kyc/my-status', requireFirebaseAuth, async (_req: Request, res: Response) => {
+vendorRouter.get('/kyc/my-status', requireFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   const uid = res.locals.auth.uid;
   const statusData = await getKycApplicationsForUser(uid);
   res.json({
@@ -57,37 +58,37 @@ vendorRouter.get('/kyc/my-status', requireFirebaseAuth, async (_req: Request, re
     authRole: res.locals.auth.role,
     isVendor: Boolean(res.locals.auth.isVendor),
   });
-});
+}));
 
-vendorRouter.get('/stores', async (_req: Request, res: Response) => {
+vendorRouter.get('/stores', asyncRoute(async (_req: Request, res: Response) => {
   const stores = await listPublicStores();
   res.json({ success: true, stores });
-});
+}));
 
-vendorRouter.get('/stores/:storeId', async (req: Request, res: Response) => {
+vendorRouter.get('/stores/:storeId', asyncRoute(async (req: Request, res: Response) => {
   const store = await getPublicStoreById(req.params.storeId);
   if (!store) {
     res.status(404).json({ error: 'Storefront not found.' });
     return;
   }
   res.json({ success: true, store });
-});
+}));
 
 // Zero-PII Unified Public @handle Profile Endpoint
-vendorRouter.get('/profile/:handle', async (req: Request, res: Response) => {
+vendorRouter.get('/profile/:handle', asyncRoute(async (req: Request, res: Response) => {
   const profile = await getPublicProfileByHandle(req.params.handle);
   if (!profile) {
     res.status(404).json({ error: 'Public handle profile not found.' });
     return;
   }
   res.json({ success: true, profile });
-});
+}));
 
 vendorRouter.patch(
   '/storefront/location',
   requireFirebaseAuth,
   requireRole(['vendor', 'admin', 'super_admin']),
-  async (req: Request, res: Response) => {
+  asyncRoute(async (req: Request, res: Response) => {
     const storeAddress =
       typeof req.body?.storeAddress === 'string' ? req.body.storeAddress.trim() : '';
     const serviceArea = req.body?.serviceArea;
@@ -115,14 +116,14 @@ vendorRouter.patch(
           : 500;
       res.status(status).json({ error: message });
     }
-  }
+  })
 );
 
-vendorRouter.get('/:vendorId/analytics', requireFirebaseAuth, requireRole(['vendor', 'moderator', 'admin', 'super_admin']), async (req: Request, res: Response) => {
+vendorRouter.get('/:vendorId/analytics', requireFirebaseAuth, requireRole(['vendor', 'moderator', 'admin', 'super_admin']), asyncRoute(async (req: Request, res: Response) => {
   try {
     const userId = res.locals.auth.uid;
     const ownerId = await getStoreOwnerId(req.params.vendorId);
-    if (ownerId && ownerId !== userId && !isPrivilegedRole(res.locals.auth)) {
+    if (!isPrivilegedRole(res.locals.auth) && (!ownerId || ownerId !== userId)) {
       res.status(403).json({ error: 'Forbidden: Not authorized to view analytics for this store.' });
       return;
     }
@@ -131,9 +132,9 @@ vendorRouter.get('/:vendorId/analytics', requireFirebaseAuth, requireRole(['vend
   } catch {
     res.status(503).json({ error: 'Vendor analytics service temporarily unavailable.' });
   }
-});
+}));
 
-vendorRouter.get('/kyc/queue', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), async (_req: Request, res: Response) => {
+vendorRouter.get('/kyc/queue', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), asyncRoute(async (_req: Request, res: Response) => {
   const requesterRole = extractRequesterRole(res);
   const queueResult = await listKycQueue(requesterRole);
   if (!queueResult.authorized) {
@@ -143,9 +144,9 @@ vendorRouter.get('/kyc/queue', requireFirebaseAuth, requireRole(['moderator', 'a
     return;
   }
   res.json({ success: true, applications: queueResult.applications });
-});
+}));
 
-vendorRouter.post('/kyc/:applicationId/decision', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), async (req: Request, res: Response) => {
+vendorRouter.post('/kyc/:applicationId/decision', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), asyncRoute(async (req: Request, res: Response) => {
   const requesterRole = extractRequesterRole(res);
   const decision = req.body?.decision;
   if (!['approved', 'rejected', 'suspended'].includes(decision)) {
@@ -186,9 +187,9 @@ vendorRouter.post('/kyc/:applicationId/decision', requireFirebaseAuth, requireRo
   }
 
   res.json({ success: true, application: outcome.application });
-});
+}));
 
-vendorRouter.post('/governance/roles', requireFirebaseAuth, requireRole('super_admin'), async (req: Request, res: Response) => {
+vendorRouter.post('/governance/roles', requireFirebaseAuth, requireRole('super_admin'), asyncRoute(async (req: Request, res: Response) => {
   const { email, authUid, role } = req.body || {};
   if (!['consumer', 'vendor', 'moderator', 'admin', 'super_admin'].includes(role)) {
     res.status(400).json({ error: 'Invalid governance role specified.' });
@@ -210,5 +211,5 @@ vendorRouter.post('/governance/roles', requireFirebaseAuth, requireRole('super_a
     success: true,
     profile: result.profile || null,
   });
-});
+}));
 

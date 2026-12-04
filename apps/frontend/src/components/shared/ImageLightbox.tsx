@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { X, Download, ZoomIn, ZoomOut } from 'lucide-react';
-import { safeMediaSrc } from '@/shared/utils';
+import { safeMediaHref, safeMediaSrc } from '@/shared/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ImageLightboxProps {
@@ -38,6 +38,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen || !imageUrl) return null;
+  const safeDownloadHref = safeMediaHref(imageUrl);
 
   return (
     <div
@@ -60,16 +61,18 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
         >
           {isZoomed ? <ZoomOut className="w-5 h-5" /> : <ZoomIn className="w-5 h-5" />}
         </button>
-        <a
-          href={imageUrl}
-          download="paikarmart-media.jpg"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="p-3 rounded-full bg-white/10 text-white hover:bg-white/20 transition-all cursor-pointer shadow-lg backdrop-blur-sm"
-          title={isBn ? 'ডাউনলোড' : 'Download image'}
-        >
-          <Download className="w-5 h-5" />
-        </a>
+        {safeDownloadHref && (
+          <a
+            href={safeDownloadHref}
+            download="paikarmart-media.jpg"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-3 rounded-full bg-white/10 text-white hover:bg-white/20 transition-all cursor-pointer shadow-lg backdrop-blur-sm"
+            title={isBn ? 'ডাউনলোড' : 'Download image'}
+          >
+            <Download className="w-5 h-5" />
+          </a>
+        )}
         <button
           type="button"
           onClick={onClose}

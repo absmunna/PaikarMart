@@ -47,7 +47,7 @@ export function assertProductionConfig(): string[] {
     warnings.push('PAYMENT_WEBHOOK_SECRET missing — persistent payment webhooks disabled.');
   }
   if (gaps.missingAiVaultMasterKey) {
-    warnings.push('AI_VAULT_MASTER_KEY missing — AI credential encryption uses derived fallback (set a stable key on Render).');
+    warnings.push('AI_VAULT_MASTER_KEY missing — BYOK credential vault stays locked (fail-closed until configured).');
   }
   if (process.env.PAYMENT_SANDBOX_MODE === 'true') {
     warnings.push('PAYMENT_SANDBOX_MODE=true in production is unsafe; force-disabled by isPaymentSandboxAllowed().');

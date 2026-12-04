@@ -105,16 +105,16 @@ export const TrendingTopicsWidget: React.FC<TrendingTopicsWidgetProps> = ({
   };
 
   return (
-    <div className="p-4 rounded-2xl bg-[var(--pm-card)] border border-[var(--pm-border)] shadow-xs space-y-3 animate-fadeIn">
+    <div className="p-4 rounded-2xl bg-[var(--pm-card)] border border-[var(--pm-border)] shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-3 animate-fade-in">
       {/* Widget Header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-xl bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-xs">
             <Sparkles className="w-3.5 h-3.5" />
           </div>
           <div>
             <h4 className="text-xs font-black text-[var(--pm-text)] flex items-center gap-1">
-              <span>{isBn ? 'এআই ট্রপিকস পোল' : 'AI Trending Topics'}</span>
+              <span>{isBn ? 'ট্রেন্ডিং টপিকস' : 'Trending Topics'}</span>
             </h4>
             <span className="text-[10px] text-[var(--pm-muted)] font-medium block">
               {isBn ? 'সোশ্যাল পোস্ট বিশ্লেষণ' : 'Real-time Community Pulse'}
@@ -125,52 +125,56 @@ export const TrendingTopicsWidget: React.FC<TrendingTopicsWidgetProps> = ({
         <button
           type="button"
           onClick={handleRefresh}
+          aria-label={isBn ? 'টপিক রিফ্রেশ করুন' : 'Refresh trending topics'}
           className={`p-1.5 rounded-xl text-[var(--pm-muted)] hover:text-[var(--pm-text)] hover:bg-[var(--pm-surface)] transition-all cursor-pointer ${
             isRefreshing ? 'animate-spin text-[var(--pm-accent)]' : ''
           }`}
-          title={isBn ? 'এআই টপিক রিফ্রেশ করুন' : 'Refresh AI Keywords'}
+          title={isBn ? 'টপিক রিফ্রেশ করুন' : 'Refresh Keywords'}
         >
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
       </div>
 
       {/* Topics List */}
-      <div className="space-y-2 pt-1 divide-y divide-[var(--pm-border)]">
+      <div className="divide-y divide-[var(--pm-border)]">
         {trendingTopics.map((topic) => (
-          <div
+          <button
+            type="button"
             key={topic.id}
             onClick={() => onSelectTopic && onSelectTopic(topic.hashtag)}
-            className="pt-2 flex items-start justify-between gap-2 group cursor-pointer hover:bg-[var(--pm-surface)] -mx-1 px-1 py-1 rounded-xl transition-colors"
+            className="w-full text-left py-2 first:pt-0.5 last:pb-0.5 flex items-start justify-between gap-2 group cursor-pointer hover:bg-[var(--pm-surface)] -mx-1.5 px-1.5 rounded-xl transition-colors"
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 mb-0.5">
-                <span className="text-xs font-black text-[var(--pm-text)] group-hover:text-[var(--pm-accent)] transition-colors truncate">
+                <span className="text-xs font-bold text-[var(--pm-text)] group-hover:text-[var(--pm-accent)] transition-colors truncate">
                   {topic.hashtag}
                 </span>
                 <ArrowUpRight className="w-3 h-3 text-[var(--pm-muted)] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
               </div>
 
-              <div className="flex items-center gap-2 text-[10px] text-[var(--pm-muted)] font-medium">
-                <span>{topic.category}</span>
-                <span>•</span>
-                <span className="font-mono">{topic.volume}</span>
+              <div className="flex items-center gap-1.5 text-[10px] text-[var(--pm-muted)] font-medium">
+                <span className="truncate">{topic.category}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums shrink-0">{topic.volume}</span>
               </div>
             </div>
 
-            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border shrink-0 ${topic.badgeColor}`}>
+            <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${topic.badgeColor}`}>
               {topic.badge}
             </span>
-          </div>
+          </button>
         ))}
       </div>
 
       {/* Widget Footer */}
       <div className="pt-2 border-t border-[var(--pm-border)] flex items-center justify-between text-[10px] text-[var(--pm-muted)]">
-        <span className="flex items-center gap-1 font-mono">
+        <span className="flex items-center gap-1 font-mono tabular-nums">
           <Zap className="w-3 h-3 text-[var(--pm-warning)]" />
-          Updated 1m ago
+          {isBn ? '১ মিনিট আগে আপডেট' : 'Updated 1m ago'}
         </span>
-        <span className="font-bold text-[var(--pm-accent)]">Gemini Powered</span>
+        <span className="font-bold text-[var(--pm-accent)]">
+          {isBn ? 'লাইভ পালস' : 'Live Pulse'}
+        </span>
       </div>
     </div>
   );

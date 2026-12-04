@@ -2,6 +2,11 @@ import { isLiveDatabaseConfigured } from '../../../config/env.js';
 import { supabaseAdmin } from '../../../services/dbService.js';
 import { logger } from '../../../services/logger.js';
 import { decryptApiKey, encryptApiKey } from './credentialVault.js';
+import { verifyBusinessContextAccess } from '../../content-permissions/permissionService.js';
+
+function isProductionRuntime(): boolean {
+  return process.env.NODE_ENV === 'production' || process.env.CONTENT_REQUIRE_DB === 'true';
+}
 
 export type AiProviderId = 'gemini' | 'openai' | 'anthropic';
 export type AiConnectionScope = 'personal' | 'business';
@@ -125,6 +130,8 @@ export interface AiPortalPermissionRecord {
   category: AiPortalCatalogItem['category'];
   allowed: boolean;
   preferredProvider: AiPreferredProvider;
+  platformAiConsent: boolean;
+  platformConsentAt?: string | null;
   updatedAt: string | null;
 }
 
@@ -137,7 +144,16 @@ interface StoredMemoryConnection extends AiConnectionProjection {
 const memoryConnectionsByUser = new Map<string, StoredMemoryConnection[]>();
 const memoryPermissionsByUser = new Map<
   string,
-  Map<string, { allowed: boolean; preferredProvider: AiPreferredProvider; updatedAt: string }>
+  Map<
+    string,
+    {
+      allowed: boolean;
+      preferredProvider: AiPreferredProvider;
+      platformAiConsent: boolean;
+      platformConsentAt?: string | null;
+      updatedAt: string;
+    }
+  >
 >();
 const memoryUsageByUser = new Map<
   string,
@@ -150,6 +166,8 @@ const memoryUsageByUser = new Map<
     input_tokens: number;
     output_tokens: number;
     estimated_cost_usd: number;
+    billing_owner?: 'user_byok' | 'business_byok' | 'platform';
+    business_id?: string | null;
     created_at: string;
   }>
 >();
@@ -218,7 +236,11 @@ export async function listUserAiConnections(uid: string): Promise<AiConnectionPr
         .eq('owner_id', uid)
         .order('created_at', { ascending: false });
 
-      if (!error && Array.isArray(data)) {
+      if (error) {
+        if (isProductionRuntime()) {
+          throw new Error(`Database read failed (ai_provider_connections.list): ${error.message}`);
+        }
+      } else if (Array.isArray(data)) {
         const withHints = await Promise.all(
           data.map(async (conn: any) => {
             const { data: secret } = await supabaseAdmin!
@@ -244,8 +266,11 @@ export async function listUserAiConnections(uid: string): Promise<AiConnectionPr
         return withHints;
       }
     } catch (err: any) {
+      if (isProductionRuntime()) throw err;
       logger.warn('aiConnectRepository.listUserAiConnections supabase fallback', { error: err?.message });
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('Database connection required in production (ai_provider_connections.list).');
   }
 
   return (memoryConnectionsByUser.get(uid) || []).map(toProjection);
@@ -289,7 +314,18 @@ export async function createUserAiConnection(params: {
         key_hint: keyHint,
       });
 
-      if (secretErr) throw secretErr;
+      if (secretErr) {
+        try {
+          await supabaseAdmin
+            .from('ai_provider_connections')
+            .delete()
+            .eq('id', connectionId)
+            .eq('owner_id', uid);
+        } catch {
+          // Best-effort rollback of orphaned connection row
+        }
+        throw secretErr;
+      }
 
       await supabaseAdmin.from('ai_audit_logs').insert({
         id: `audit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -312,8 +348,11 @@ export async function createUserAiConnection(params: {
         keyHint,
       };
     } catch (err: any) {
+      if (isProductionRuntime()) throw err;
       logger.warn('aiConnectRepository.createUserAiConnection supabase fallback', { error: err?.message });
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('Database connection required in production (ai_provider_connections.create).');
   }
 
   const record: StoredMemoryConnection = {
@@ -363,7 +402,12 @@ export async function updateUserAiConnection(params: {
         .select('id, provider_id, connection_name, scope, is_enabled, last_tested_at, test_status, created_at, updated_at')
         .maybeSingle();
 
-      if (!error && data) {
+      if (error) {
+        if (isProductionRuntime()) {
+          throw new Error(`Database write failed (ai_provider_connections.update): ${error.message}`);
+        }
+      } else {
+        if (!data) return null;
         const { data: secret } = await supabaseAdmin
           .from('ai_connection_secrets')
           .select('key_hint')
@@ -384,8 +428,11 @@ export async function updateUserAiConnection(params: {
         };
       }
     } catch (err: any) {
+      if (isProductionRuntime()) throw err;
       logger.warn('aiConnectRepository.updateUserAiConnection supabase fallback', { error: err?.message });
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('Database connection required in production (ai_provider_connections.update).');
   }
 
   const list = memoryConnectionsByUser.get(uid) || [];
@@ -409,29 +456,40 @@ export async function getDecryptedUserAiConnection(params: {
 
   if (shouldUseSupabase() && supabaseAdmin) {
     try {
-      const { data: conn } = await supabaseAdmin
+      const { data: conn, error: connErr } = await supabaseAdmin
         .from('ai_provider_connections')
         .select('id, provider_id')
         .eq('id', connectionId)
         .eq('owner_id', uid)
         .maybeSingle();
 
+      if (connErr && isProductionRuntime()) {
+        throw new Error(`Database read failed (ai_provider_connections.get): ${connErr.message}`);
+      }
+
       if (conn) {
-        const { data: secret } = await supabaseAdmin
+        const { data: secret, error: secretErr } = await supabaseAdmin
           .from('ai_connection_secrets')
           .select('encrypted_api_key, iv')
           .eq('connection_id', connectionId)
           .maybeSingle();
 
+        if (secretErr && isProductionRuntime()) {
+          throw new Error(`Database read failed (ai_connection_secrets.get): ${secretErr.message}`);
+        }
         if (!secret) return null;
         return {
           providerId: normalizeProviderId(conn.provider_id) || 'gemini',
           apiKey: decryptApiKey(secret.encrypted_api_key, secret.iv),
         };
       }
+      if (!connErr) return null;
     } catch (err: any) {
+      if (isProductionRuntime()) throw err;
       logger.warn('aiConnectRepository.getDecryptedUserAiConnection supabase fallback', { error: err?.message });
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('Database connection required in production (ai_provider_connections.decrypt).');
   }
 
   const list = memoryConnectionsByUser.get(uid) || [];
@@ -452,14 +510,19 @@ export async function recordConnectionTestResult(params: {
 
   if (shouldUseSupabase() && supabaseAdmin) {
     try {
-      await supabaseAdmin
+      const { error } = await supabaseAdmin
         .from('ai_provider_connections')
         .update({ test_status: params.status, last_tested_at: nowIso, updated_at: nowIso })
         .eq('id', params.connectionId)
         .eq('owner_id', params.uid);
-    } catch {
-      // ignore if table absent
+      if (error && isProductionRuntime()) {
+        throw new Error(`Database write failed (ai_provider_connections.test): ${error.message}`);
+      }
+    } catch (err: any) {
+      if (isProductionRuntime()) throw err;
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('Database connection required in production (ai_provider_connections.test).');
   }
 
   const list = memoryConnectionsByUser.get(params.uid) || [];
@@ -480,10 +543,19 @@ export async function deleteUserAiConnection(uid: string, connectionId: string):
         .eq('id', connectionId)
         .eq('owner_id', uid)
         .select('id');
-      if (!error) return Array.isArray(data) && data.length > 0;
+      if (error) {
+        if (isProductionRuntime()) {
+          throw new Error(`Database delete failed (ai_provider_connections.delete): ${error.message}`);
+        }
+      } else {
+        return Array.isArray(data) && data.length > 0;
+      }
     } catch (err: any) {
+      if (isProductionRuntime()) throw err;
       logger.warn('aiConnectRepository.deleteUserAiConnection supabase fallback', { error: err?.message });
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('Database connection required in production (ai_provider_connections.delete).');
   }
 
   const list = memoryConnectionsByUser.get(uid) || [];
@@ -494,20 +566,44 @@ export async function deleteUserAiConnection(uid: string, connectionId: string):
 }
 
 export async function listUserPortalPermissions(uid: string): Promise<AiPortalPermissionRecord[]> {
-  let overrides = new Map<string, { allowed: boolean; preferredProvider: AiPreferredProvider; updatedAt: string | null }>();
+  let overrides = new Map<
+    string,
+    {
+      allowed: boolean;
+      preferredProvider: AiPreferredProvider;
+      platformAiConsent: boolean;
+      platformConsentAt?: string | null;
+      updatedAt: string | null;
+    }
+  >();
 
   if (shouldUseSupabase() && supabaseAdmin) {
     try {
-      const { data, error } = await supabaseAdmin
+      let { data, error } = await supabaseAdmin
         .from('ai_portal_permissions')
-        .select('portal_id, allowed, preferred_provider, updated_at')
+        .select('portal_id, allowed, preferred_provider, platform_ai_consent, platform_consent_at, updated_at')
         .eq('user_id', uid);
+
+      if (error && (error.code === '42703' || String(error.message).includes('column'))) {
+        const fallback = await supabaseAdmin
+          .from('ai_portal_permissions')
+          .select('portal_id, allowed, preferred_provider, updated_at')
+          .eq('user_id', uid);
+        data = fallback.data as any;
+        error = fallback.error;
+      }
+
+      if (error && isProductionRuntime()) {
+        throw new Error(`Database read failed (ai_portal_permissions.list): ${error.message}`);
+      }
 
       if (!error && Array.isArray(data)) {
         for (const row of data) {
           overrides.set(String(row.portal_id), {
             allowed: Boolean(row.allowed),
             preferredProvider: normalizePreferredProvider(row.preferred_provider),
+            platformAiConsent: Boolean(row.platform_ai_consent),
+            platformConsentAt: row.platform_consent_at ? String(row.platform_consent_at) : null,
             updatedAt: row.updated_at ? String(row.updated_at) : null,
           });
         }
@@ -522,13 +618,18 @@ export async function listUserPortalPermissions(uid: string): Promise<AiPortalPe
             category: item.category,
             allowed: override ? override.allowed : item.defaultAllowed,
             preferredProvider: override ? override.preferredProvider : 'auto',
+            platformAiConsent: override ? override.platformAiConsent : false,
+            platformConsentAt: override ? override.platformConsentAt : null,
             updatedAt: override ? override.updatedAt : null,
           };
         });
       }
     } catch (err: any) {
+      if (isProductionRuntime()) throw err;
       logger.warn('aiConnectRepository.listUserPortalPermissions supabase fallback', { error: err?.message });
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('Database connection required in production (ai_portal_permissions.list).');
   }
 
   const mem = memoryPermissionsByUser.get(uid);
@@ -549,6 +650,8 @@ export async function listUserPortalPermissions(uid: string): Promise<AiPortalPe
       category: item.category,
       allowed: override ? override.allowed : item.defaultAllowed,
       preferredProvider: override ? override.preferredProvider : 'auto',
+      platformAiConsent: override ? override.platformAiConsent : false,
+      platformConsentAt: override ? override.platformConsentAt : null,
       updatedAt: override ? override.updatedAt : null,
     };
   });
@@ -559,33 +662,56 @@ export async function upsertUserPortalPermission(params: {
   portalId: string;
   allowed: boolean;
   preferredProvider?: AiPreferredProvider;
+  platformAiConsent?: boolean;
 }): Promise<AiPortalPermissionRecord | null> {
   if (!VALID_PORTAL_IDS.has(params.portalId)) return null;
   const nowIso = new Date().toISOString();
   const preferredProvider = normalizePreferredProvider(params.preferredProvider);
+  const platformAiConsent = Boolean(params.platformAiConsent);
 
   if (shouldUseSupabase() && supabaseAdmin) {
     try {
-      const { error } = await supabaseAdmin.from('ai_portal_permissions').upsert(
-        {
-          user_id: params.uid,
-          portal_id: params.portalId,
-          allowed: params.allowed,
-          preferred_provider: preferredProvider,
-          updated_at: nowIso,
-        },
+      const payload: Record<string, any> = {
+        user_id: params.uid,
+        portal_id: params.portalId,
+        allowed: params.allowed,
+        preferred_provider: preferredProvider,
+        platform_ai_consent: platformAiConsent,
+        platform_consent_at: platformAiConsent ? nowIso : null,
+        updated_at: nowIso,
+      };
+
+      let { error } = await supabaseAdmin.from('ai_portal_permissions').upsert(
+        payload,
         { onConflict: 'user_id,portal_id' }
       );
-      if (!error) {
+
+      if (error && (error.code === '42703' || String(error.message).includes('column'))) {
+        delete payload.platform_ai_consent;
+        delete payload.platform_consent_at;
+        const retry = await supabaseAdmin.from('ai_portal_permissions').upsert(
+          payload,
+          { onConflict: 'user_id,portal_id' }
+        );
+        error = retry.error;
+      }
+
+      if (error) {
+        if (isProductionRuntime()) {
+          throw new Error(`Database write failed (ai_portal_permissions.upsert): ${error.message}`);
+        }
+        logger.warn('aiConnectRepository.upsertUserPortalPermission supabase error', { error: error.message });
+      } else {
         await supabaseAdmin.from('ai_audit_logs').insert({
           id: `audit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           user_id: params.uid,
           action: 'UPDATE_PORTAL_AI_PERMISSION',
           provider_id: preferredProvider === 'auto' ? null : preferredProvider,
-          details: { portalId: params.portalId, allowed: params.allowed, preferredProvider },
+          details: { portalId: params.portalId, allowed: params.allowed, preferredProvider, platformAiConsent },
         });
       }
     } catch (err: any) {
+      if (isProductionRuntime()) throw err;
       logger.warn('aiConnectRepository.upsertUserPortalPermission supabase fallback', { error: err?.message });
     }
   }
@@ -598,6 +724,8 @@ export async function upsertUserPortalPermission(params: {
   userMap.set(params.portalId, {
     allowed: params.allowed,
     preferredProvider,
+    platformAiConsent,
+    platformConsentAt: platformAiConsent ? nowIso : null,
     updatedAt: nowIso,
   });
 
@@ -611,6 +739,8 @@ export async function upsertUserPortalPermission(params: {
     category: catalogItem.category,
     allowed: params.allowed,
     preferredProvider,
+    platformAiConsent,
+    platformConsentAt: platformAiConsent ? nowIso : null,
     updatedAt: nowIso,
   };
 }
@@ -619,11 +749,26 @@ export async function resolveActiveByokKeyForPortal(params: {
   uid: string;
   portalId: string;
   requestedProvider?: AiProviderId;
-}): Promise<{ allowed: boolean; providerId: AiProviderId; apiKey?: string }> {
+  businessId?: string | null;
+  auth?: any;
+}): Promise<{
+  allowed: boolean;
+  providerId: AiProviderId;
+  apiKey?: string;
+  billingOwner?: 'user_byok' | 'business_byok' | 'platform';
+  businessId?: string | null;
+  platformAiConsent: boolean;
+}> {
   const permissions = await listUserPortalPermissions(params.uid);
   const portalPerm = permissions.find((p) => p.portalId === params.portalId);
+  const platformAiConsent = Boolean(portalPerm?.platformAiConsent);
+
   if (portalPerm && !portalPerm.allowed) {
-    return { allowed: false, providerId: params.requestedProvider || 'gemini' };
+    return {
+      allowed: false,
+      providerId: params.requestedProvider || 'gemini',
+      platformAiConsent,
+    };
   }
 
   const effectiveProvider: AiProviderId =
@@ -631,9 +776,77 @@ export async function resolveActiveByokKeyForPortal(params: {
       ? portalPerm.preferredProvider
       : params.requestedProvider || 'gemini';
 
+  // 1. If business context specified, verify business access before using business BYOK key
+  if (params.businessId && params.businessId.trim()) {
+    const cleanBizId = params.businessId.trim();
+    const bizCheck = await verifyBusinessContextAccess(params.auth || params.uid, cleanBizId);
+    if (!bizCheck.allowed) {
+      throw new Error(bizCheck.reason || 'Forbidden: Unauthorized business AI access context.');
+    }
+
+    if (shouldUseSupabase() && supabaseAdmin) {
+      try {
+        const { data: conn, error: connErr } = await supabaseAdmin
+          .from('ai_provider_connections')
+          .select('id')
+          .eq('owner_type', 'business')
+          .eq('owner_id', cleanBizId)
+          .eq('provider_id', effectiveProvider)
+          .eq('is_enabled', true)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (connErr && isProductionRuntime()) {
+          throw new Error(`Database read failed (ai_provider_connections.business): ${connErr.message}`);
+        }
+
+        if (conn?.id) {
+          const { data: secret, error: secErr } = await supabaseAdmin
+            .from('ai_connection_secrets')
+            .select('encrypted_api_key, iv')
+            .eq('connection_id', conn.id)
+            .maybeSingle();
+
+          if (secErr && isProductionRuntime()) {
+            throw new Error(`Database read failed (ai_connection_secrets.business): ${secErr.message}`);
+          }
+
+          if (secret?.encrypted_api_key && secret?.iv) {
+            return {
+              allowed: true,
+              providerId: effectiveProvider,
+              apiKey: decryptApiKey(secret.encrypted_api_key, secret.iv),
+              billingOwner: 'business_byok',
+              businessId: cleanBizId,
+              platformAiConsent,
+            };
+          }
+        }
+      } catch (err: any) {
+        if (isProductionRuntime()) throw err;
+      }
+    }
+
+    const bizMemConn = (memoryConnectionsByUser.get(cleanBizId) || []).find(
+      (c) => c.scope === 'business' && c.provider_id === effectiveProvider && c.is_enabled
+    );
+    if (bizMemConn) {
+      return {
+        allowed: true,
+        providerId: effectiveProvider,
+        apiKey: decryptApiKey(bizMemConn.encrypted_api_key, bizMemConn.iv),
+        billingOwner: 'business_byok',
+        businessId: cleanBizId,
+        platformAiConsent,
+      };
+    }
+  }
+
+  // 2. Personal BYOK key
   if (shouldUseSupabase() && supabaseAdmin) {
     try {
-      const { data: conn } = await supabaseAdmin
+      const { data: conn, error: connErr } = await supabaseAdmin
         .from('ai_provider_connections')
         .select('id')
         .eq('owner_id', params.uid)
@@ -643,23 +856,33 @@ export async function resolveActiveByokKeyForPortal(params: {
         .limit(1)
         .maybeSingle();
 
+      if (connErr && isProductionRuntime()) {
+        throw new Error(`Database read failed (ai_provider_connections.user): ${connErr.message}`);
+      }
+
       if (conn?.id) {
-        const { data: secret } = await supabaseAdmin
+        const { data: secret, error: secErr } = await supabaseAdmin
           .from('ai_connection_secrets')
           .select('encrypted_api_key, iv')
           .eq('connection_id', conn.id)
           .maybeSingle();
+
+        if (secErr && isProductionRuntime()) {
+          throw new Error(`Database read failed (ai_connection_secrets.user): ${secErr.message}`);
+        }
 
         if (secret?.encrypted_api_key && secret?.iv) {
           return {
             allowed: true,
             providerId: effectiveProvider,
             apiKey: decryptApiKey(secret.encrypted_api_key, secret.iv),
+            billingOwner: 'user_byok',
+            platformAiConsent,
           };
         }
       }
-    } catch {
-      // fall through to memory check
+    } catch (err: any) {
+      if (isProductionRuntime()) throw err;
     }
   }
 
@@ -671,10 +894,16 @@ export async function resolveActiveByokKeyForPortal(params: {
       allowed: true,
       providerId: effectiveProvider,
       apiKey: decryptApiKey(memConn.encrypted_api_key, memConn.iv),
+      billingOwner: 'user_byok',
+      platformAiConsent,
     };
   }
 
-  return { allowed: true, providerId: effectiveProvider };
+  return {
+    allowed: true,
+    providerId: effectiveProvider,
+    platformAiConsent,
+  };
 }
 
 export async function getUserAiUsageSummary(uid: string) {
@@ -687,6 +916,10 @@ export async function getUserAiUsageSummary(uid: string) {
         .order('created_at', { ascending: false })
         .limit(50);
 
+      if (error && isProductionRuntime()) {
+        throw new Error(`Database read failed (ai_usage_ledger.summary): ${error.message}`);
+      }
+
       if (!error && Array.isArray(data)) {
         const totalTokens = data.reduce(
           (sum, item: any) => sum + Number(item.input_tokens || 0) + Number(item.output_tokens || 0),
@@ -698,8 +931,8 @@ export async function getUserAiUsageSummary(uid: string) {
           dailyLimit: 100000,
         };
       }
-    } catch {
-      // fall through
+    } catch (err: any) {
+      if (isProductionRuntime()) throw err;
     }
   }
 
@@ -720,7 +953,16 @@ export async function logUserAiUsage(params: {
   featureName: string;
   inputTokens: number;
   outputTokens: number;
-}) {
+  billingOwner?: 'user_byok' | 'business_byok' | 'platform';
+  businessId?: string | null;
+}): Promise<void> {
+  const inCostPerM = params.providerId === 'anthropic' ? 0.80 : params.providerId === 'openai' ? 0.15 : 0.10;
+  const outCostPerM = params.providerId === 'anthropic' ? 4.00 : params.providerId === 'openai' ? 0.60 : 0.40;
+  const calculatedCost = Number(
+    (((params.inputTokens * inCostPerM) + (params.outputTokens * outCostPerM)) / 1_000_000).toFixed(6)
+  );
+  const estimatedCostUsd = Math.max(0.000001, calculatedCost);
+
   const entry = {
     id: `usage_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     portal_id: params.portalId,
@@ -729,19 +971,38 @@ export async function logUserAiUsage(params: {
     feature_name: params.featureName,
     input_tokens: params.inputTokens,
     output_tokens: params.outputTokens,
-    estimated_cost_usd: 0.0002,
+    estimated_cost_usd: estimatedCostUsd,
+    billing_owner: params.billingOwner || 'user_byok',
+    business_id: params.businessId || null,
     created_at: new Date().toISOString(),
   };
 
   if (shouldUseSupabase() && supabaseAdmin) {
     try {
-      await supabaseAdmin.from('ai_usage_ledger').insert({
+      const payload: Record<string, any> = {
         ...entry,
         user_id: params.uid,
-      });
-      return;
-    } catch {
-      // fallback to memory
+      };
+
+      let { error } = await supabaseAdmin.from('ai_usage_ledger').insert(payload);
+
+      if (error && (error.code === '42703' || String(error.message).includes('column'))) {
+        delete payload.billing_owner;
+        const retry = await supabaseAdmin.from('ai_usage_ledger').insert(payload);
+        error = retry.error;
+      }
+
+      if (error) {
+        if (isProductionRuntime()) {
+          throw new Error(`Database write failed (ai_usage_ledger.insert): ${error.message}`);
+        }
+        logger.warn('aiConnectRepository.logUserAiUsage supabase error', { error: error.message });
+      } else {
+        return;
+      }
+    } catch (err: any) {
+      if (isProductionRuntime()) throw err;
+      logger.warn('aiConnectRepository.logUserAiUsage supabase fallback', { error: err?.message });
     }
   }
 

@@ -28,14 +28,17 @@ export function buildDistributionsForContent(
     record.lifecycleStatus === 'expired' ||
     record.lifecycleStatus === 'fulfilled' ||
     record.lifecycleStatus === 'completed';
+
   const distStatus: ContentDistributionRecord['status'] =
     record.lifecycleStatus === 'archived' || record.lifecycleStatus === 'deleted'
       ? 'archived'
-      : isTerminal
-        ? 'expired'
-        : eligible.length === 0
-          ? 'hidden'
-          : 'active';
+      : record.lifecycleStatus === 'scheduled'
+        ? 'scheduled'
+        : isTerminal
+          ? 'expired'
+          : eligible.length === 0
+            ? 'suppressed'
+            : 'active';
 
   return targetSurfaces.map((surface) => ({
     id: `dist_${record.id}_${surface}`,

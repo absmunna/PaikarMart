@@ -59,11 +59,13 @@ export interface ContentMediaRecord {
   contentId?: string | null;
   ownerUid: string;
   fileAssetId?: string | null;
-  mediaKind: 'image' | 'video' | 'document' | 'external_thumbnail';
+  mediaKind: 'image' | 'video' | 'document' | 'thumbnail';
   url: string;
   mimeType?: string | null;
   sizeBytes?: number | null;
   sortOrder: number;
+  isTemporary?: boolean;
+  expiresAt?: string | null;
   isOrphaned: boolean;
   createdAt: string;
 }
@@ -72,7 +74,7 @@ export interface ContentDistributionRecord {
   id: string;
   contentId: string;
   surface: DistributionSurface;
-  status: 'active' | 'hidden' | 'expired' | 'archived';
+  status: 'active' | 'scheduled' | 'suppressed' | 'expired' | 'archived';
   priorityScore: number;
   createdAt: string;
   updatedAt: string;
@@ -97,6 +99,7 @@ export interface DemandResponseRecord {
   responderUid: string;
   responderName: string;
   responderAvatar?: string | null;
+  responderBusinessId?: string | null;
   proposedPriceBdt?: number | null;
   message: string;
   deliveryEta?: string | null;
@@ -117,9 +120,10 @@ export interface ContentOfferRecord {
   minSpendBdt: number;
   maxDiscountBdt?: number | null;
   targetProductId?: string | null;
-  startsAt?: string | null;
-  expiresAt?: string | null;
-  offerStatus: 'draft' | 'upcoming' | 'active' | 'paused' | 'expired' | 'cancelled';
+  targetProductIds?: string[];
+  startsAt: string;
+  expiresAt: string;
+  offerStatus: 'scheduled' | 'upcoming' | 'active' | 'paused' | 'expired' | 'cancelled';
   createdAt: string;
   updatedAt: string;
 }
@@ -153,9 +157,9 @@ export interface ContentAnalyticsEventRecord {
     | 'paikarmart_view'
     | 'youtube_embed_play'
     | 'youtube_external_click'
-    | 'product_click'
-    | 'demand_response'
-    | 'offer_apply';
+    | 'product_tag_click'
+    | 'demand_response_submit'
+    | 'offer_redeem_check';
   metadata: Record<string, unknown>;
   createdAt: string;
 }

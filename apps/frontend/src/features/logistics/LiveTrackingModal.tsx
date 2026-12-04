@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { logisticsOrderApiClient } from '@/features/logistics/services/logisticsOrderApiClient';
+import { safeTelHref } from '@/shared/utils';
 
 interface LiveTrackingModalProps {
   isOpen: boolean;
@@ -228,13 +229,15 @@ export const LiveTrackingModal: React.FC<LiveTrackingModalProps> = ({
                       </p>
                     </div>
                   </div>
-                  <a
-                    href={`tel:${shipmentData.rider.phone}`}
-                    className="px-3.5 py-2 rounded-xl bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-sm"
-                  >
-                    <Phone className="w-3.5 h-3.5" />
-                    <span>Call Rider</span>
-                  </a>
+                  {safeTelHref(shipmentData.rider.phone) && (
+                    <a
+                      href={safeTelHref(shipmentData.rider.phone)}
+                      className="px-3.5 py-2 rounded-xl bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-sm"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Call Rider</span>
+                    </a>
+                  )}
                 </div>
               )}
 

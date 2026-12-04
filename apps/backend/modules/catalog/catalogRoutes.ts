@@ -5,8 +5,22 @@ import { isPrivilegedRole, requireFirebaseAuth, requireRole } from '../../middle
 import { resolveProfileUuidByAuthUid, supabaseAdmin } from '../../services/dbService.js';
 import { logger } from '../../services/logger.js';
 import { verifyCatalogProduct } from './catalogVerificationService.js';
+import { isSafeMediaUrl } from '../../services/storageService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const catalogRouter = Router();
+
+function sanitizeMediaUrlArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const safe: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const cleaned = isSafeMediaUrl(item);
+    if (cleaned) safe.push(cleaned);
+    if (safe.length >= 12) break;
+  }
+  return safe;
+}
 
 const PMIN_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -223,7 +237,7 @@ const mapSellerListingRow = (row: any) => {
 };
 
 /** Public catalog read model. Never returns seller PII or private credentials. */
-catalogRouter.get('/products', async (_req: Request, res: Response) => {
+catalogRouter.get('/products', asyncRoute(async (_req: Request, res: Response) => {
   if (!supabaseAdmin) {
     res.json({ products: [], source: 'unconfigured', schemaReady: false });
     return;
@@ -295,9 +309,9 @@ catalogRouter.get('/products', async (_req: Request, res: Response) => {
   }
 
   res.json({ products: [], source: 'supabase', schemaReady: true });
-});
+}));
 
-catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
+catalogRouter.get('/products/:id', asyncRoute(async (req: Request, res: Response) => {
   const { id } = req.params;
   if (!supabaseAdmin) {
     res.json({ product: null, source: 'unconfigured' });
@@ -338,9 +352,9 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
   }
 
   res.status(404).json({ product: null, source: 'supabase', error: 'Product not found' });
-});
+}));
 
-catalogRouter.get('/master-products', async (_req: Request, res: Response) => {
+catalogRouter.get('/master-products', asyncRoute(async (_req: Request, res: Response) => {
   if (!supabaseAdmin) {
     res.json({ masterProducts: [], source: 'unconfigured' });
     return;
@@ -362,9 +376,9 @@ catalogRouter.get('/master-products', async (_req: Request, res: Response) => {
   }
 
   res.json({ masterProducts: (data || []).map(mapMasterProduct), source: 'supabase' });
-});
+}));
 
-catalogRouter.get('/master-products/by-pmin/:pmin', async (req: Request, res: Response) => {
+catalogRouter.get('/master-products/by-pmin/:pmin', asyncRoute(async (req: Request, res: Response) => {
   const normalizedPmin = String(req.params.pmin || '').trim().toUpperCase();
   if (!normalizedPmin) {
     res.status(400).json({ error: 'Valid PMIN code is required.' });
@@ -416,9 +430,9 @@ catalogRouter.get('/master-products/by-pmin/:pmin', async (req: Request, res: Re
     offerCount: ranked.length,
     source: 'supabase',
   });
-});
+}));
 
-catalogRouter.get('/listings/by-master/:masterProductId', async (req: Request, res: Response) => {
+catalogRouter.get('/listings/by-master/:masterProductId', asyncRoute(async (req: Request, res: Response) => {
   if (!supabaseAdmin) {
     res.json({ listings: [], buyBoxWinner: null, offerCount: 0, source: 'unconfigured' });
     return;
@@ -445,9 +459,9 @@ catalogRouter.get('/listings/by-master/:masterProductId', async (req: Request, r
   const buyBoxWinner = ranked.find((item) => item.isBuyBoxWinner) || ranked[0] || null;
 
   res.json({ listings: ranked, buyBoxWinner, offerCount: ranked.length, source: 'supabase' });
-});
+}));
 
-catalogRouter.get('/listings/by-pmin/:pmin', async (req: Request, res: Response) => {
+catalogRouter.get('/listings/by-pmin/:pmin', asyncRoute(async (req: Request, res: Response) => {
   const normalizedPmin = String(req.params.pmin || '').trim().toUpperCase();
   if (!normalizedPmin) {
     res.status(400).json({ error: 'Valid PMIN code is required.' });
@@ -486,9 +500,9 @@ catalogRouter.get('/listings/by-pmin/:pmin', async (req: Request, res: Response)
   const buyBoxWinner = ranked.find((item) => item.isBuyBoxWinner) || ranked[0] || null;
 
   res.json({ listings: ranked, buyBoxWinner, offerCount: ranked.length, source: 'supabase' });
-});
+}));
 
-catalogRouter.post('/listings', requireFirebaseAuth, requireRole(['vendor', 'moderator', 'admin', 'super_admin']), async (req: Request, res: Response) => {
+catalogRouter.post('/listings', requireFirebaseAuth, requireRole(['vendor', 'moderator', 'admin', 'super_admin']), asyncRoute(async (req: Request, res: Response) => {
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Supabase is not configured.' });
     return;
@@ -546,7 +560,7 @@ catalogRouter.post('/listings', requireFirebaseAuth, requireRole(['vendor', 'mod
     stock_quantity: Math.max(0, Math.floor(Number(stockQuantity ?? 1))),
     trade_mode: tradeMode === 'wholesale' ? 'wholesale' : 'retail',
     min_wholesale_qty: tradeMode === 'wholesale' ? Math.max(1, Math.floor(Number(minWholesaleQty ?? 10))) : 1,
-    seller_real_photos: Array.isArray(sellerRealPhotos) ? sellerRealPhotos : [],
+    seller_real_photos: sanitizeMediaUrlArray(sellerRealPhotos),
     delivery_eta: String(deliveryEta || '1-2 Days'),
     location: String(location || 'Dhaka, Bangladesh'),
     is_active: true,
@@ -580,9 +594,9 @@ catalogRouter.post('/listings', requireFirebaseAuth, requireRole(['vendor', 'mod
   }
 
   res.status(201).json({ success: true, listing: insertResult.data });
-});
+}));
 
-catalogRouter.get('/submissions', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), async (_req: Request, res: Response) => {
+catalogRouter.get('/submissions', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), asyncRoute(async (_req: Request, res: Response) => {
   if (!isPrivilegedRole(res.locals.auth)) {
     res.status(403).json({ error: 'Governance privileges required.' });
     return;
@@ -621,9 +635,9 @@ catalogRouter.get('/submissions', requireFirebaseAuth, requireRole(['moderator',
   }));
 
   res.json({ submissions, source: 'supabase' });
-});
+}));
 
-catalogRouter.post('/submissions', requireFirebaseAuth, requireRole(['vendor', 'moderator', 'admin', 'super_admin']), async (req: Request, res: Response) => {
+catalogRouter.post('/submissions', requireFirebaseAuth, requireRole(['vendor', 'moderator', 'admin', 'super_admin']), asyncRoute(async (req: Request, res: Response) => {
   if (!supabaseAdmin) {
     res.status(503).json({ error: 'Supabase is not configured.' });
     return;
@@ -648,7 +662,7 @@ catalogRouter.post('/submissions', requireFirebaseAuth, requireRole(['vendor', '
       proposed_brand: body.proposedBrand ? String(body.proposedBrand).trim() : null,
       proposed_category: String(body.proposedCategory).trim(),
       proposed_description: body.proposedDescription ? String(body.proposedDescription).trim() : '',
-      proposed_images: Array.isArray(body.proposedImages) ? body.proposedImages : [],
+      proposed_images: sanitizeMediaUrlArray(body.proposedImages),
       proposed_price: Number(body.proposedPrice),
       trade_mode: body.tradeMode === 'wholesale' ? 'wholesale' : 'retail',
       status: 'pending_review',
@@ -664,9 +678,9 @@ catalogRouter.post('/submissions', requireFirebaseAuth, requireRole(['vendor', '
   }
 
   res.status(201).json({ success: true, submission: data });
-});
+}));
 
-catalogRouter.post('/submissions/:id/review', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), async (req: Request, res: Response) => {
+catalogRouter.post('/submissions/:id/review', requireFirebaseAuth, requireRole(['moderator', 'admin', 'super_admin']), asyncRoute(async (req: Request, res: Response) => {
   if (!isPrivilegedRole(res.locals.auth)) {
     res.status(403).json({ error: 'Governance privileges required.' });
     return;
@@ -700,7 +714,7 @@ catalogRouter.post('/submissions/:id/review', requireFirebaseAuth, requireRole([
       brand: sub.proposed_brand || 'Generic',
       category: sub.proposed_category,
       description: sub.proposed_description || '',
-      canonical_images: sub.proposed_images || [],
+      canonical_images: sanitizeMediaUrlArray(sub.proposed_images),
       specifications: { Approval: 'Verified by Governance & Gemini AI', PMIN: generatedPmin },
       is_verified: true,
     };
@@ -723,9 +737,9 @@ catalogRouter.post('/submissions/:id/review', requireFirebaseAuth, requireRole([
   }
 
   res.json({ success: true, decision, submission: sub, masterProduct });
-});
+}));
 
-catalogRouter.post('/verify-product', requireFirebaseAuth, async (req: Request, res: Response) => {
+catalogRouter.post('/verify-product', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const { title, brand, category, description, price } = req.body || {};
   res.json(await verifyCatalogProduct({ title, brand, category, description, price }));
-});
+}));

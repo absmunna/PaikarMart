@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { isPrivilegedRole, optionalFirebaseAuth, requireFirebaseAuth } from '../../middleware/requireFirebaseAuth.js';
 import { supabase, supabaseAdmin } from '../../services/dbService.js';
 import { getStoreOwnerId } from '../vendors/vendorService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const analyticsRouter = Router();
 
@@ -33,6 +34,26 @@ function sanitizeOptionalString(value: unknown, maxLen = 160): string | null {
   return trimmed ? trimmed.slice(0, maxLen) : null;
 }
 
+function sanitizeMetadata(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw as Record<string, unknown>).slice(0, 20);
+  const bounded: Record<string, unknown> = {};
+  for (const [k, v] of entries) {
+    const cleanKey = String(k).slice(0, 64);
+    if (!cleanKey) continue;
+    if (typeof v === 'string') {
+      bounded[cleanKey] = v.slice(0, 240);
+    } else if (typeof v === 'number' || typeof v === 'boolean' || v === null) {
+      bounded[cleanKey] = v;
+    }
+  }
+  const serialized = JSON.stringify(bounded);
+  if (serialized.length > 2048) {
+    return {};
+  }
+  return bounded;
+}
+
 function sanitizeEvent(raw: any): StoredAnalyticsRow | null {
   const eventType = String(raw?.event_type || raw?.eventType || '').trim();
   if (!VALID_EVENT_TYPES.has(eventType)) {
@@ -46,10 +67,7 @@ function sanitizeEvent(raw: any): StoredAnalyticsRow | null {
   const parsedPrice = rawPrice !== undefined && rawPrice !== null ? Number(rawPrice) : null;
   const priceBdt = parsedPrice !== null && Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : null;
 
-  const metadata =
-    raw?.metadata && typeof raw.metadata === 'object' && !Array.isArray(raw.metadata)
-      ? raw.metadata
-      : {};
+  const metadata = sanitizeMetadata(raw?.metadata);
 
   return {
     event_type: eventType as StoredAnalyticsRow['event_type'],
@@ -154,7 +172,7 @@ function aggregateMerchantInsights(rows: StoredAnalyticsRow[], storeId?: string)
   };
 }
 
-analyticsRouter.post('/events', optionalFirebaseAuth, async (req: Request, res: Response) => {
+analyticsRouter.post('/events', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const incoming: unknown[] = Array.isArray(req.body?.events) ? req.body.events : [req.body];
   const verifiedUid = res.locals.auth?.uid ? String(res.locals.auth.uid) : null;
   const sanitizedRows: StoredAnalyticsRow[] = incoming
@@ -197,9 +215,9 @@ analyticsRouter.post('/events', optionalFirebaseAuth, async (req: Request, res: 
     recorded: sanitizedRows.length,
     persistedToSupabase,
   });
-});
+}));
 
-analyticsRouter.get('/merchant-insights', requireFirebaseAuth, async (req: Request, res: Response) => {
+analyticsRouter.get('/merchant-insights', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const privileged = isPrivilegedRole(auth);
   const rawStoreId = typeof req.query.storeId === 'string' ? req.query.storeId.trim() : '';
@@ -256,4 +274,4 @@ analyticsRouter.get('/merchant-insights', requireFirebaseAuth, async (req: Reque
     source,
     insights,
   });
-});
+}));

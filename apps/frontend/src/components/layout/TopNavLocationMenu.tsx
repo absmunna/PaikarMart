@@ -79,14 +79,9 @@ export const TopNavLocationMenu: React.FC<TopNavLocationMenuProps> = ({
         className="h-9 sm:h-10 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] text-[var(--pm-text)] font-semibold text-xs transition-all shadow-xs border border-[var(--pm-border)] cursor-pointer max-w-[140px] lg:max-w-[180px] xl:max-w-[210px] shrink-0"
         title="Current address and GPS location"
       >
-        {/* Pulsing Beacon Dot */}
+        {/* Location Beacon */}
         <div className="relative flex items-center justify-center shrink-0">
           <div className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${
-            isLiveTracking || isLocating
-              ? 'bg-[var(--pm-success)] animate-ping'
-              : 'bg-[var(--pm-accent)]'
-          }`} />
-          <div className={`absolute w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${
             isLiveTracking || isLocating
               ? 'bg-[var(--pm-success)]'
               : 'bg-[var(--pm-accent)]'
@@ -107,16 +102,16 @@ export const TopNavLocationMenu: React.FC<TopNavLocationMenuProps> = ({
         <>
           {/* Mobile Backdrop for Location Popover */}
           <div 
-            className="fixed inset-0 bg-black/40 z-40 sm:hidden animate-fadeIn"
+            className="fixed inset-0 bg-black/40 z-40 sm:hidden animate-fade-in"
             onClick={() => setIsOpen(false)}
           />
-          <div className="fixed left-3 right-3 top-16 max-w-sm mx-auto sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 sm:max-w-none bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-2xl shadow-2xl z-50 overflow-hidden animate-fadeIn">
+          <div className="fixed left-3 right-3 top-16 max-w-sm mx-auto sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 sm:max-w-none bg-[var(--pm-card)] text-[var(--pm-text)] border border-[var(--pm-border)] rounded-2xl shadow-2xl z-50 overflow-hidden animate-fade-in">
           
           {/* Popover Header */}
           <div className="p-3.5 bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-black/15 flex items-center justify-center shadow-xs">
-                <Radio className="w-4 h-4 animate-pulse" />
+                <Radio className="w-4 h-4" />
               </div>
               <div>
                 <h4 className="text-xs font-black uppercase tracking-wider">
@@ -156,7 +151,7 @@ export const TopNavLocationMenu: React.FC<TopNavLocationMenuProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+              <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
                 <div className="p-2 rounded-lg bg-[var(--pm-card)] border border-[var(--pm-border)]">
                   <span className="text-[10px] text-[var(--pm-muted)] block">Latitude</span>
                   <span className="font-bold text-[var(--pm-text)]">

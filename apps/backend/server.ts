@@ -46,7 +46,12 @@ import { securityHeadersMiddleware } from './middleware/securityHeaders.js';
 import { auditMiddleware } from './middleware/audit.js';
 import { checkDatabaseConnection, supabaseAdmin } from './services/dbService.js';
 import { logger } from './services/logger.js';
-import { assertAiVaultReadyForProduction } from './modules/ai-connect/security/credentialVault.js';
+import {
+  assertAiVaultReadyForProduction,
+  isVaultConfiguredForProduction,
+} from './modules/ai-connect/security/credentialVault.js';
+import { asyncRoute, isMissingSchemaTableError } from './utils/asyncRoute.js';
+import { isAllowedApiOrigin } from './utils/cors.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -65,38 +70,11 @@ app.set('trust proxy', 1);
 app.use(securityHeadersMiddleware);
 
 const configuredOrigins = getConfiguredCorsOrigins();
-const canonicalFrontendOrigins = new Set([
-  'https://www.paikarmart.com',
-  'https://paikarmart.com',
-  'https://paikarmart-web.vercel.app',
-]);
-
-function resolveRequestHosts(req: Request): string[] {
-  const rawForwardedHost = req.get('x-forwarded-host') || '';
-  const firstForwardedHost = rawForwardedHost.split(',')[0]?.trim().toLowerCase() || '';
-  const directHost = (req.get('host') || '').trim().toLowerCase();
-  const hostname = (req.hostname || '').trim().toLowerCase();
-  return Array.from(new Set([firstForwardedHost, directHost, hostname].filter(Boolean)));
-}
-
-function isAllowedApiOrigin(origin: string | undefined, req: Request): boolean {
-  if (!origin) return true;
-  const hosts = resolveRequestHosts(req);
-  const isSameHost = hosts.some(
-    (h) => origin.toLowerCase() === `https://${h}` || origin.toLowerCase() === `http://${h}`
-  );
-  if (isSameHost) return true;
-  if (!backendEnv.isProduction) {
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
-    if (/^https:\/\/(ais-dev|ais-pre)-[a-z0-9-]+\.[a-z0-9.-]+\.run\.app$/i.test(origin)) return true;
-  }
-  return canonicalFrontendOrigins.has(origin) || configuredOrigins.has(origin);
-}
 
 app.use('/api', (req, res, next) => {
   const corsMiddleware = cors({
     origin: (origin, callback) => {
-      if (isAllowedApiOrigin(origin, req)) {
+      if (isAllowedApiOrigin(origin, req, configuredOrigins, backendEnv.isProduction)) {
         callback(null, true);
         return;
       }
@@ -213,6 +191,7 @@ const handleHealthCheck = async (_req: Request, res: Response) => {
       prismaConfigured: Boolean(process.env.DATABASE_URL),
       supabaseAdminConfigured: Boolean(supabaseAdmin) && isLiveDatabaseConfigured(),
       persistentFinanceReady: isPersistentFinanceEnabled(),
+      aiVaultConfigured: isVaultConfiguredForProduction(),
       courierWebhooksReady: isCourierWebhookConfigured(),
       firebaseProject: resolveFirebaseProjectId() || backendEnv.firebaseProjectId,
       storageBackend: supabaseAdmin ? 'Supabase Storage (Signed Assets)' : 'Filename Fallback (No Cloud Bucket)',
@@ -225,10 +204,31 @@ const handleHealthCheck = async (_req: Request, res: Response) => {
   });
 };
 
-app.get(['/api/health', '/api/v1/health'], handleHealthCheck);
+app.get(['/api/health', '/api/v1/health'], asyncRoute(handleHealthCheck));
 
 async function startServer() {
-  assertAiVaultReadyForProduction();
+  try {
+    await assertAiVaultReadyForProduction();
+  } catch (vaultErr) {
+    const hasExplicitKey = Boolean(process.env.AI_VAULT_MASTER_KEY?.trim());
+    const isCloudRunManaged = Boolean(
+      process.env.K_SERVICE ||
+        process.env.K_REVISION ||
+        process.env.K_CONFIGURATION ||
+        process.env.CLOUD_RUN_JOB
+    );
+    if (!hasExplicitKey && isCloudRunManaged && process.env.AI_VAULT_STRICT_BOOT !== 'true') {
+      logger.warn(
+        '[CredentialVault] AI_VAULT_MASTER_KEY is unset on Cloud Run; booting with BYOK vault locked (fail-closed until configured).',
+        {
+          module: 'server',
+          error: vaultErr instanceof Error ? vaultErr.message : String(vaultErr),
+        }
+      );
+    } else {
+      throw vaultErr;
+    }
+  }
   const bootWarnings = assertProductionConfig();
   for (const w of bootWarnings) {
     logger.info(`[config] ${w}`, { module: 'server' });
@@ -327,6 +327,19 @@ async function startServer() {
     }
     if (err?.type === 'entity.too.large') {
       res.status(413).json({ error: 'Request payload is too large.' });
+      return;
+    }
+    if (isMissingSchemaTableError(err)) {
+      logger.info('server.schema_migration_pending', {
+        module: 'server',
+        reason: 'universal_content_migration_pending',
+        migration: '20261202_universal_content_publishing.sql',
+      });
+      res.status(503).json({
+        success: false,
+        migrationPending: true,
+        error: 'Database schema migration pending for this feature.',
+      });
       return;
     }
     logger.error('server.unhandled_error', {

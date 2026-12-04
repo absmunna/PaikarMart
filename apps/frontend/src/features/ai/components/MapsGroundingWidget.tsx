@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MapPin, ExternalLink, Loader2, Sparkles, Navigation } from 'lucide-react';
 import { fetchMapsGrounding } from '@/features/ai/services/aiApiClient';
 import { MapPlaceResult } from '@/features/ai/types/ai';
+import { safeExternalHref } from '@/shared/utils';
 
 interface MapsGroundingWidgetProps {
   initialPrompt?: string;
@@ -117,21 +118,34 @@ export const MapsGroundingWidget: React.FC<MapsGroundingWidgetProps> = ({
                 Google Maps Verified Place Cards ({places.length})
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {places.map((place, idx) => (
-                  <a
-                    key={idx}
-                    href={place.uri}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 rounded-xl bg-[var(--pm-success-soft)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-success)]/30 text-[var(--pm-text)] text-xs font-bold transition-colors group"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <MapPin className="w-4 h-4 text-[var(--pm-success)] shrink-0" />
-                      <span className="truncate">{place.title}</span>
+                {places.map((place, idx) => {
+                  const safeUri = safeExternalHref(place.uri);
+                  return safeUri ? (
+                    <a
+                      key={idx}
+                      href={safeUri}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between p-3 rounded-xl bg-[var(--pm-success-soft)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-success)]/30 text-[var(--pm-text)] text-xs font-bold transition-colors group"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MapPin className="w-4 h-4 text-[var(--pm-success)] shrink-0" />
+                        <span className="truncate">{place.title}</span>
+                      </div>
+                      <ExternalLink className="w-3.5 h-3.5 text-[var(--pm-success)] shrink-0 group-hover:scale-110 transition-transform" />
+                    </a>
+                  ) : (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-3 rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] text-[var(--pm-muted)] text-xs font-bold"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MapPin className="w-4 h-4 text-[var(--pm-muted)] shrink-0" />
+                        <span className="truncate">{place.title}</span>
+                      </div>
                     </div>
-                    <ExternalLink className="w-3.5 h-3.5 text-[var(--pm-success)] shrink-0 group-hover:scale-110 transition-transform" />
-                  </a>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

@@ -13,6 +13,7 @@ import {
   listUserPortalPermissions,
   normalizeProviderId,
 } from '../ai-connect/security/aiConnectRepository.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const composerAiRouter = Router();
 
@@ -35,11 +36,13 @@ async function getComposerAiStatusForUser(uid: string) {
   const enabledConnections = connections.filter((c) => c.is_enabled);
   const hasPlatformGemini = Boolean(backendEnv.geminiApiKey);
   const portalAllowed = portalPerm ? portalPerm.allowed : true;
+  const platformAiConsent = Boolean(portalPerm?.platformAiConsent);
   const quotaExceeded = usage.totalTokens >= usage.dailyLimit;
 
   return {
     portalId: COMPOSER_PORTAL_ID,
     portalAllowed,
+    platformAiConsent,
     preferredProvider: portalPerm?.preferredProvider || 'auto',
     connectedProviders: enabledConnections.map((c) => ({
       id: c.id,
@@ -50,7 +53,7 @@ async function getComposerAiStatusForUser(uid: string) {
       testStatus: c.test_status,
     })),
     hasUsableAiProvider:
-      portalAllowed && !quotaExceeded && (enabledConnections.length > 0 || hasPlatformGemini),
+      portalAllowed && !quotaExceeded && (enabledConnections.length > 0 || (hasPlatformGemini && platformAiConsent)),
     hasPlatformGemini,
     usage: {
       totalTokens: usage.totalTokens,
@@ -61,13 +64,13 @@ async function getComposerAiStatusForUser(uid: string) {
 }
 
 // GET /api/composer-ai/status
-composerAiRouter.get('/status', requireFirebaseAuth, async (_req: Request, res: Response) => {
+composerAiRouter.get('/status', requireFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   const status = await getComposerAiStatusForUser(res.locals.auth.uid);
   res.json({
     success: true,
     ...status,
   });
-});
+}));
 
 async function executeComposerAiAction(
   req: Request,
@@ -185,15 +188,21 @@ async function executeComposerAiAction(
   }
 
   try {
+    const businessId =
+      typeof req.body?.businessId === 'string' && req.body.businessId.trim()
+        ? req.body.businessId.trim()
+        : undefined;
+
     const aiResult = await dispatchAiRequest({
       userId: uid,
+      businessId,
+      auth,
       portalId: COMPOSER_PORTAL_ID,
       featureName: `composer_${action}`,
       providerId: requestedProvider,
       prompt: `${instructionPrompt}\n\n---\n${contextBlock}`,
       systemInstruction: GROUNDING_SYSTEM_RULE,
-      platformAiConsent: false,
-      allowPlatformBilling: false,
+      serverPolicyAllowsPlatformBilling: true,
     });
 
     let parsed: Record<string, unknown> = {};
@@ -255,29 +264,29 @@ async function executeComposerAiAction(
   }
 }
 
-composerAiRouter.post('/generate', requireFirebaseAuth, async (req: Request, res: Response) => {
+composerAiRouter.post('/generate', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const action = (req.body?.action as AiComposerAction) || 'generate_draft';
   await executeComposerAiAction(req, res, action);
-});
+}));
 
-composerAiRouter.post('/improve', requireFirebaseAuth, async (req: Request, res: Response) => {
+composerAiRouter.post('/improve', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const action = req.body?.mode === 'persuasion' ? 'improve_persuasion' : 'improve_clarity';
   await executeComposerAiAction(req, res, action);
-});
+}));
 
-composerAiRouter.post('/translate', requireFirebaseAuth, async (req: Request, res: Response) => {
+composerAiRouter.post('/translate', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const targetLang = String(req.body?.targetLanguage || 'bn').toLowerCase();
   await executeComposerAiAction(
     req,
     res,
     targetLang === 'en' ? 'translate_en' : 'translate_bn'
   );
-});
+}));
 
-composerAiRouter.post('/suggest-category', requireFirebaseAuth, async (req: Request, res: Response) => {
+composerAiRouter.post('/suggest-category', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   await executeComposerAiAction(req, res, 'suggest_category');
-});
+}));
 
-composerAiRouter.post('/analyze-content', requireFirebaseAuth, async (req: Request, res: Response) => {
+composerAiRouter.post('/analyze-content', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   await executeComposerAiAction(req, res, 'analyze_completeness');
-});
+}));

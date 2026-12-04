@@ -18,6 +18,7 @@ import {
   uploadPublicImageBuffer,
   verifyFileMagicBytes
 } from '../../services/storageService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const authRouter = Router();
 
@@ -78,7 +79,7 @@ authRouter.get('/audit-log', requireFirebaseAuth, requireRole(['admin', 'super_a
   });
 });
 
-authRouter.post('/revoke-sessions', requireFirebaseAuth, async (_req: Request, res: Response) => {
+authRouter.post('/revoke-sessions', requireFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   const uid = res.locals.auth.uid;
   invalidateAuthProfileCache(uid);
 
@@ -118,9 +119,9 @@ authRouter.post('/revoke-sessions', requireFirebaseAuth, async (_req: Request, r
     }
     res.status(500).json({ error: 'Unable to revoke active refresh tokens.' });
   }
-});
+}));
 
-authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Response) => {
+authRouter.get('/profile', requireFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   const uid = res.locals.auth.uid;
   const email = String(res.locals.auth.email || '').trim().toLowerCase();
@@ -130,7 +131,9 @@ authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Respo
     .eq('auth_uid', uid)
     .maybeSingle();
 
-  if (!joined.error && !joined.data && email) {
+  const canLinkByVerifiedEmail = Boolean(email && res.locals.auth.emailVerified === true);
+
+  if (!joined.error && !joined.data && canLinkByVerifiedEmail) {
     const byEmail = await supabaseAdmin!
       .from('profiles')
       .select('*, vendor_memberships(*, stores(*))')
@@ -175,7 +178,7 @@ authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Respo
     .eq('auth_uid', uid)
     .maybeSingle();
 
-  if (!plain.error && !plain.data && email) {
+  if (!plain.error && !plain.data && canLinkByVerifiedEmail) {
     const plainByEmail = await supabaseAdmin!
       .from('profiles')
       .select('*')
@@ -202,7 +205,7 @@ authRouter.get('/profile', requireFirebaseAuth, async (_req: Request, res: Respo
   }
 
   res.json({ success: true, profile: plainData || null });
-});
+}));
 
 function sanitizeSingleLineText(raw: unknown, maxLen: number): string | null {
   if (typeof raw !== 'string') return null;
@@ -291,7 +294,7 @@ export function normalizeProfileProfessionalFields(body: Record<string, unknown>
   };
 }
 
-authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Response) => {
+authRouter.put('/profile', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   const uid = res.locals.auth.uid;
   const email = String(res.locals.auth.email || '').trim().slice(0, 160);
@@ -327,7 +330,8 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
     .eq('auth_uid', uid)
     .maybeSingle();
 
-  if (!existing.data && email) {
+  const canLinkByVerifiedEmail = Boolean(email && res.locals.auth.emailVerified === true);
+  if (!existing.data && canLinkByVerifiedEmail) {
     const byEmail = await supabaseAdmin!
       .from('profiles')
       .select('id, role, active_roles, is_verified, auth_uid')
@@ -392,23 +396,23 @@ authRouter.put('/profile', requireFirebaseAuth, async (req: Request, res: Respon
 
   invalidateAuthProfileCache(uid);
   res.json({ success: true, profile: result.data });
-});
+}));
 
 async function profileIdForUid(uid: string): Promise<string | null> {
   const result = await supabaseAdmin!.from('profiles').select('id').eq('auth_uid', uid).maybeSingle();
   return result.data?.id || null;
 }
 
-authRouter.get('/addresses', requireFirebaseAuth, async (_req: Request, res: Response) => {
+authRouter.get('/addresses', requireFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   const profileId = await profileIdForUid(res.locals.auth.uid);
   if (!profileId) { res.status(404).json({ error: 'Profile not found.' }); return; }
   const result = await supabaseAdmin!.from('saved_addresses').select('*').eq('profile_id', profileId).order('is_default', { ascending: false }).order('created_at', { ascending: false });
   if (result.error) { res.status(500).json({ error: 'Unable to load saved addresses.' }); return; }
   res.json({ success: true, addresses: result.data || [] });
-});
+}));
 
-authRouter.post('/addresses', requireFirebaseAuth, async (req: Request, res: Response) => {
+authRouter.post('/addresses', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   const profileId = await profileIdForUid(res.locals.auth.uid);
   if (!profileId) { res.status(404).json({ error: 'Profile not found.' }); return; }
@@ -438,9 +442,9 @@ authRouter.post('/addresses', requireFirebaseAuth, async (req: Request, res: Res
   const result = await supabaseAdmin!.from('saved_addresses').insert(payload).select().single();
   if (result.error) { res.status(500).json({ error: 'Unable to save address.' }); return; }
   res.status(201).json({ success: true, address: result.data });
-});
+}));
 
-authRouter.delete('/addresses/:id', requireFirebaseAuth, async (req: Request, res: Response) => {
+authRouter.delete('/addresses/:id', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   if (!isUuidString(req.params.id)) { res.status(400).json({ error: 'Invalid address ID.' }); return; }
   const profileId = await profileIdForUid(res.locals.auth.uid);
@@ -448,9 +452,9 @@ authRouter.delete('/addresses/:id', requireFirebaseAuth, async (req: Request, re
   const result = await supabaseAdmin!.from('saved_addresses').delete().eq('id', req.params.id).eq('profile_id', profileId);
   if (result.error) { res.status(500).json({ error: 'Unable to delete address.' }); return; }
   res.json({ success: true });
-});
+}));
 
-authRouter.patch('/addresses/:id/default', requireFirebaseAuth, async (req: Request, res: Response) => {
+authRouter.patch('/addresses/:id/default', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   if (!requireAdminDatabase(res)) return;
   if (!isUuidString(req.params.id)) { res.status(400).json({ error: 'Invalid address ID.' }); return; }
   const profileId = await profileIdForUid(res.locals.auth.uid);
@@ -459,12 +463,12 @@ authRouter.patch('/addresses/:id/default', requireFirebaseAuth, async (req: Requ
   const result = await supabaseAdmin!.from('saved_addresses').update({ is_default: true }).eq('id', req.params.id).eq('profile_id', profileId).select().single();
   if (result.error) { res.status(500).json({ error: 'Unable to set the default address.' }); return; }
   res.json({ success: true, address: result.data });
-});
+}));
 
 const AVATAR_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DOCUMENT_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
-authRouter.post('/upload-asset', requireFirebaseAuth, async (req: Request, res: Response) => {
+authRouter.post('/upload-asset', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   if (!supabaseAdmin) {
     res.status(503).json({
       error: 'Cloud asset storage is not configured.',
@@ -562,10 +566,10 @@ authRouter.post('/upload-asset', requireFirebaseAuth, async (req: Request, res: 
   } catch {
     res.status(502).json({ error: 'Unable to generate secure document link.', code: 'SIGNED_URL_FAILED' });
   }
-});
+}));
 
 // Server-side Seller Role Promotion (replaces untrusted client role elevation)
-authRouter.post('/promote-seller', requireFirebaseAuth, async (req: Request, res: Response) => {
+authRouter.post('/promote-seller', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const uid = res.locals.auth.uid;
   const currentRole = String(res.locals.auth.role || 'consumer');
   const currentRoles = Array.isArray(res.locals.auth.roles) ? res.locals.auth.roles : [currentRole];
@@ -697,10 +701,10 @@ authRouter.post('/promote-seller', requireFirebaseAuth, async (req: Request, res
   } catch {
     res.status(500).json({ error: 'Seller promotion failed.' });
   }
-});
+}));
 
 // Server-side Creator Role Promotion
-authRouter.post('/promote-creator', requireFirebaseAuth, async (req: Request, res: Response) => {
+authRouter.post('/promote-creator', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const uid = res.locals.auth.uid;
   const currentRole = String(res.locals.auth.role || 'consumer');
   const currentRoles = Array.isArray(res.locals.auth.roles) ? res.locals.auth.roles : [currentRole];
@@ -818,4 +822,4 @@ authRouter.post('/promote-creator', requireFirebaseAuth, async (req: Request, re
   } catch {
     res.status(500).json({ error: 'Creator promotion failed.' });
   }
-});
+}));

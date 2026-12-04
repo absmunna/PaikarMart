@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { CourierPartner, ShipmentStatus } from '@/features/logistics/types/logisticsTypes';
 import { useLogisticsStore } from '@/features/logistics/store/useLogisticsStore';
+import { safeTelHref } from '@/shared/utils';
 
 interface LogisticsLivePanelProps {
   orderId: string;
@@ -243,13 +244,15 @@ export const LogisticsLivePanel: React.FC<LogisticsLivePanelProps> = ({
             </div>
           </div>
 
-          <a
-            href={`tel:${shipment.rider.phone}`}
-            className="px-3.5 py-2 rounded-[2rem] bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 active-scale transition-colors"
-          >
-            <PhoneCall className="w-3.5 h-3.5" />
-            <span>{isBn ? 'কল' : 'Call Rider'}</span>
-          </a>
+          {safeTelHref(shipment.rider.phone) && (
+            <a
+              href={safeTelHref(shipment.rider.phone)}
+              className="px-3.5 py-2 rounded-[2rem] bg-[var(--pm-accent)] hover:bg-[var(--pm-accent-hover)] text-[var(--pm-accent-fg)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 active-scale transition-colors"
+            >
+              <PhoneCall className="w-3.5 h-3.5" />
+              <span>{isBn ? 'কল' : 'Call Rider'}</span>
+            </a>
+          )}
         </div>
       )}
 

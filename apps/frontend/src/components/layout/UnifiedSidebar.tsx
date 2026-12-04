@@ -389,7 +389,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
       label: isBn ? 'সংরক্ষিত পোস্ট (Saved)' : 'Saved',
       count: savedPostsCount > 0 ? savedPostsCount.toLocaleString() : undefined,
       icon: Bookmark,
-      iconTone: 'text-[#315CFF]',
+      iconTone: 'text-[var(--pm-accent)]',
       isActive: currentTab === 'wishlist' && search.includes('tab=saved'),
       onClick: () => navigateRouteAndClose(`${ROUTE_PATHS.WISHLIST}?tab=saved`),
     },
@@ -498,7 +498,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
         return <BookmarkCheck className="w-3 h-3 text-amber-500" />;
       case 'shop':
       default:
-        return <Store className="w-3 h-3 text-[#315CFF]" />;
+        return <Store className="w-3 h-3 text-[var(--pm-accent)]" />;
     }
   };
 
@@ -508,7 +508,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
       {mode === 'drawer' && (
         <div className="px-4 sm:px-5 py-3 pm-safe-top border-b border-[var(--pm-border)] bg-[var(--pm-surface)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center font-black text-base shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center font-display font-black text-base shadow-sm shrink-0">
               P
             </div>
             <div className="min-w-0">
@@ -582,7 +582,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         onClick={() => handleEnterBusiness(biz)}
                         title={biz.name}
                         aria-label={`${biz.name} · ${isBn ? 'প্রবেশ করুন' : 'Enter'}`}
-                        className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full border border-[var(--pm-border-strong)] bg-[var(--pm-surface)] hover:border-[#315CFF] overflow-hidden flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+                        className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-full border border-[var(--pm-border-strong)] bg-[var(--pm-surface)] hover:border-[var(--pm-accent)] overflow-hidden flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
                       >
                         {hasImage ? (
                           <img
@@ -597,9 +597,9 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         ) : biz.isService ? (
                           <Wrench className="w-4 h-4 text-emerald-500" />
                         ) : biz.isOrg ? (
-                          <Building2 className="w-4 h-4 text-[#315CFF]" />
+                          <Building2 className="w-4 h-4 text-[var(--pm-accent)]" />
                         ) : (
-                          <Store className="w-4 h-4 text-[#315CFF]" />
+                          <Store className="w-4 h-4 text-[var(--pm-accent)]" />
                         )}
                       </button>
                     );
@@ -661,13 +661,13 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                               ) : biz.isService ? (
                                 <Wrench className="w-3.5 h-3.5 text-emerald-500" />
                               ) : biz.isOrg ? (
-                                <Building2 className="w-3.5 h-3.5 text-[#315CFF]" />
+                                <Building2 className="w-3.5 h-3.5 text-[var(--pm-accent)]" />
                               ) : (
-                                <Store className="w-3.5 h-3.5 text-[#315CFF]" />
+                                <Store className="w-3.5 h-3.5 text-[var(--pm-accent)]" />
                               )}
                             </div>
                             <div className="min-w-0">
-                              <span className="text-xs font-bold text-[var(--pm-text)] group-hover:text-[#315CFF] block truncate transition-colors">
+                              <span className="text-xs font-bold text-[var(--pm-text)] group-hover:text-[var(--pm-accent)] block truncate transition-colors">
                                 {biz.name}
                               </span>
                               <span className="text-[11px] text-[var(--pm-muted)] block truncate">
@@ -675,7 +675,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                               </span>
                             </div>
                           </div>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#315CFF] shrink-0 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--pm-accent)] shrink-0 whitespace-nowrap">
                             <span>{isBn ? 'প্রবেশ' : 'Enter'}</span>
                             <ArrowUpRight className="w-3.5 h-3.5" />
                           </span>
@@ -697,7 +697,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl bg-[var(--pm-card)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Store className="w-4 h-4 text-[#315CFF] shrink-0" />
+                      <Store className="w-4 h-4 text-[var(--pm-accent)] shrink-0" />
                       <span className="text-xs font-semibold text-[var(--pm-text)] truncate">
                         {isBn ? 'শপ বা সার্ভিস স্টোর খুলুন' : 'Add shop or service store'}
                       </span>
@@ -710,7 +710,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
           ) : (
             <div className="p-3.5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-full bg-[#315CFF]/12 text-[#315CFF] flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] flex items-center justify-center font-bold shrink-0">
                   <UserIcon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -729,7 +729,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     onClose?.();
                     onOpenAuthModal('login');
                   }}
-                  className="shrink-0 min-h-[38px] px-3.5 rounded-xl bg-[#315CFF] text-white text-xs font-bold hover:opacity-95 cursor-pointer"
+                  className="shrink-0 min-h-[38px] px-3.5 rounded-xl bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] text-xs font-bold hover:brightness-105 cursor-pointer whitespace-nowrap"
                 >
                   {isBn ? 'সাইন ইন' : 'Sign in'}
                 </button>
@@ -772,7 +772,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                 setQuickViewTarget(visibleShortcuts[0] || null);
                 setIsQuickViewOpen(true);
               }}
-              className="min-h-[32px] px-2 py-1 rounded-lg text-[11px] font-semibold text-[#315CFF] hover:bg-[#315CFF]/10 flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[32px] px-2 py-1 rounded-lg text-[11px] font-semibold text-[var(--pm-accent)] hover:bg-[var(--pm-accent-soft)] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <span>{isBn ? 'কুইক ভিউ' : 'Quick view'}</span>
               <Plus className="w-3.5 h-3.5" />
@@ -794,7 +794,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                     }}
                     className="w-[74px] shrink-0 text-left group cursor-pointer focus-visible:outline-none"
                   >
-                    <div className="relative w-[74px] h-[74px] rounded-xl overflow-hidden bg-[var(--pm-card)] border border-[var(--pm-border)] group-hover:border-[#315CFF] transition-colors flex items-center justify-center">
+                    <div className="relative w-[74px] h-[74px] rounded-xl overflow-hidden bg-[var(--pm-card)] border border-[var(--pm-border)] group-hover:border-[var(--pm-accent)] transition-colors flex items-center justify-center">
                       {hasLogo ? (
                         <img
                           src={shortcut.logoUrl}
@@ -806,7 +806,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                         />
                       ) : (
-                        <span className="text-base font-black text-[#315CFF]">
+                        <span className="text-base font-black text-[var(--pm-accent)]">
                           {shortcut.name.slice(0, 2).toUpperCase()}
                         </span>
                       )}
@@ -818,7 +818,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         {renderShortcutBadgeIcon(shortcut.kind)}
                       </span>
                     </div>
-                    <span className="mt-1.5 block text-[11px] font-medium text-[var(--pm-text)] group-hover:text-[#315CFF] truncate">
+                    <span className="mt-1.5 block text-[11px] font-medium text-[var(--pm-text)] group-hover:text-[var(--pm-accent)] truncate">
                       {shortcut.name}
                     </span>
                   </button>
@@ -832,14 +832,14 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                 setQuickViewTarget(null);
                 setIsQuickViewOpen(true);
               }}
-              className="w-full min-h-[54px] px-3.5 py-2.5 rounded-xl bg-[var(--pm-card)] border border-dashed border-[var(--pm-border)] hover:border-[#315CFF] text-xs font-medium text-[var(--pm-muted)] hover:text-[var(--pm-text)] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              className="w-full min-h-[54px] px-3.5 py-2.5 rounded-xl bg-[var(--pm-card)] border border-dashed border-[var(--pm-border)] hover:border-[var(--pm-accent)] text-xs font-medium text-[var(--pm-muted)] hover:text-[var(--pm-text)] flex items-center justify-between gap-2 transition-colors cursor-pointer"
             >
               <span>
                 {isBn
                   ? 'ফলো করা শপ, সার্ভিস বা ক্রিয়েটর যুক্ত করুন'
                   : 'Follow shops, service stores or creators for quick view'}
               </span>
-              <Plus className="w-4 h-4 shrink-0 text-[#315CFF]" />
+              <Plus className="w-4 h-4 shrink-0 text-[var(--pm-accent)]" />
             </button>
           )}
         </section>
@@ -859,13 +859,13 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                 aria-current={item.isActive ? 'page' : undefined}
                 className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer active:scale-[0.99] ${
                   item.isActive
-                    ? 'bg-[#315CFF]/10 border-[#315CFF]/35 text-[#315CFF]'
+                    ? 'bg-[var(--pm-accent-soft)] border-[var(--pm-accent-border)] text-[var(--pm-accent)]'
                     : 'bg-[var(--pm-card)] hover:bg-[var(--pm-card-hover)] border-[var(--pm-border)] text-[var(--pm-text)]'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <Icon
-                    className={`w-5 h-5 shrink-0 ${item.isActive ? 'text-[#315CFF]' : item.iconTone}`}
+                    className={`w-5 h-5 shrink-0 ${item.isActive ? 'text-[var(--pm-accent)]' : item.iconTone}`}
                   />
                   <span className="text-[13px] font-semibold truncate">{item.label}</span>
                 </span>
@@ -936,7 +936,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       aria-current={currentTab === 'profile' ? 'page' : undefined}
                       className={`w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                         currentTab === 'profile'
-                          ? 'bg-[#315CFF]/10 text-[#315CFF]'
+                          ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]'
                           : 'text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]'
                       }`}
                     >
@@ -953,7 +953,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       }
                       className={`w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                         currentTab === 'account' && activeAccountSection === 'overview'
-                          ? 'bg-[#315CFF]/10 text-[#315CFF]'
+                          ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]'
                           : 'text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]'
                       }`}
                     >
@@ -980,7 +980,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                           aria-current={isActiveItem ? 'page' : undefined}
                           className={`w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
                             isActiveItem
-                              ? 'bg-[#315CFF]/10 text-[#315CFF] font-semibold'
+                              ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] font-semibold'
                               : 'font-medium text-[var(--pm-muted)] hover:bg-[var(--pm-card-hover)] hover:text-[var(--pm-text)]'
                           }`}
                         >
@@ -995,7 +995,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                       aria-current={currentTab === 'settings' ? 'page' : undefined}
                       className={`w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                         currentTab === 'settings'
-                          ? 'bg-[#315CFF]/10 text-[#315CFF]'
+                          ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]'
                           : 'text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]'
                       }`}
                     >
@@ -1035,7 +1035,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                           onClose?.();
                           onOpenAuthModal?.('register');
                         }}
-                        className="min-h-[38px] rounded-xl bg-[#315CFF] px-2 py-2 text-xs font-semibold text-white hover:opacity-95 cursor-pointer"
+                        className="min-h-[38px] rounded-xl bg-[var(--pm-accent)] px-2 py-2 text-xs font-semibold text-[var(--pm-accent-fg)] hover:brightness-105 cursor-pointer"
                       >
                         {isBn ? 'অ্যাকাউন্ট খুলুন' : 'Create account'}
                       </button>
@@ -1076,12 +1076,12 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         aria-current={currentTab === 'vendor-dash' ? 'page' : undefined}
                         className={`w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                           currentTab === 'vendor-dash'
-                            ? 'bg-[#315CFF]/10 text-[#315CFF]'
+                            ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]'
                             : 'text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)]'
                         }`}
                       >
                         <span className="truncate">{currentUser.vendorProfile.storeName}</span>
-                        <span className="text-[11px] font-semibold text-[#315CFF]">
+                        <span className="text-[11px] font-semibold text-[var(--pm-accent)]">
                           {isBn ? 'সেলার ড্যাশবোর্ড' : 'Seller'}
                         </span>
                       </button>
@@ -1158,7 +1158,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         onClose?.();
                         onOpenVendorModal();
                       }}
-                      className="w-full flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-3.5 py-3 text-left text-xs font-bold text-white hover:opacity-95 transition-opacity cursor-pointer"
+                      className="w-full flex items-center justify-between gap-3 rounded-2xl bg-[var(--pm-accent)] px-3.5 py-3 text-left text-xs font-bold text-[var(--pm-accent-fg)] hover:brightness-105 transition-all cursor-pointer"
                     >
                       <span>
                         <span className="block">
@@ -1237,7 +1237,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         {locationSummary}
                       </span>
                     </div>
-                    <MapPin className="h-4 w-4 shrink-0 text-[#315CFF]" />
+                    <MapPin className="h-4 w-4 shrink-0 text-[var(--pm-accent)]" />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -1281,7 +1281,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                         title={isBn ? preset.nameBn : preset.nameEn}
                         className={`flex h-9 items-center justify-center rounded-xl border transition-all cursor-pointer ${
                           themeMode === preset.id
-                            ? 'border-[#315CFF] ring-2 ring-[#315CFF]/25'
+                            ? 'border-[var(--pm-accent)] ring-2 ring-[var(--pm-accent)]/25'
                             : 'border-[var(--pm-border)] hover:border-[var(--pm-border-strong)]'
                         }`}
                         style={{ backgroundColor: preset.bgHex }}
@@ -1301,7 +1301,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                   className="w-full min-h-[42px] flex items-center justify-between rounded-xl border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 py-2 text-xs font-semibold text-[var(--pm-text)] hover:bg-[var(--pm-card-hover)] cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-[#315CFF]" />
+                    <Globe className="h-4 w-4 text-[var(--pm-accent)]" />
                     {isBn ? 'অ্যাপের ভাষা' : 'App language'}
                   </span>
                   <span className="text-[var(--pm-muted)]">{isBn ? 'বাংলা' : 'English'}</span>
@@ -1353,7 +1353,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                   onClick={() => navigateAndClose('guide')}
                   className={`w-full min-h-[40px] flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer ${
                     currentTab === 'guide'
-                      ? 'bg-[#315CFF]/10 text-[#315CFF]'
+                      ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)]'
                       : 'hover:bg-[var(--pm-card-hover)]'
                   }`}
                 >
@@ -1376,7 +1376,7 @@ export const UnifiedSidebar: React.FC<UnifiedSidebarProps> = ({
                   }}
                   className="w-full min-h-[40px] flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-left hover:bg-[var(--pm-card-hover)] transition-colors cursor-pointer"
                 >
-                  <Cloud className="w-4 h-4 text-[#315CFF] shrink-0" />
+                  <Cloud className="w-4 h-4 text-[var(--pm-accent)] shrink-0" />
                   <span>{isBn ? 'মাল্টি-ক্লাউড ডিপ্লয় গাইড' : 'Multi-cloud deploy guide'}</span>
                 </button>
                 <button

@@ -40,11 +40,11 @@
   --pm-premium-glass-light: rgba(255, 255, 255, 0.78);
   --pm-premium-border: rgba(255, 255, 255, 0.14);
   --pm-premium-border-light: rgba(22, 39, 30, 0.10);
-  --pm-premium-shadow: 0 12px 35px rgba(0, 0, 0, 0.18);
+  --pm-premium-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
   --pm-premium-radius: 22px;
   --pm-premium-card-radius: 22px;
   --pm-premium-pill-radius: 999px;
-  --pm-header-glass: rgba(255, 255, 255, 0.78);
+  --pm-header-glass: rgba(255, 255, 255, 0.86);
   --pm-header-border: rgba(22, 39, 30, 0.10);
 }
 
@@ -66,7 +66,7 @@
   --pm-accent-hover: color-mix(in oklab, var(--pm-accent) 86%, #ffffff);
   --pm-accent-soft: color-mix(in oklab, var(--pm-accent) 16%, transparent);
   --pm-accent-border: color-mix(in oklab, var(--pm-accent) 38%, transparent);
-  --pm-accent-fg: #ffffff;
+  --pm-accent-fg: #07140c;
   --pm-success: #34d399;
   --pm-success-soft: rgba(52, 211, 153, 0.14);
   --pm-danger: #f87171;
@@ -75,7 +75,7 @@
   --pm-brand-gold-soft: rgba(242, 193, 78, 0.16);
   --pm-warning: var(--pm-brand-gold);
   --pm-warning-soft: rgba(251, 191, 36, 0.14);
-  --pm-header-glass: rgba(11, 26, 20, 0.82);
+  --pm-header-glass: rgba(11, 26, 20, 0.88);
   --pm-header-border: rgba(190, 220, 201, 0.14);
 }
 

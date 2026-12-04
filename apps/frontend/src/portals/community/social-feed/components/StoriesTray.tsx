@@ -78,7 +78,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
           type="button"
           onClick={handleCreateClick}
           aria-label={isBn ? 'নতুন পোস্ট বা স্টোরি তৈরি করুন' : 'Create a new post or story'}
-          className="relative flex h-36 w-24 shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-[0_6px_18px_rgba(0,0,0,0.06)] group sm:h-48 sm:w-32 pm-touch active:scale-[0.98] transition-transform text-left"
+          className="relative flex h-36 w-24 shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-[0_2px_10px_rgba(0,0,0,0.05)] group sm:h-48 sm:w-32 pm-touch active:scale-[0.98] transition-all hover:border-[var(--pm-accent-border)] text-left"
         >
           <div className="relative h-24 sm:h-32 w-full overflow-hidden bg-[var(--pm-surface)]">
             <img
@@ -104,8 +104,8 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
               </span>
             )}
           </div>
-          <div className="relative h-12 bg-[var(--pm-card)] flex flex-col items-center justify-end pb-1 px-1">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center ring-4 ring-[var(--pm-card)] shadow-[0_6px_16px_rgba(49,92,255,0.35)] group-hover:brightness-110 transition-all">
+          <div className="relative h-12 bg-[var(--pm-card)] flex flex-col items-center justify-end pb-1.5 px-1">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center ring-4 ring-[var(--pm-card)] shadow-sm group-hover:brightness-105 transition-all">
               <Plus className="w-4 h-4" />
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-[var(--pm-text)] truncate w-full text-center">
@@ -128,7 +128,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
                 aria-label={`${story.authorName} ${isBn ? 'এর স্টোরি দেখুন' : 'story'}${
                   total > 0 ? ` (${total})` : ''
                 }`}
-                className="relative w-24 sm:w-32 h-36 sm:h-48 rounded-[22px] overflow-hidden shadow-[0_6px_18px_rgba(0,0,0,0.08)] shrink-0 group cursor-pointer border border-[var(--pm-border)] transition-all active:scale-[0.98] pm-touch text-left"
+                className="relative w-24 sm:w-32 h-36 sm:h-48 rounded-[20px] overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.06)] shrink-0 group cursor-pointer border border-[var(--pm-border)] hover:border-[var(--pm-accent-border)] transition-all active:scale-[0.98] pm-touch text-left"
               >
                 {/* Story Backdrop Image */}
                 <div
@@ -146,14 +146,14 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
                     onError={(event) => {
                       event.currentTarget.style.display = 'none';
                     }}
-                    className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ${
+                    className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
                       isSeen ? 'opacity-80' : 'opacity-100'
                     }`}
                   />
                 )}
 
                 {/* Gradient Scrim */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/25" />
 
                 {/* Live indicator on top-right so avatar badge remains unobstructed */}
                 {story.isLive && (
@@ -162,7 +162,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
                   </span>
                 )}
 
-                {/* Author Avatar with Seen vs Unseen Gradient Story Ring + Aggregate Reaction Count */}
+                {/* Author Avatar with Seen vs Unseen Story Ring + Aggregate Reaction Count */}
                 <div className="absolute top-2.5 left-2.5">
                   <div
                     className={`p-[2px] rounded-full ${
@@ -170,7 +170,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
                         ? 'bg-gradient-to-tr from-rose-500 to-amber-500'
                         : isSeen
                           ? 'bg-white/35'
-                          : 'bg-gradient-to-tr from-[#315CFF] via-[#7557F5] to-pink-500'
+                          : 'bg-gradient-to-tr from-[var(--pm-accent)] via-emerald-400 to-amber-400'
                     }`}
                   >
                     <img
@@ -197,7 +197,7 @@ export const StoriesTray: React.FC<StoriesTrayProps> = ({
                       }
                       className={`absolute -bottom-1.5 -right-2 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none shadow-sm border tabular-nums ${
                         story.userReaction
-                          ? 'bg-[#315CFF] text-white border-white/60'
+                          ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] border-white/60'
                           : 'bg-slate-950/90 text-white border-white/25 backdrop-blur-sm'
                       }`}
                     >

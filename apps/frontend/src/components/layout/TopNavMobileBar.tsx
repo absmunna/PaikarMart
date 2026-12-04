@@ -112,13 +112,13 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
                 className="flex items-center gap-2 active:scale-95 transition-transform min-w-0 cursor-pointer pm-touch"
                 aria-label="PaikarMart Home"
               >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#315CFF] to-[#7557F5] flex items-center justify-center text-white font-black text-sm shadow-[0_4px_14px_rgba(49,92,255,0.35)] shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--pm-accent)] flex items-center justify-center text-[var(--pm-accent-fg)] font-display font-black text-sm shadow-sm shrink-0">
                   P
                 </div>
                 <span
                   className={`${
                     hasFirebaseUser ? 'hidden min-[340px]:inline' : 'hidden min-[390px]:inline'
-                  } font-extrabold text-[15px] tracking-tight text-[var(--pm-text)] truncate`}
+                  } font-display font-extrabold text-[15px] tracking-tight text-[var(--pm-text)] truncate`}
                 >
                   PaikarMart
                 </span>
@@ -134,7 +134,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
                 onClick={onToggleMobileSearch}
                 className={
                   isMobileSearchOpen || searchQuery
-                    ? 'rounded-full border-0 bg-gradient-to-br from-[#315CFF] to-[#7557F5] text-white shadow-sm active:scale-95 pm-touch relative before:absolute before:-inset-1 before:content-[""]'
+                    ? 'rounded-full border-0 bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-sm active:scale-95 pm-touch relative before:absolute before:-inset-1 before:content-[""]'
                     : glassIconClass
                 }
               >
@@ -151,7 +151,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
               >
                 <Heart className={`w-4 h-4 ${wishlistCount > 0 ? 'text-rose-500 fill-rose-500' : ''}`} />
                 {wishlistCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                     {wishlistCount > 99 ? '99+' : wishlistCount}
                   </span>
                 )}
@@ -167,7 +167,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
               >
                 <ShoppingCart className="w-4 h-4" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-danger)] text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-danger)] text-white text-[9px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                     {cartCount > 99 ? '99+' : cartCount}
                   </span>
                 )}
@@ -183,7 +183,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotificationsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#315CFF] text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] text-[9px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                     {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
                   </span>
                 )}
@@ -195,7 +195,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
                   variant="primary"
                   size="sm"
                   onClick={() => onOpenAuthModal('login')}
-                  className="h-9 rounded-full border-0 bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white px-2.5 gap-1 font-bold text-[11px] shadow-[0_4px_14px_rgba(49,92,255,0.3)] active:scale-95 pm-touch"
+                  className="h-9 rounded-full border-0 bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] px-3 gap-1 font-bold text-[11px] shadow-sm active:scale-95 pm-touch whitespace-nowrap"
                   title={isBn ? 'লগইন' : 'Login'}
                   aria-label="Login"
                 >
@@ -209,7 +209,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
           {(isMobileSearchOpen || Boolean(searchQuery)) && (
             <div className="px-3 pb-2.5 pt-0.5 animate-fade-in">
               <div className="relative flex items-center w-full">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#315CFF] pointer-events-none" />
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--pm-accent)] pointer-events-none" />
                 <input
                   type="text"
                   autoFocus={isMobileSearchOpen && !searchQuery}
@@ -221,7 +221,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
                     onFocusSearch();
                   }}
                   placeholder={isBn ? 'পণ্য, ক্যাটাগরি বা সেবা খুঁজুন...' : 'Search PaikarMart...'}
-                  className="w-full h-10 pl-10 pr-24 rounded-full bg-[var(--pm-surface)]/95 border border-[var(--pm-border)] focus:border-[#315CFF] focus:bg-[var(--pm-card)] text-xs text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] outline-none transition-colors"
+                  className="w-full h-10 pl-10 pr-24 rounded-full bg-[var(--pm-surface)]/95 border border-[var(--pm-border)] focus:border-[var(--pm-accent)] focus:bg-[var(--pm-card)] text-xs text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] outline-none transition-colors"
                 />
                 <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                   {searchQuery && (
@@ -238,7 +238,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
                     <button
                       type="button"
                       onClick={onOpenVoiceSearch}
-                      className="p-1.5 text-[#315CFF] cursor-pointer"
+                      className="p-1.5 text-[var(--pm-accent)] cursor-pointer"
                       title="Voice Search"
                       aria-label="Voice Search"
                     >
@@ -298,7 +298,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
                 onFocusSearch();
               }}
               placeholder={mobileConfig.placeholder}
-              className="w-full h-10 pl-10 pr-14 rounded-full bg-[var(--pm-surface)]/90 border border-[var(--pm-border)] focus:border-[#315CFF] focus:bg-[var(--pm-card)] text-xs text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] outline-none transition-colors"
+              className="w-full h-10 pl-10 pr-14 rounded-full bg-[var(--pm-surface)]/90 border border-[var(--pm-border)] focus:border-[var(--pm-accent)] focus:bg-[var(--pm-card)] text-xs text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] outline-none transition-colors"
             />
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
@@ -315,7 +315,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenVoiceSearch}
-                  className="p-1 text-[#315CFF] cursor-pointer"
+                  className="p-1 text-[var(--pm-accent)] cursor-pointer"
                   title="Voice Search"
                   aria-label="Voice Search"
                 >
@@ -335,8 +335,8 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
               className={glassIconClass}
             >
               <Heart className={`w-4 h-4 ${wishlistCount > 0 ? 'text-rose-500 fill-rose-500' : ''}`} />
-              {wishlistCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                {wishlistCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                   {wishlistCount > 99 ? '99+' : wishlistCount}
                 </span>
               )}
@@ -352,7 +352,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
             >
               <ShoppingCart className="w-4 h-4" />
               {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-danger)] text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-danger)] text-white text-[9px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                   {cartCount > 99 ? '99+' : cartCount}
                 </span>
               )}
@@ -399,7 +399,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
               >
                 <ShoppingCart className="w-4 h-4" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-danger)] text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-danger)] text-white text-[9px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                     {cartCount > 99 ? '99+' : cartCount}
                   </span>
                 )}
@@ -417,7 +417,7 @@ export const TopNavMobileBar: React.FC<TopNavMobileBarProps> = ({
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotificationsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#315CFF] text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[var(--pm-card)]">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] text-[9px] font-mono font-black tabular-nums flex items-center justify-center ring-2 ring-[var(--pm-card)]">
                     {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
                   </span>
                 )}

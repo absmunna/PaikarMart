@@ -12,6 +12,7 @@ import {
   PhoneCall
 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { safeTelHref } from '@/shared/utils';
 
 interface ServicesSubDashboardProps {
   services: CommerceItem[];
@@ -123,13 +124,15 @@ export const ServicesSubDashboard: React.FC<ServicesSubDashboardProps> = ({
 
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-black text-[var(--pm-success)] font-mono">${b.totalEstimate.toFixed(2)}</span>
-                  <a
-                    href={`tel:${b.customerPhone}`}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--pm-success)] text-white text-xs font-bold flex items-center gap-1 hover:opacity-90 transition-colors"
-                  >
-                    <PhoneCall className="w-3 h-3" />
-                    <span>Call Customer</span>
-                  </a>
+                  {safeTelHref(b.customerPhone) && (
+                    <a
+                      href={safeTelHref(b.customerPhone)}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--pm-success)] text-white text-xs font-bold flex items-center gap-1 hover:opacity-90 transition-colors"
+                    >
+                      <PhoneCall className="w-3 h-3" />
+                      <span>Call Customer</span>
+                    </a>
+                  )}
                 </div>
               </div>
             ))

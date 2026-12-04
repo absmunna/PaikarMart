@@ -39,7 +39,27 @@ drop table if exists public.master_services cascade;
 drop table if exists public.retail_vouchers cascade;
 drop table if exists public.social_comments cascade;
 
--- 4. Drop existing PaikarMart snake_case tables (reverse dependency order)
+-- 4. Drop Universal Content Publishing & AI Connect tables (reverse dependency order)
+drop table if exists public.content_analytics_events cascade;
+drop table if exists public.content_jobs cascade;
+drop table if exists public.content_offers cascade;
+drop table if exists public.demand_responses cascade;
+drop table if exists public.content_activity_logs cascade;
+drop table if exists public.content_distributions cascade;
+drop table if exists public.content_media cascade;
+drop table if exists public.contents cascade;
+drop table if exists public.content_lifecycle_policies cascade;
+
+drop table if exists public.ai_portal_permissions cascade;
+drop table if exists public.ai_audit_logs cascade;
+drop table if exists public.ai_budget_policies cascade;
+drop table if exists public.ai_usage_ledger cascade;
+drop table if exists public.ai_connection_secrets cascade;
+drop table if exists public.ai_provider_connections cascade;
+drop table if exists public.ai_provider_capabilities cascade;
+drop table if exists public.ai_providers cascade;
+
+-- 5. Drop existing PaikarMart snake_case tables (reverse dependency order)
 drop table if exists public.messages cascade;
 drop table if exists public.conversations cascade;
 drop table if exists public.wholesale_samples cascade;
@@ -70,7 +90,7 @@ drop table if exists public.identity_verifications cascade;
 drop table if exists public.private_user_details cascade;
 drop table if exists public.profiles cascade;
 
--- 5. Drop helper & atomic RPC functions
+-- 6. Drop helper & atomic RPC functions
 drop function if exists public.apply_wallet_ledger_atomic(uuid, text, numeric, text, text, int) cascade;
 drop function if exists public.redeem_wallet_coins_atomic(uuid, int, text) cascade;
 drop function if exists public.create_escrow_hold_atomic(uuid, uuid, uuid, numeric, text) cascade;
@@ -80,3 +100,4 @@ drop function if exists public.current_profile_security_state() cascade;
 drop function if exists public.current_profile_id() cascade;
 
 commit;
+

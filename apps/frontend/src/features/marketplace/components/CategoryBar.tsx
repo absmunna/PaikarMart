@@ -82,7 +82,7 @@ const registryToTiles = (entries: typeof marketplacePortals, prefix: string): Ma
     labelEn: isMarket ? 'All Market' : 'All Services',
     labelBn: isMarket ? 'সব মার্কেট' : 'সব সার্ভিস',
     icon: isMarket ? Store : Wrench,
-    tintClass: 'from-indigo-500/20 to-blue-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
+    tintClass: 'from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
     portalFilter: isMarket ? 'all' : 'services',
     subcategories: [
       {
@@ -242,7 +242,7 @@ export const CategoryBar: React.FC<CategoryBarProps> = ({
   return (
     <section
       aria-label="3-Tier Category Navigation"
-      className="relative md:sticky md:top-20 z-20 w-full min-w-0 rounded-2xl bg-[var(--pm-card)]/95 backdrop-blur-xl border border-[var(--pm-border)] p-2 sm:p-3 shadow-md space-y-2 overflow-hidden"
+      className="relative md:sticky md:top-[76px] z-20 w-full min-w-0 rounded-2xl bg-[var(--pm-card)]/95 backdrop-blur-xl border border-[var(--pm-border)] p-2 sm:p-3 shadow-[0_2px_10px_rgba(0,0,0,0.04)] space-y-2 overflow-hidden"
     >
       {/* Portal entry rail: Hub switching lives in bottom navigation and Explore. */}
       <div className="flex items-stretch gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 touch-pan-x overscroll-x-contain snap-x snap-mandatory">
@@ -256,10 +256,10 @@ export const CategoryBar: React.FC<CategoryBarProps> = ({
               type="button"
               onClick={() => handleTileClick(cat)}
               aria-pressed={Boolean(isSelected)}
-              className={`shrink-0 snap-start w-auto min-w-[6.5rem] max-w-[11rem] sm:w-[92px] sm:min-w-0 sm:max-w-none min-h-11 sm:min-h-[70px] px-3 py-2 sm:px-2 sm:py-2 rounded-xl border flex flex-row sm:flex-col items-center justify-start sm:justify-center gap-2 sm:gap-1 transition-colors cursor-pointer group active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pm-card)] ${
+              className={`shrink-0 snap-start w-auto min-w-[6.5rem] max-w-[11rem] sm:w-[92px] sm:min-w-0 sm:max-w-none min-h-11 sm:min-h-[70px] px-3 py-2 sm:px-2 sm:py-2 rounded-xl border flex flex-row sm:flex-col items-center justify-start sm:justify-center gap-2 sm:gap-1 transition-colors cursor-pointer group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pm-card)] ${
                 isSelected
-                  ? `bg-gradient-to-br ${cat.tintClass} shadow-sm ring-1 ring-[var(--pm-accent)]/40`
-                  : 'bg-[var(--pm-surface)] border-[var(--pm-border)] text-[var(--pm-text)] hover:border-[var(--pm-accent)]/40'
+                  ? `bg-gradient-to-br ${cat.tintClass} shadow-xs ring-1 ring-[var(--pm-accent)]/40`
+                  : 'bg-[var(--pm-surface)] border-[var(--pm-border)] text-[var(--pm-text)] hover:border-[var(--pm-accent-border)]'
               }`}
             >
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[var(--pm-card)] border border-[var(--pm-border)] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">

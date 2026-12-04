@@ -252,16 +252,17 @@ aiConnectRouter.put('/permissions/:portalId', requireFirebaseAuth, async (req: R
   if (!VALID_PORTAL_IDS.has(portalId)) {
     return res.status(400).json({ error: 'Invalid portal ID.' });
   }
-  if (typeof req.body?.allowed !== 'boolean') {
-    return res.status(400).json({ error: 'Boolean allowed field is required.' });
+  if (typeof req.body?.allowed !== 'boolean' && typeof req.body?.platformAiConsent !== 'boolean') {
+    return res.status(400).json({ error: 'Boolean allowed or platformAiConsent field is required.' });
   }
 
   try {
     const updated = await upsertUserPortalPermission({
       uid,
       portalId,
-      allowed: req.body.allowed,
+      allowed: typeof req.body?.allowed === 'boolean' ? req.body.allowed : true,
       preferredProvider: normalizePreferredProvider(req.body?.preferredProvider),
+      platformAiConsent: typeof req.body?.platformAiConsent === 'boolean' ? req.body.platformAiConsent : undefined,
     });
     return res.json({ success: true, permission: updated });
   } catch (err: any) {
@@ -283,7 +284,8 @@ aiConnectRouter.put('/permissions', requireFirebaseAuth, async (req: Request, re
   try {
     for (const item of items) {
       const portalId = String(item?.portalId || '').trim();
-      if (!VALID_PORTAL_IDS.has(portalId) || typeof item?.allowed !== 'boolean') {
+      const hasValidBool = typeof item?.allowed === 'boolean' || typeof item?.platformAiConsent === 'boolean';
+      if (!VALID_PORTAL_IDS.has(portalId) || !hasValidBool) {
         return res.status(400).json({ error: `Invalid permission entry for portal: ${portalId || 'unknown'}` });
       }
     }
@@ -293,8 +295,9 @@ aiConnectRouter.put('/permissions', requireFirebaseAuth, async (req: Request, re
         upsertUserPortalPermission({
           uid,
           portalId: String(item.portalId).trim(),
-          allowed: Boolean(item.allowed),
+          allowed: typeof item?.allowed === 'boolean' ? item.allowed : true,
           preferredProvider: normalizePreferredProvider(item?.preferredProvider),
+          platformAiConsent: typeof item?.platformAiConsent === 'boolean' ? item.platformAiConsent : undefined,
         })
       )
     );

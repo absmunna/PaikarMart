@@ -126,6 +126,7 @@ export function toOrderOwnerShipmentRecord(
 
 export interface FleetVehicle {
   id: string;
+  ownerUid?: string;
   type: LogisticsVehicleClass;
   model: string;
   licensePlate: string;
@@ -140,6 +141,13 @@ export interface FleetVehicle {
   lat: number;
   lng: number;
   isOnline: boolean;
+}
+
+export type PublicFleetVehicle = Omit<FleetVehicle, 'licensePlate' | 'driverPhone' | 'ownerUid'>;
+
+export function toPublicFleetVehicle(vehicle: FleetVehicle): PublicFleetVehicle {
+  const { licensePlate: _plate, driverPhone: _phone, ownerUid: _owner, ...publicFields } = vehicle;
+  return publicFields;
 }
 
 export interface RideDispatchRecord {
@@ -883,7 +891,12 @@ export function getNearbyFleetVehicles(type?: string, includeOffline = false): F
   });
 }
 
+export function getFleetVehicleById(vehicleId: string): FleetVehicle | undefined {
+  return FLEET_VEHICLES.find((v) => v.id === vehicleId);
+}
+
 export function registerFleetVehicle(payload: {
+  ownerUid?: string;
   type: LogisticsVehicleClass;
   model: string;
   licensePlate: string;
@@ -895,6 +908,7 @@ export function registerFleetVehicle(payload: {
   const rule = VEHICLE_TARIFF_TABLE[payload.type] || VEHICLE_TARIFF_TABLE.bike;
   const created: FleetVehicle = {
     id: `veh_usr_${Date.now()}`,
+    ownerUid: payload.ownerUid,
     type: payload.type,
     model: payload.model.trim(),
     licensePlate: payload.licensePlate.trim().toUpperCase(),

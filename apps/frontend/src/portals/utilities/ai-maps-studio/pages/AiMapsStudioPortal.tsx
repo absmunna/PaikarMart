@@ -30,6 +30,12 @@ import {
 import { useLanguage } from '@/contexts/LanguageContext';
 import { User } from '@/types';
 import { auth } from '@/lib/firebase';
+import {
+  safeExternalHref,
+  safeMediaHref,
+  safeMediaSrc,
+  safeVideoSrc,
+} from '@/shared/utils';
 
 interface AiMapsStudioPortalProps {
   currentUser: User;
@@ -60,6 +66,7 @@ export const AiMapsStudioPortal: React.FC<AiMapsStudioPortalProps> = ({ currentU
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [connectionNameInput, setConnectionNameInput] = useState('My Personal API Key');
   const [byokNotice, setByokNotice] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   // Maps state
   const [mapQuery, setMapQuery] = useState('Wholesale textile markets & courier hubs in Dhaka');
@@ -182,7 +189,7 @@ export const AiMapsStudioPortal: React.FC<AiMapsStudioPortalProps> = ({ currentU
   };
 
   const handleDeleteConnection = async (id: string) => {
-    if (!confirm(isBn ? 'আপনি কি এই এআই কানেকশন ডিলিট করতে চান?' : 'Disconnect this AI provider?')) return;
+    setPendingDeleteId(null);
     try {
       const token = await getAuthToken();
       await fetch(`/api/ai/connect/connections/${id}`, {
@@ -493,14 +500,33 @@ export const AiMapsStudioPortal: React.FC<AiMapsStudioPortalProps> = ({ currentU
                         >
                           <RefreshCw className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteConnection(conn.id)}
-                          className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 cursor-pointer"
-                          title="Disconnect"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {pendingDeleteId === conn.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteConnection(conn.id)}
+                              className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              {isBn ? 'নিশ্চিত করুন' : 'Confirm'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteId(null)}
+                              className="px-2.5 py-1.5 rounded-xl bg-[var(--pm-surface-subtle)] hover:bg-[var(--pm-surface-hover)] border border-[var(--pm-border)] text-[var(--pm-muted)] text-[11px] font-bold cursor-pointer"
+                            >
+                              {isBn ? 'বাতিল' : 'Cancel'}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeleteId(conn.id)}
+                            className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 cursor-pointer"
+                            title={isBn ? 'ডিসকানেক্ট করুন' : 'Disconnect'}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -551,26 +577,31 @@ export const AiMapsStudioPortal: React.FC<AiMapsStudioPortalProps> = ({ currentU
                 {isBn ? 'নিকটবর্তী যাচাইকৃত হাব ও লোকেশন' : 'Verified Hubs & Locations'}
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {mapResults.map((place, idx) => (
-                  <div key={idx} className="p-4 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] space-y-2 hover:border-[var(--pm-accent-border)] transition-all">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] flex items-center justify-center shrink-0">
-                        <Store className="w-4 h-4" />
+                {mapResults.map((place, idx) => {
+                  const safePlaceUri = safeExternalHref(place.uri);
+                  return (
+                    <div key={idx} className="p-4 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] space-y-2 hover:border-[var(--pm-accent-border)] transition-all">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] flex items-center justify-center shrink-0">
+                          <Store className="w-4 h-4" />
+                        </div>
+                        <h5 className="text-sm font-bold text-[var(--pm-text)] truncate">{place.title}</h5>
                       </div>
-                      <h5 className="text-sm font-bold text-[var(--pm-text)] truncate">{place.title}</h5>
+                      {place.snippet && <p className="text-xs text-[var(--pm-muted)]">{place.snippet}</p>}
+                      {safePlaceUri ? (
+                        <a
+                          href={safePlaceUri}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--pm-accent)] hover:underline pt-1"
+                        >
+                          <MapPin className="w-3.5 h-3.5" />
+                          <span>{isBn ? 'ম্যাপে দেখুন' : 'View on Maps'}</span>
+                        </a>
+                      ) : null}
                     </div>
-                    {place.snippet && <p className="text-xs text-[var(--pm-muted)]">{place.snippet}</p>}
-                    <a
-                      href={place.uri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--pm-accent)] hover:underline pt-1"
-                    >
-                      <MapPin className="w-3.5 h-3.5" />
-                      <span>{isBn ? 'ম্যাপে দেখুন' : 'View on Maps'}</span>
-                    </a>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -623,19 +654,21 @@ export const AiMapsStudioPortal: React.FC<AiMapsStudioPortalProps> = ({ currentU
             {generatedImageUrl && (
               <div className="rounded-2xl overflow-hidden border border-[var(--pm-border)] bg-black/5 p-3 space-y-3 animate-fade-in text-center">
                 <img
-                  src={generatedImageUrl}
+                  src={safeMediaSrc(generatedImageUrl)}
                   alt="AI Generated"
                   className="max-h-[420px] mx-auto rounded-xl object-contain shadow-md"
                 />
-                <a
-                  href={generatedImageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-surface-hover)] text-xs font-bold text-[var(--pm-text)] border border-[var(--pm-border)] cursor-pointer"
-                >
-                  <Download className="w-4 h-4 text-[var(--pm-accent)]" />
-                  <span>{isBn ? 'হাই-রেস ছবি ডাউনলোড করুন' : 'Download Full Resolution'}</span>
-                </a>
+                {safeMediaHref(generatedImageUrl) && (
+                  <a
+                    href={safeMediaHref(generatedImageUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-surface-hover)] text-xs font-bold text-[var(--pm-text)] border border-[var(--pm-border)] cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-[var(--pm-accent)]" />
+                    <span>{isBn ? 'হাই-রেস ছবি ডাউনলোড করুন' : 'Download Full Resolution'}</span>
+                  </a>
+                )}
               </div>
             )}
           </div>
@@ -685,10 +718,10 @@ export const AiMapsStudioPortal: React.FC<AiMapsStudioPortalProps> = ({ currentU
               </button>
             </div>
 
-            {generatedVideoUrl && (
+            {generatedVideoUrl && safeVideoSrc(generatedVideoUrl) && (
               <div className="rounded-2xl overflow-hidden border border-[var(--pm-border)] bg-black p-3 space-y-3 animate-fade-in text-center">
                 <video
-                  src={generatedVideoUrl}
+                  src={safeVideoSrc(generatedVideoUrl)}
                   controls
                   autoPlay
                   playsInline
@@ -741,18 +774,29 @@ export const AiMapsStudioPortal: React.FC<AiMapsStudioPortalProps> = ({ currentU
                       {isBn ? 'তথ্যসূত্র ও সাইটেশন' : 'Verified Web Citations'}
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {searchResult.sources.map((src, i) => (
-                        <a
-                          key={i}
-                          href={src.uri}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-3 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-surface-hover)] border border-[var(--pm-border)] text-xs font-bold text-[var(--pm-accent)] truncate flex items-center justify-between gap-2"
-                        >
-                          <span className="truncate">{src.title}</span>
-                          <Globe className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                        </a>
-                      ))}
+                      {searchResult.sources.map((src, i) => {
+                        const safeSourceUri = safeExternalHref(src.uri);
+                        return safeSourceUri ? (
+                          <a
+                            key={i}
+                            href={safeSourceUri}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-3 rounded-xl bg-[var(--pm-surface)] hover:bg-[var(--pm-surface-hover)] border border-[var(--pm-border)] text-xs font-bold text-[var(--pm-accent)] truncate flex items-center justify-between gap-2"
+                          >
+                            <span className="truncate">{src.title}</span>
+                            <Globe className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                          </a>
+                        ) : (
+                          <span
+                            key={i}
+                            className="p-3 rounded-xl bg-[var(--pm-surface)] border border-[var(--pm-border)] text-xs font-bold text-[var(--pm-muted)] truncate flex items-center justify-between gap-2"
+                          >
+                            <span className="truncate">{src.title}</span>
+                            <Globe className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

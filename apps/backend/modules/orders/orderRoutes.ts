@@ -14,11 +14,12 @@ import {
   ShipmentStatus,
   toOrderOwnerShipmentRecord
 } from '../logistics/logisticsService.js';
-import { evaluateVoucher } from '../retail/retailRoutes.js';
+import { evaluateVoucher, evaluateVoucherAsync } from '../retail/retailRoutes.js';
 import { isPrivilegedRole, optionalFirebaseAuth, requireFirebaseAuth } from '../../middleware/requireFirebaseAuth.js';
 import { isStoreOwnedByUser } from '../vendors/vendorService.js';
 import { createUserNotification } from '../notifications/notificationService.js';
 import { isLiveDatabaseConfigured } from '../../config/env.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const orderRouter = Router();
 
@@ -37,6 +38,7 @@ interface ServerOrderRecord {
   tax: number;
   discount?: number;
   promoCode?: string;
+  promoOfferId?: string;
   total: number;
   items: any[];
   customerId?: string;
@@ -91,7 +93,7 @@ export async function persistOrderStatusUpdate(
 }
 
 // GET /api/orders
-orderRouter.get('/', requireFirebaseAuth, async (_req: Request, res: Response) => {
+orderRouter.get('/', requireFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   const auth = res.locals.auth;
   const privileged = isPrivilegedRole(auth);
   const orders = await getStoredOrders(
@@ -100,10 +102,10 @@ orderRouter.get('/', requireFirebaseAuth, async (_req: Request, res: Response) =
     privileged
   );
   res.json({ orders });
-});
+}));
 
 // GET /api/orders/:id
-orderRouter.get('/:id', requireFirebaseAuth, async (req: Request, res: Response) => {
+orderRouter.get('/:id', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const order =
     (await findStoredOrderByIdOrKey(req.params.id)) ||
     serverOrders.find((o) => o.id === req.params.id || o.idempotencyKey === req.params.id);
@@ -124,10 +126,10 @@ orderRouter.get('/:id', requireFirebaseAuth, async (req: Request, res: Response)
     shippingFee: order.deliveryFee
   });
   res.json({ order, shipment: toOrderOwnerShipmentRecord(shipment) });
-});
+}));
 
 // GET /api/orders/:id/track (Public zero-PII status & milestone projection)
-orderRouter.get('/:id/track', async (req: Request, res: Response) => {
+orderRouter.get('/:id/track', asyncRoute(async (req: Request, res: Response) => {
   const order =
     (await findStoredOrderByIdOrKey(req.params.id)) ||
     serverOrders.find((o) => o.id === req.params.id || o.idempotencyKey === req.params.id);
@@ -164,12 +166,13 @@ orderRouter.get('/:id/track', async (req: Request, res: Response) => {
       updatedAt: shipment.updatedAt,
     }
   });
-});
+}));
 
 async function calculateAuthoritativeOrderTotals(params: {
   items: any[];
-  fallbackSubtotal?: number;
   promoCode?: string;
+  storeId?: string | null;
+  buyerUid?: string | null;
 }) {
   const sanitizedItems = Array.isArray(params.items) ? params.items : [];
   const uuidIds = sanitizedItems
@@ -226,25 +229,40 @@ async function calculateAuthoritativeOrderTotals(params: {
     computedSubtotal += safeUnit * safeQty;
   }
 
-  const fallbackSub = Number(params.fallbackSubtotal ?? 0);
-  const subtotal = computedSubtotal > 0
-    ? Number(computedSubtotal.toFixed(2))
-    : (Number.isFinite(fallbackSub) && fallbackSub > 0 ? Number(fallbackSub.toFixed(2)) : 0);
+  const subtotal = Number(computedSubtotal.toFixed(2));
   const rawDeliveryFee = subtotal > 2000 || subtotal === 0 ? 0 : 60;
   const tax = Number((subtotal * 0.05).toFixed(2));
   const promoCode = params.promoCode ? String(params.promoCode).trim().toUpperCase() : undefined;
 
   let discount = 0;
   let effectiveDeliveryFee = rawDeliveryFee;
+  let promoOfferId: string | undefined = undefined;
 
   if (promoCode) {
     const categories = sanitizedItems.map((i: any) => String(i?.product?.category || i?.category || ''));
-    const evalResult = evaluateVoucher(promoCode, subtotal, categories);
-    if (evalResult.valid) {
-      discount = evalResult.discountBdt;
-      if (evalResult.freeShipping) {
-        effectiveDeliveryFee = 0;
-      }
+    const itemProductIds = sanitizedItems
+      .map((i: any) => String(i?.product?.id || i?.productId || i?.id || ''))
+      .filter(Boolean);
+
+    const evalResult = await evaluateVoucherAsync({
+      rawCode: promoCode,
+      subtotalBdt: subtotal,
+      categories,
+      itemProductIds,
+      storeId: params.storeId,
+      buyerUid: params.buyerUid,
+    });
+
+    if (!evalResult.valid) {
+      const err = new Error(evalResult.message || `Promo code "${promoCode}" is invalid or expired.`);
+      (err as any).code = 'PROMO_INVALID';
+      throw err;
+    }
+
+    discount = evalResult.discountBdt;
+    promoOfferId = evalResult.offerId;
+    if (evalResult.freeShipping) {
+      effectiveDeliveryFee = 0;
     }
   }
 
@@ -255,12 +273,13 @@ async function calculateAuthoritativeOrderTotals(params: {
     tax,
     discount,
     promoCode: discount > 0 || (promoCode && effectiveDeliveryFee === 0) ? promoCode : undefined,
+    promoOfferId,
     total
   };
 }
 
 // POST /api/orders
-orderRouter.post('/', optionalFirebaseAuth, async (req: Request, res: Response) => {
+orderRouter.post('/', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const requestedPaymentMethod =
     typeof req.body?.paymentMethod === 'string' ? req.body.paymentMethod.trim() : '';
   if (requestedPaymentMethod && requestedPaymentMethod !== 'Cash on Delivery') {
@@ -300,8 +319,8 @@ orderRouter.post('/', optionalFirebaseAuth, async (req: Request, res: Response) 
   }
 
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
-  if (items.length === 0 && !(Number(req.body?.subtotal) > 0)) {
-    res.status(400).json({ error: 'Order items or valid subtotal are required.' });
+  if (items.length === 0) {
+    res.status(400).json({ error: 'At least one order item is required.' });
     return;
   }
 
@@ -309,12 +328,17 @@ orderRouter.post('/', optionalFirebaseAuth, async (req: Request, res: Response) 
   try {
     totals = await calculateAuthoritativeOrderTotals({
       items,
-      fallbackSubtotal: req.body?.subtotal,
-      promoCode: req.body?.promoCode
+      promoCode: req.body?.promoCode,
+      storeId: req.body?.storeId ? String(req.body.storeId) : undefined,
+      buyerUid: auth.uid,
     });
   } catch (err: any) {
     if (err?.message === 'AUTHORITATIVE_SKU_NOT_FOUND') {
       res.status(400).json({ error: 'One or more ordered SKUs could not be verified in the catalog.' });
+      return;
+    }
+    if (err?.code === 'PROMO_INVALID') {
+      res.status(400).json({ error: err.message });
       return;
     }
     throw err;
@@ -336,6 +360,7 @@ orderRouter.post('/', optionalFirebaseAuth, async (req: Request, res: Response) 
     tax: totals.tax,
     discount: totals.discount,
     promoCode: totals.promoCode,
+    promoOfferId: totals.promoOfferId,
     total: totals.total,
     items,
     buyerName: req.body?.buyerName ? String(req.body.buyerName).slice(0, 100) : undefined,
@@ -349,7 +374,7 @@ orderRouter.post('/', optionalFirebaseAuth, async (req: Request, res: Response) 
 
   const persisted = await insertStoredOrder({
     ...newOrder,
-    ...(auth.email ? { customerEmail: auth.email } : {}),
+    ...(auth.email ? { customerEmail: auth.email, customerEmailVerified: Boolean(auth.emailVerified) } : {}),
   });
   if (!persisted) {
     res.status(503).json({ error: 'We could not save your order. Please try again later.' });
@@ -378,10 +403,10 @@ orderRouter.post('/', optionalFirebaseAuth, async (req: Request, res: Response) 
     order: newOrder,
     shipment: toOrderOwnerShipmentRecord(shipment)
   });
-});
+}));
 
 // POST /api/orders/:id/reorder
-orderRouter.post('/:id/reorder', requireFirebaseAuth, async (req: Request, res: Response) => {
+orderRouter.post('/:id/reorder', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const previous =
     (await findStoredOrderByIdOrKey(req.params.id)) ||
     serverOrders.find((o) => o.id === req.params.id || o.idempotencyKey === req.params.id);
@@ -399,19 +424,32 @@ orderRouter.post('/:id/reorder', requireFirebaseAuth, async (req: Request, res: 
   }
 
   const sourceItems = Array.isArray(sourceOrder.items) ? sourceOrder.items : [];
+  if (sourceItems.length === 0) {
+    res.status(400).json({ error: 'Original order contains no items to reorder.' });
+    return;
+  }
   let totals: Awaited<ReturnType<typeof calculateAuthoritativeOrderTotals>>;
   try {
     totals = await calculateAuthoritativeOrderTotals({
       items: sourceItems,
-      fallbackSubtotal: sourceOrder.subtotal,
-      promoCode: sourceOrder.promoCode
+      promoCode: sourceOrder.promoCode,
+      storeId: sourceOrder.storeId,
+      buyerUid: auth.uid,
     });
   } catch (err: any) {
-    if (err?.message === 'AUTHORITATIVE_SKU_NOT_FOUND') {
+    if (err?.code === 'PROMO_INVALID') {
+      totals = await calculateAuthoritativeOrderTotals({
+        items: sourceItems,
+        promoCode: undefined,
+        storeId: sourceOrder.storeId,
+        buyerUid: auth.uid,
+      });
+    } else if (err?.message === 'AUTHORITATIVE_SKU_NOT_FOUND') {
       res.status(400).json({ error: 'One or more ordered SKUs could not be verified in the catalog.' });
       return;
+    } else {
+      throw err;
     }
-    throw err;
   }
 
   const nextId = createPublicOrderId();
@@ -431,6 +469,7 @@ orderRouter.post('/:id/reorder', requireFirebaseAuth, async (req: Request, res: 
     tax: totals.tax,
     discount: totals.discount,
     promoCode: totals.promoCode,
+    promoOfferId: totals.promoOfferId,
     total: totals.total,
     items: sourceItems,
     buyerName: sourceOrder.buyerName,
@@ -439,7 +478,10 @@ orderRouter.post('/:id/reorder', requireFirebaseAuth, async (req: Request, res: 
     storeName: sourceOrder.storeName
   };
 
-  const persisted = await insertStoredOrder(cloned);
+  const persisted = await insertStoredOrder({
+    ...cloned,
+    ...(auth.email ? { customerEmail: auth.email, customerEmailVerified: Boolean(auth.emailVerified) } : {}),
+  });
   if (!persisted) {
     res.status(503).json({ error: 'We could not save your order. Please try again later.' });
     return;
@@ -456,9 +498,9 @@ orderRouter.post('/:id/reorder', requireFirebaseAuth, async (req: Request, res: 
     order: cloned,
     shipment: toOrderOwnerShipmentRecord(shipment)
   });
-});
+}));
 
-const handleUpdateStatus = async (req: Request, res: Response) => {
+const handleUpdateStatus = asyncRoute(async (req: Request, res: Response) => {
   const targetStatus = req.body?.status as OrderLifecycleStatus | undefined;
   const validStatuses: OrderLifecycleStatus[] = [
     'confirmed',
@@ -541,7 +583,7 @@ const handleUpdateStatus = async (req: Request, res: Response) => {
     order,
     shipment: toOrderOwnerShipmentRecord(shipment)
   });
-};
+});
 
 orderRouter.patch('/:id/status', requireFirebaseAuth, handleUpdateStatus);
 orderRouter.put('/:id/status', requireFirebaseAuth, handleUpdateStatus);

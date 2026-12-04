@@ -144,7 +144,7 @@ export const MarketplaceMixedFeed: React.FC<MarketplacePortalProps> = ({
         titleBn: 'রিটেইল, হোলসেল, গ্রোসারি ও ব্র্যান্ড — সব এক ফিডে',
         subtitleEn: 'Browse all marketplace portals together or pick a category tile above to enter its dedicated portal.',
         subtitleBn: 'সব মার্কেটপ্লেস পণ্য একসাথে দেখুন অথবা উপরের টাইলস থেকে নির্দিষ্ট পোর্টালে প্রবেশ করুন।',
-        accentGradient: 'from-indigo-600 via-sky-600 to-teal-600',
+        accentGradient: 'from-[#064e3b] via-[#065f46] to-[#0f766e]',
         showFlashDeals: true,
       }}
     />

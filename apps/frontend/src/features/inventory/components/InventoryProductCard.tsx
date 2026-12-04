@@ -2,12 +2,13 @@ import React from 'react';
 import { Tag } from 'lucide-react';
 import { InventoryProductCardProps } from '@/features/inventory/types/inventoryTypes';
 import { ContentCard, ContentCardMedia } from '@/components/shared/CardPrimitives';
+import { safeMediaSrc } from '@/shared/utils';
 
 export const InventoryProductCard: React.FC<InventoryProductCardProps> = ({ item, isBn, isHighlighted = false, onCreatePromoPost }) => (
   <ContentCard className={`p-3.5 sm:p-4 space-y-3 transition-all flex flex-col justify-between ${isHighlighted ? 'border-[var(--pm-accent)] ring-2 ring-[var(--pm-accent)] shadow-lg' : 'hover:border-[var(--pm-accent-border)]'}`}>
     <div className="space-y-3">
       <ContentCardMedia className="aspect-[4/3] rounded-xl">
-        <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" />
+        <img src={safeMediaSrc(item.imageUrl)} alt={item.title} className="w-full h-full object-cover" loading="lazy" />
         <span className={`absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${item.tradeMode === 'wholesale' ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] border border-[var(--pm-accent-border)]' : 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)]'}`}>
           {item.tradeMode === 'wholesale' ? 'Wholesale Tier' : 'Retail Item'}
         </span>

@@ -133,7 +133,7 @@ export const FlashDealsSection: React.FC<FlashDealsSectionProps> = ({
   };
 
   return (
-    <section className="rounded-3xl bg-[var(--pm-card)] border border-[var(--pm-border)] p-4 sm:p-5 space-y-4">
+    <section className="rounded-3xl bg-[var(--pm-card)] border border-[var(--pm-border)] p-4 sm:p-5 space-y-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
@@ -165,7 +165,7 @@ export const FlashDealsSection: React.FC<FlashDealsSectionProps> = ({
             <div
               key={deal.id}
               onClick={() => navigate(`/hub/marketplace/product/${deal.productId}`)}
-              className="p-3 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] hover:border-[var(--pm-accent)] transition-all flex gap-3 cursor-pointer group"
+              className="p-3 rounded-2xl bg-[var(--pm-surface)] border border-[var(--pm-border)] hover:border-[var(--pm-accent-border)] hover:bg-[var(--pm-card-hover)] transition-all flex gap-3 cursor-pointer group"
             >
               <img
                 src={safeMediaSrc(deal.imageUrl, DEFAULT_PRODUCT_IMAGE_URL)}
@@ -181,7 +181,7 @@ export const FlashDealsSection: React.FC<FlashDealsSectionProps> = ({
                 <div>
                   <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold">
                     <span className="text-[var(--pm-muted)] truncate">{deal.storeName}</span>
-                    <span className="text-amber-500 font-mono shrink-0">-{deal.discountPercent}%</span>
+                    <span className="text-amber-500 font-mono tabular-nums shrink-0">-{deal.discountPercent}%</span>
                   </div>
                   <h4 className="text-xs font-bold text-[var(--pm-text)] line-clamp-1 group-hover:text-[var(--pm-accent)] transition-colors">
                     {isBn && deal.titleBn ? deal.titleBn : deal.title}

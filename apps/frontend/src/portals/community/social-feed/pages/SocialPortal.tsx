@@ -288,7 +288,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
   }, [isLoading, filteredPosts.length, visibleCount]);
 
   return (
-    <div ref={feedTopRef} className="space-y-4 sm:space-y-6 pb-2 animate-fadeIn">
+    <div ref={feedTopRef} className="space-y-4 sm:space-y-5 pb-2 animate-fade-in">
       {/* Horizontal Stories Carousel with Primary Unified Composer Trigger Card */}
       <StoriesTray
         stories={resolvedStories}
@@ -300,7 +300,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
       />
 
       {/* Sleek Quick-Access Composer Bar */}
-      <div className="flex items-center gap-2.5 p-3 sm:p-4 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-[0_4px_16px_rgba(0,0,0,0.04)]">
+      <div className="flex items-center gap-2.5 p-3 sm:p-3.5 rounded-2xl border border-[var(--pm-border)] bg-[var(--pm-card)] shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:border-[var(--pm-accent-border)] transition-colors">
         <img
           src={safeMediaSrc(currentUser.avatar, DEFAULT_AVATAR_URL)}
           alt={currentUser.name}
@@ -310,7 +310,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
         <button
           type="button"
           onClick={() => handleOpenComposer('regular')}
-          className="flex-1 text-left px-4 py-2.5 rounded-full bg-[var(--pm-surface)] hover:bg-[var(--pm-surface)]/80 text-[var(--pm-muted)] text-xs sm:text-sm font-medium border border-[var(--pm-border)] transition-colors cursor-pointer truncate"
+          className="flex-1 text-left px-4 py-2.5 rounded-full bg-[var(--pm-surface)] hover:bg-[var(--pm-card-hover)] text-[var(--pm-muted)] hover:text-[var(--pm-text)] text-xs sm:text-sm font-medium border border-[var(--pm-border)] transition-colors cursor-pointer truncate"
         >
           {isBn
             ? `${currentUser.name.split(' ')[0]}, আপনার মনের কথা বা অফার শেয়ার করুন...`
@@ -321,7 +321,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
             type="button"
             onClick={() => handleOpenComposer('regular')}
             title={isBn ? 'ছবি' : 'Photo'}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+            className="p-2 sm:px-3 sm:py-2 rounded-xl text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
           >
             <Image className="w-4 h-4 text-emerald-500" />
             <span className="hidden sm:inline">{isBn ? 'ছবি' : 'Photo'}</span>
@@ -330,7 +330,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
             type="button"
             onClick={() => handleOpenComposer('demand')}
             title={isBn ? 'চাহিদা / ডিমান্ড' : 'Demand'}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+            className="p-2 sm:px-3 sm:py-2 rounded-xl text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
           >
             <ShoppingBag className="w-4 h-4 text-amber-500" />
             <span className="hidden sm:inline">{isBn ? 'ডিমান্ড' : 'Demand'}</span>
@@ -361,10 +361,10 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
               setVisibleCount(5);
             }}
             aria-pressed={feedFilter === tab.id}
-            className={`min-h-10 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all pm-touch cursor-pointer ${
+            className={`min-h-9 px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all pm-touch cursor-pointer ${
               feedFilter === tab.id
-                ? 'bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white shadow-md shadow-[#315CFF]/20'
-                : 'bg-[var(--pm-surface)] border border-[var(--pm-border)] text-[var(--pm-muted)] hover:text-[var(--pm-text)]'
+                ? 'bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] shadow-sm'
+                : 'bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-muted)] hover:text-[var(--pm-text)] hover:border-[var(--pm-border-strong)]'
             }`}
           >
             {isBn ? tab.labelBn : tab.labelEn}
@@ -385,7 +385,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs font-bold text-white shadow-sm hover:opacity-95 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--pm-accent)] px-5 text-xs font-bold text-[var(--pm-accent-fg)] shadow-sm hover:brightness-105 cursor-pointer"
               >
                 {isBn ? 'আবার চেষ্টা করুন' : 'Try again'}
               </button>
@@ -406,7 +406,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
               <button
                 type="button"
                 onClick={() => setFeedFilter('all')}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] px-5 text-xs font-bold text-white shadow-sm hover:opacity-95 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--pm-accent)] px-5 text-xs font-bold text-[var(--pm-accent-fg)] shadow-sm hover:brightness-105 cursor-pointer"
               >
                 {isBn ? 'সব পোস্ট দেখুন' : 'Show all posts'}
               </button>
@@ -467,7 +467,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
                 className="absolute inset-0 w-full h-full object-cover"
               />
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-[#315CFF] to-[#7557F5]" />
+              <div className="absolute inset-0 bg-gradient-to-br from-[var(--pm-accent)] to-emerald-900" />
             )}
 
             {/* Top Progress Indicators + Header Bar */}
@@ -566,7 +566,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
                 aria-hidden="true"
                 className="pointer-events-none relative z-20 flex justify-center motion-reduce:hidden"
               >
-                <span className="text-4xl animate-bounce drop-shadow-lg">{reactionBurst.emoji}</span>
+                <span className="text-4xl animate-scale-in drop-shadow-lg">{reactionBurst.emoji}</span>
               </div>
             )}
 
@@ -616,7 +616,7 @@ export const SocialPortal: React.FC<SocialPortalProps> = ({
                             onClick={() => handleTriggerStoryReaction(activeStory, option.id)}
                             className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-95 cursor-pointer ${
                               isSelected
-                                ? 'bg-[#315CFF] border-white/70 text-white shadow-lg shadow-[#315CFF]/30'
+                                ? 'bg-[var(--pm-accent)] border-white/70 text-[var(--pm-accent-fg)] shadow-lg'
                                 : 'bg-white/15 border-white/25 text-white hover:bg-white/25 backdrop-blur-md'
                             }`}
                           >

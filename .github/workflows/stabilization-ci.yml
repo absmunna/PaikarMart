@@ -2,26 +2,28 @@ name: Stabilization CI
 
 on:
   push:
-    branches: [main, fix/**, feature/**]
+    branches: [main]
   pull_request:
     branches: [main]
 
 jobs:
-  security-and-build:
+  stabilization-verification:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
-      - name: Install
+      - name: Install dependencies
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
-      - name: Security tests
-        run: npm run test:security
-      - name: P0 stabilization contract tests
-        run: node --experimental-strip-types --test apps/backend/tests/p0_stabilization.security.test.ts
-      - name: Frontend typecheck
+      - name: Security and P0 test suite
+        run: npx tsx --test apps/backend/tests/*.test.ts
+      - name: Frontend test suite
+        run: npm run test:frontend
+      - name: Backend typecheck
+        run: npx tsc --noEmit --project apps/backend/tsconfig.json
+      - name: Frontend lint & typecheck
         run: npm run lint
       - name: Frontend build
         run: npm run build:frontend

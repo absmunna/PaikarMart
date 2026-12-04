@@ -812,12 +812,14 @@ on conflict (id) do nothing;
 -- 11. SOCIAL POSTS FEED (social_posts)
 -- ------------------------------------------------------------------------------
 insert into public.social_posts (
-  id, author_id, content, media_url, tagged_product_id, likes_count, shares_count,
+  id, author_id, title, summary, content, media_url, tagged_product_id, likes_count, shares_count,
   is_sponsored, citizen_category, ai_safety_status
 ) values
   (
     'f0000000-0000-0000-0000-000000000001',
     'a0000000-0000-0000-0000-000000000003',
+    '🔥 New Arrival: SoundWave Pro ANC Earbuds',
+    '36hr battery ANC earbuds now in stock at Multiplan Center branch for under 1500 BDT.',
     '🔥 New Arrival Alert! SoundWave Pro ANC Earbuds are now in stock at Bengal Gadgets Multiplan Center branch. 36hr battery with active noise cancellation for under 1500 BDT. Grab yours now with official 1-year warranty!',
     'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?auto=format&fit=crop&w=1000&q=80',
     'e0000000-0000-0000-0000-000000000001',
@@ -830,6 +832,8 @@ insert into public.social_posts (
   (
     'f0000000-0000-0000-0000-000000000002',
     'a0000000-0000-0000-0000-000000000002',
+    '📦 Chawkbazar Bulk Dispatch: 50,000+ Poly Mailers',
+    'Bulk dispatch shipped across all 64 districts via PaikarForce with verified escrow.',
     '📦 Chawkbazar Bulk Dispatch: Over 50,000 poly mailers and thermal barcode label rolls shipped today across all 64 districts via PaikarForce and Steadfast Cargo. Order wholesale directly with verified escrow protection!',
     'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1000&q=80',
     'e0000000-0000-0000-0000-000000000005',
@@ -842,6 +846,8 @@ insert into public.social_posts (
   (
     'f0000000-0000-0000-0000-000000000003',
     'a0000000-0000-0000-0000-000000000001',
+    '🚀 Welcome to PaikarMart Bangladesh',
+    'One unified super app connecting verified local wholesalers, retailers, and consumers.',
     '🚀 Welcome to PaikarMart Bangladesh! One unified ecosystem connecting verified local wholesalers, factory manufacturers, neighborhood retailers, and smart shoppers under guaranteed escrow and zero-fraud logistics.',
     'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1000&q=80',
     null,
@@ -852,6 +858,7 @@ insert into public.social_posts (
     'safe'
   )
 on conflict (id) do nothing;
+
 
 -- ------------------------------------------------------------------------------
 -- 12. B2B RFQs & WHOLESALE SAMPLES (paikarmart_rfqs, wholesale_samples)
@@ -984,3 +991,44 @@ insert into public.notifications (
     'wallet'
   )
 on conflict (id) do nothing;
+
+-- ------------------------------------------------------------------------------
+-- 15. DEFAULT AI PROVIDERS (ai_providers)
+-- ------------------------------------------------------------------------------
+insert into public.ai_providers (id, name, provider_type, is_active)
+values
+  ('gemini', 'Google Gemini', 'byok', true),
+  ('openai', 'OpenAI ChatGPT', 'byok', true),
+  ('anthropic', 'Anthropic Claude', 'byok', true)
+on conflict (id) do nothing;
+
+-- ------------------------------------------------------------------------------
+-- 16. DEFAULT CONTENT LIFECYCLE POLICIES (content_lifecycle_policies)
+-- ------------------------------------------------------------------------------
+insert into public.content_lifecycle_policies (
+  id, content_type, category, default_status, default_duration_hours, allow_scheduling, allow_expiry, requires_business_membership, eligible_surfaces
+)
+values
+  ('policy_text_post', 'text_post', 'social', 'published', null, true, false, false, array['social_feed', 'profile_timeline']::text[]),
+  ('policy_photo_post', 'photo_post', 'social', 'published', null, true, false, false, array['social_feed', 'profile_timeline']::text[]),
+  ('policy_photo_album', 'photo_album', 'social', 'published', null, true, false, false, array['social_feed', 'profile_timeline']::text[]),
+  ('policy_temporary_photo', 'temporary_photo', 'social', 'active', 24, true, true, false, array['social_feed', 'profile_timeline']::text[]),
+  ('policy_video_post', 'video_post', 'social', 'published', null, true, false, false, array['social_feed', 'profile_timeline', 'explore_feed']::text[]),
+  ('policy_reels_short_video', 'reels_short_video', 'social', 'published', null, true, false, false, array['social_feed', 'profile_timeline', 'explore_feed']::text[]),
+  ('policy_poll', 'poll', 'social', 'active', 72, true, true, false, array['social_feed', 'profile_timeline']::text[]),
+  ('policy_product_listing', 'product_listing', 'commerce', 'active', null, true, false, false, array['social_feed', 'profile_timeline', 'marketplace']::text[]),
+  ('policy_special_offer', 'special_offer', 'commerce', 'active', 72, true, true, false, array['social_feed', 'profile_timeline', 'marketplace', 'offers_hub']::text[]),
+  ('policy_discount_campaign', 'discount_campaign', 'commerce', 'active', 168, true, true, false, array['social_feed', 'profile_timeline', 'marketplace', 'offers_hub']::text[]),
+  ('policy_wholesale_offer', 'wholesale_offer', 'commerce', 'active', 168, true, true, false, array['social_feed', 'profile_timeline', 'marketplace', 'offers_hub']::text[]),
+  ('policy_service_listing', 'service_listing', 'services', 'active', null, true, false, false, array['social_feed', 'profile_timeline', 'services_hub']::text[]),
+  ('policy_product_demand', 'product_demand', 'demand', 'open', 48, true, true, false, array['social_feed', 'profile_timeline', 'demand_board']::text[]),
+  ('policy_service_demand', 'service_demand', 'demand', 'open', 48, true, true, false, array['social_feed', 'profile_timeline', 'demand_board', 'services_hub']::text[]),
+  ('policy_looking_for', 'looking_for', 'demand', 'open', 72, true, true, false, array['social_feed', 'profile_timeline', 'demand_board']::text[]),
+  ('policy_wholesale_requirement', 'wholesale_requirement', 'demand', 'open', 168, true, true, false, array['social_feed', 'profile_timeline', 'demand_board']::text[]),
+  ('policy_blog_article', 'blog_article', 'media', 'published', null, true, false, false, array['social_feed', 'profile_timeline', 'creator_hub', 'explore_feed']::text[]),
+  ('policy_youtube_review', 'youtube_review', 'media', 'published', null, true, false, false, array['social_feed', 'profile_timeline', 'creator_hub', 'explore_feed']::text[]),
+  ('policy_youtube_video', 'youtube_video', 'media', 'published', null, true, false, false, array['social_feed', 'profile_timeline', 'creator_hub', 'explore_feed']::text[]),
+  ('policy_job_post', 'job_post', 'other', 'open', 336, true, true, false, array['social_feed', 'profile_timeline', 'demand_board']::text[]),
+  ('policy_event', 'event', 'other', 'upcoming', 168, true, true, false, array['social_feed', 'profile_timeline', 'explore_feed']::text[])
+on conflict (id) do nothing;
+

@@ -12,7 +12,10 @@ import {
   requireFirebaseAuth,
   requireRole
 } from '../../middleware/requireFirebaseAuth.js';
-import { evaluateDynamicContentOfferPromo } from '../content/contentRepository.js';
+import {
+  evaluateDynamicContentOfferPromo,
+  evaluateDynamicContentOfferPromoAsync,
+} from '../content/contentRepository.js';
 
 export const retailRouter = Router();
 
@@ -34,6 +37,8 @@ export interface VoucherDefinition {
 export interface VoucherEvaluationResult {
   valid: boolean;
   code: string;
+  offerId?: string;
+  contentId?: string;
   discountBdt: number;
   freeShipping: boolean;
   message: string;
@@ -197,6 +202,138 @@ const serverQuestions: ProductQuestionRecord[] = [
 
 const serverPrescriptions: PrescriptionRecord[] = [];
 
+export async function evaluateVoucherAsync(params: {
+  rawCode: string | undefined;
+  subtotalBdt: number;
+  categories?: string[];
+  itemProductIds?: string[];
+  storeId?: string | null;
+  buyerUid?: string | null;
+  nowMs?: number;
+}): Promise<VoucherEvaluationResult> {
+  const raw = String(params.rawCode || '').trim();
+  if (!raw) {
+    return {
+      valid: false,
+      code: '',
+      discountBdt: 0,
+      freeShipping: false,
+      message: 'Please enter a voucher code.',
+    };
+  }
+
+  // Prevent multiple or stacked promo codes
+  if (/[,\s+;/]/.test(raw)) {
+    return {
+      valid: false,
+      code: raw,
+      discountBdt: 0,
+      freeShipping: false,
+      message: 'Only a single promotional voucher may be applied per checkout.',
+    };
+  }
+
+  const code = raw.toUpperCase();
+  const voucher = ACTIVE_VOUCHERS.find((v) => v.code === code && v.isActive);
+
+  if (!voucher) {
+    const dynamicEval = await evaluateDynamicContentOfferPromoAsync({
+      rawCode: code,
+      subtotalBdt: params.subtotalBdt,
+      itemProductIds: params.itemProductIds,
+      storeId: params.storeId,
+      buyerUid: params.buyerUid,
+      nowMs: params.nowMs,
+    });
+
+    if (dynamicEval.matched) {
+      return {
+        valid: dynamicEval.valid,
+        code: dynamicEval.code,
+        offerId: dynamicEval.offerId,
+        contentId: dynamicEval.contentId,
+        discountBdt: dynamicEval.discountBdt,
+        freeShipping: dynamicEval.freeShipping,
+        message: dynamicEval.message,
+      };
+    }
+
+    return {
+      valid: false,
+      code,
+      discountBdt: 0,
+      freeShipping: false,
+      message: `Voucher "${code}" is invalid or expired.`,
+    };
+  }
+
+  const nowMs = params.nowMs ?? Date.now();
+  if (new Date(voucher.expiresAt).getTime() < nowMs) {
+    return {
+      valid: false,
+      code,
+      discountBdt: 0,
+      freeShipping: false,
+      message: `Voucher "${code}" has expired.`,
+    };
+  }
+
+  if (params.subtotalBdt < voucher.minSpendBdt) {
+    return {
+      valid: false,
+      code,
+      discountBdt: 0,
+      freeShipping: false,
+      message: `Minimum spend ৳${voucher.minSpendBdt.toLocaleString()} required for ${code}.`,
+    };
+  }
+
+  const categories = params.categories || [];
+  if (
+    voucher.eligibleCategory &&
+    categories.length > 0 &&
+    !categories.some((c) => c.toLowerCase().includes(voucher.eligibleCategory!.toLowerCase()))
+  ) {
+    return {
+      valid: false,
+      code,
+      discountBdt: 0,
+      freeShipping: false,
+      message: `${code} is valid only for ${voucher.eligibleCategory} / Pharmacy items.`,
+    };
+  }
+
+  if (voucher.discountType === 'free_shipping') {
+    return {
+      valid: true,
+      code: voucher.code,
+      discountBdt: 0,
+      freeShipping: true,
+      message: `Free delivery unlocked with ${voucher.code}!`,
+      voucher,
+    };
+  }
+
+  let discountBdt =
+    voucher.discountType === 'percent'
+      ? Math.round((params.subtotalBdt * voucher.discountValue) / 100)
+      : voucher.discountValue;
+
+  if (voucher.maxDiscountBdt && discountBdt > voucher.maxDiscountBdt) {
+    discountBdt = voucher.maxDiscountBdt;
+  }
+  discountBdt = Math.min(discountBdt, params.subtotalBdt);
+
+  return {
+    valid: true,
+    code: voucher.code,
+    discountBdt,
+    freeShipping: false,
+    message: `Applied ${voucher.code}: ৳${discountBdt.toLocaleString()} savings`,
+    voucher,
+  };
+}
+
 export function evaluateVoucher(
   rawCode: string | undefined,
   subtotalBdt: number,
@@ -220,6 +357,8 @@ export function evaluateVoucher(
       return {
         valid: dynamicEval.valid,
         code: dynamicEval.code,
+        offerId: dynamicEval.offerId,
+        contentId: dynamicEval.contentId,
         discountBdt: dynamicEval.discountBdt,
         freeShipping: dynamicEval.freeShipping,
         message: dynamicEval.message,
@@ -338,19 +477,31 @@ retailRouter.get('/deals', (_req: Request, res: Response) => {
 });
 
 // POST /api/retail/vouchers/validate - Server-authoritative promo validation
-retailRouter.post('/vouchers/validate', (req: Request, res: Response) => {
+retailRouter.post('/vouchers/validate', optionalFirebaseAuth, async (req: Request, res: Response) => {
   const subtotal = Number(req.body?.subtotal || 0);
   const code = req.body?.code as string | undefined;
   const categories = Array.isArray(req.body?.categories)
     ? req.body.categories.map((c: unknown) => String(c || ''))
     : [];
+  const itemProductIds = Array.isArray(req.body?.itemProductIds)
+    ? req.body.itemProductIds.map((id: unknown) => String(id || ''))
+    : undefined;
+  const storeId = typeof req.body?.storeId === 'string' ? req.body.storeId : null;
+  const buyerUid = res.locals.auth?.uid || null;
 
   if (!Number.isFinite(subtotal) || subtotal < 0) {
     res.status(400).json({ valid: false, message: 'Valid cart subtotal is required.' });
     return;
   }
 
-  const result = evaluateVoucher(code, subtotal, categories);
+  const result = await evaluateVoucherAsync({
+    rawCode: code,
+    subtotalBdt: subtotal,
+    categories,
+    itemProductIds,
+    storeId,
+    buyerUid,
+  });
   res.status(result.valid ? 200 : 400).json(result);
 });
 

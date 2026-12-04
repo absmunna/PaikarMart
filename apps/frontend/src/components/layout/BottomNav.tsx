@@ -56,15 +56,15 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
       aria-label={label}
-      className={`relative flex flex-col items-center justify-center flex-1 min-w-[44px] min-h-[46px] h-[50px] rounded-full px-1 transition-all duration-200 active:scale-90 cursor-pointer pm-touch ${
+      className={`relative flex flex-col items-center justify-center flex-1 min-w-[44px] min-h-[44px] h-[46px] rounded-full px-1 transition-all duration-150 active:scale-95 cursor-pointer pm-touch ${
         isActive
           ? 'bg-[var(--pm-accent-soft)] text-[var(--pm-accent)] font-semibold'
           : 'text-[var(--pm-muted)] hover:text-[var(--pm-text)] font-medium'
       }`}
     >
       <Icon
-        className={`w-5 h-5 mb-0.5 transition-transform duration-200 ${
-          isActive ? 'text-[var(--pm-accent)] scale-110' : 'text-[var(--pm-muted)]'
+        className={`w-[18px] h-[18px] mb-0.5 transition-transform duration-150 ${
+          isActive ? 'text-[var(--pm-accent)] scale-105' : 'text-[var(--pm-muted)]'
         }`}
       />
       <span
@@ -74,12 +74,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       >
         {label}
       </span>
-      {isActive && (
-        <span
-          aria-hidden="true"
-          className="mt-0.5 w-4 h-[2.5px] rounded-full bg-[var(--pm-accent)]"
-        />
-      )}
     </button>
   );
 
@@ -101,13 +95,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           justify-between
           w-full
           max-w-md
-          h-[64px]
+          h-[60px]
           px-1.5
-          rounded-[28px]
-          bg-[var(--pm-card)]/92
+          rounded-full
+          bg-[var(--pm-card)]/94
           backdrop-blur-2xl
           border border-[var(--pm-border)]
-          shadow-[0_10px_40px_rgba(0,0,0,0.18)]
+          shadow-[0_10px_32px_rgba(0,0,0,0.16)]
         "
       >
         {/* 1. Social Feed (Home) */}
@@ -129,7 +123,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         )}
 
         {/* 3. Center Elevated Explore Action */}
-        <div className="relative flex flex-col items-center justify-end flex-1 min-w-[58px] h-full pb-2 pointer-events-none">
+        <div className="relative flex flex-col items-center justify-end flex-1 min-w-[58px] h-full pb-1.5 pointer-events-none">
           <button
             type="button"
             onClick={onOpenHub}
@@ -138,31 +132,29 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             className={`
               pointer-events-auto
               absolute
-              -top-5
+              -top-4
               left-1/2
               -translate-x-1/2
-              w-[54px]
-              h-[54px]
+              w-[50px]
+              h-[50px]
               rounded-full
               flex
               items-center
               justify-center
-              text-white
-              bg-gradient-to-br
-              from-[#315CFF]
-              to-[#7557F5]
-              shadow-[0_8px_24px_rgba(80,90,255,0.45)]
+              text-[var(--pm-accent-fg)]
+              bg-[var(--pm-accent)]
+              shadow-[0_6px_20px_rgba(0,0,0,0.22)]
               ring-4
               ring-[var(--pm-card)]
               transition-all
-              duration-200
-              active:scale-90
+              duration-150
+              active:scale-95
               cursor-pointer
               pm-touch
-              ${isExploreActive ? 'scale-105 shadow-[0_10px_28px_rgba(117,87,245,0.6)]' : 'hover:brightness-110'}
+              ${isExploreActive ? 'scale-105' : 'hover:brightness-105'}
             `}
           >
-            <Compass className="w-6 h-6 text-white" />
+            <Compass className="w-5 h-5" />
           </button>
           <span
             className={`text-[10px] font-semibold tracking-tight whitespace-nowrap leading-none ${

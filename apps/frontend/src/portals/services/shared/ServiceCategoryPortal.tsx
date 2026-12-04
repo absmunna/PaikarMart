@@ -28,6 +28,7 @@ import {
   type ComputedHyperlocalMeta,
 } from '@/features/logistics';
 import { formatAdministrativeArea, getListingAdministrativeArea, matchesAdministrativeArea } from '@/utils/administrativeArea';
+import { safeTelHref } from '@/shared/utils';
 
 export interface ServicePortalBaseProps {
   items: CommerceItem[];
@@ -365,13 +366,15 @@ export const ServiceCategoryPortal: React.FC<ServiceCategoryPortalProps> = ({
                       </span>
 
                       <div className="flex items-center gap-1.5">
-                        <a
-                          href={`tel:${booking.customerPhone}`}
-                          className="p-2 rounded-xl bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-text)] hover:border-[var(--pm-accent)] transition-colors"
-                          title="Call Customer"
-                        >
-                          <PhoneCall className="w-4 h-4 text-emerald-600" />
-                        </a>
+                        {safeTelHref(booking.customerPhone) && (
+                          <a
+                            href={safeTelHref(booking.customerPhone)}
+                            className="p-2 rounded-xl bg-[var(--pm-card)] border border-[var(--pm-border)] text-[var(--pm-text)] hover:border-[var(--pm-accent)] transition-colors"
+                            title="Call Customer"
+                          >
+                            <PhoneCall className="w-4 h-4 text-emerald-600" />
+                          </a>
+                        )}
                         {booking.status === 'scheduled' && (
                           <button
                             type="button"

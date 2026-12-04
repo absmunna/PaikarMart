@@ -54,6 +54,12 @@ function sanitizeDocNumber(raw: unknown): string {
     .slice(0, 40);
 }
 
+const VALID_VERIFICATION_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function isValidVerificationId(id: string): boolean {
+  return VALID_VERIFICATION_ID_RE.test(id);
+}
+
 export const submitVerification = async (req: Request, res: Response) => {
   const uid = getAuthUid(res);
   if (!uid) {
@@ -70,6 +76,10 @@ export const submitVerification = async (req: Request, res: Response) => {
 
   if (!ALLOWED_DOC_TYPES.has(documentType)) {
     res.status(400).json({ error: 'Unsupported document type.' });
+    return;
+  }
+  if (existingVerificationId && !isValidVerificationId(existingVerificationId)) {
+    res.status(400).json({ error: 'Invalid verification ID format.' });
     return;
   }
   if (!documentNumber || documentNumber.length < 4) {
@@ -181,8 +191,8 @@ export const getVerificationStatus = async (req: Request, res: Response) => {
   }
 
   const id = String(req.params.id || '').trim();
-  if (!id) {
-    res.status(400).json({ error: 'Verification ID is required.' });
+  if (!id || !isValidVerificationId(id)) {
+    res.status(400).json({ error: 'Valid verification ID is required.' });
     return;
   }
 
@@ -246,6 +256,10 @@ export const uploadDocument = async (req: Request, res: Response) => {
   }
 
   const id = String(req.params.id || '').trim();
+  if (!id || !isValidVerificationId(id)) {
+    res.status(400).json({ error: 'Valid verification ID is required.' });
+    return;
+  }
   const docSide = String(req.body?.doc_type || req.body?.docType || 'front').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 30);
   const fileName = String(req.body?.fileName || 'document.jpg').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
   const mimeType = String(req.body?.mimeType || 'image/jpeg').trim();
@@ -400,8 +414,8 @@ export const listPendingVerifications = async (_req: Request, res: Response) => 
 
 export const reviewVerification = async (req: Request, res: Response) => {
   const id = String(req.params.id || '').trim();
-  if (!id) {
-    res.status(400).json({ error: 'Verification ID is required.' });
+  if (!id || !isValidVerificationId(id)) {
+    res.status(400).json({ error: 'Valid verification ID is required.' });
     return;
   }
 

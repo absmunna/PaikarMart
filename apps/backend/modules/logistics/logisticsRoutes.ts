@@ -11,6 +11,7 @@ import {
   canUpdateShipmentCheckpoint,
   canVerifyShipmentPodForProfile,
   findShipmentPersistent,
+  getFleetVehicleById,
   getNearbyFleetVehicles,
   listLogisticsDispatches,
   listReturnPickups,
@@ -18,6 +19,7 @@ import {
   loadShipmentPersistent,
   registerFleetVehicle,
   ShipmentStatus,
+  toPublicFleetVehicle,
   toPublicShipmentRecord,
   toggleFleetVehicleAvailability,
   verifyShipmentPod
@@ -32,12 +34,15 @@ import { evaluateStoreGeofence, rankHyperlocalProviders } from './distanceEngine
 import { LogisticsVehicleClass, VEHICLE_TARIFF_TABLE } from './tariffConfig.js';
 import { isPrivilegedRole, optionalFirebaseAuth, requireFirebaseAuth, requireRole } from '../../middleware/requireFirebaseAuth.js';
 import { podVerificationRateLimiter } from '../../middleware/rateLimit.js';
-import { backendEnv, isCourierWebhookConfigured } from '../../config/env.js';
+import { backendEnv, isCourierWebhookConfigured, isLiveDatabaseConfigured } from '../../config/env.js';
 import {
+  findStoredOrderByIdOrKey,
   getStoredShipmentAuthorization,
   resolveCourierProfileIdByAuthUid,
   upsertStoredShipmentWaybill
 } from '../../services/dbService.js';
+import { isStoreOwnedByUser } from '../vendors/vendorService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const logisticsRouter = Router();
 
@@ -132,7 +137,7 @@ logisticsRouter.get(
   '/shipments',
   requireFirebaseAuth,
   requireRole(['vendor', 'driver', 'logistics', 'moderator', 'admin', 'super_admin']),
-  async (_req: Request, res: Response) => {
+  asyncRoute(async (_req: Request, res: Response) => {
     const auth = res.locals.auth;
     const privileged = isPrivilegedRole(auth);
     const shipments = await listShipmentsPersistent();
@@ -145,11 +150,11 @@ logisticsRouter.get(
       success: true,
       shipments: visible.map(toPublicShipmentRecord)
     });
-  }
+  })
 );
 
 // GET /api/logistics/shipments/:orderId
-logisticsRouter.get('/shipments/:orderId', optionalFirebaseAuth, async (req: Request, res: Response) => {
+logisticsRouter.get('/shipments/:orderId', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const { orderId } = req.params;
   const existing = await findShipmentPersistent(orderId);
   if (!existing) {
@@ -161,13 +166,13 @@ logisticsRouter.get('/shipments/:orderId', optionalFirebaseAuth, async (req: Req
     success: true,
     shipment: toPublicShipmentRecord(existing)
   });
-});
+}));
 
 // GET /api/logistics/shipments/:orderId/outbound-payload
 logisticsRouter.get(
   '/shipments/:orderId/outbound-payload',
   requireFirebaseAuth,
-  async (req: Request, res: Response) => {
+  asyncRoute(async (req: Request, res: Response) => {
     const { orderId } = req.params;
     const auth = res.locals.auth;
     const access = await getStoredShipmentAuthorization(orderId);
@@ -210,11 +215,11 @@ logisticsRouter.get(
       partner: shipment.courierPartner,
       payload: buildOutboundCourierPayload(shipment)
     });
-  }
+  })
 );
 
 // POST /api/logistics/webhooks/:partner (Signed external courier status updates)
-logisticsRouter.post('/webhooks/:partner', async (req: Request, res: Response) => {
+logisticsRouter.post('/webhooks/:partner', asyncRoute(async (req: Request, res: Response) => {
   const partner = normalizeCourierPartner(req.params.partner);
   if (!partner) {
     res.status(400).json({ error: 'Unsupported courier partner.' });
@@ -288,14 +293,14 @@ logisticsRouter.post('/webhooks/:partner', async (req: Request, res: Response) =
     persisted,
     shipment: toPublicShipmentRecord(updated)
   });
-});
+}));
 
 // POST /api/logistics/shipments/:orderId/checkpoint
 logisticsRouter.post(
   '/shipments/:orderId/checkpoint',
   requireFirebaseAuth,
   requireRole(['vendor', 'driver', 'logistics', 'moderator', 'admin', 'super_admin']),
-  async (req: Request, res: Response) => {
+  asyncRoute(async (req: Request, res: Response) => {
     const { orderId } = req.params;
     const { status, message, location } = req.body as {
       status?: ShipmentStatus;
@@ -358,7 +363,7 @@ logisticsRouter.post(
       success: true,
       shipment: toPublicShipmentRecord(updated)
     });
-  }
+  })
 );
 
 // POST /api/logistics/shipments/:orderId/verify-pod
@@ -366,7 +371,7 @@ logisticsRouter.post(
   '/shipments/:orderId/verify-pod',
   requireFirebaseAuth,
   podVerificationRateLimiter,
-  async (req: Request, res: Response) => {
+  asyncRoute(async (req: Request, res: Response) => {
     const { orderId } = req.params;
     const { otp, recipientName, photoDataUrl, signatureDataUrl } = req.body;
 
@@ -435,10 +440,10 @@ logisticsRouter.post(
       shipment: toPublicShipmentRecord(result.shipment),
       escrowReleased: result.escrowReleased
     });
-  });
+  }));
 
 // POST /api/logistics/shipments/:orderId/assign-courier
-logisticsRouter.post('/shipments/:orderId/assign-courier', requireFirebaseAuth, requireRole(['vendor', 'driver', 'logistics', 'moderator', 'admin', 'super_admin']), async (req: Request, res: Response) => {
+logisticsRouter.post('/shipments/:orderId/assign-courier', requireFirebaseAuth, requireRole(['vendor', 'driver', 'logistics', 'moderator', 'admin', 'super_admin']), asyncRoute(async (req: Request, res: Response) => {
   const { orderId } = req.params;
   const { courierPartner, assignedCourierUid } = req.body as {
     courierPartner?: CourierPartner;
@@ -451,21 +456,33 @@ logisticsRouter.post('/shipments/:orderId/assign-courier', requireFirebaseAuth, 
     return;
   }
 
+  const auth = res.locals.auth;
+  const roles = [auth?.role, ...(auth?.roles || [])];
+  const isLogisticsOrAdmin = roles.some(
+    (role: string | undefined) => role === 'admin' || role === 'super_admin' || role === 'logistics'
+  );
+
+  if (assignedCourierUid !== undefined && !isLogisticsOrAdmin) {
+    res.status(403).json({ error: 'Only logistics staff can assign a courier account.' });
+    return;
+  }
+
+  if (!isLogisticsOrAdmin) {
+    const order = await findStoredOrderByIdOrKey(orderId);
+    const isOwningVendor = Boolean(
+      order?.storeId && (await isStoreOwnedByUser(order.storeId, auth.uid))
+    );
+    if (!isOwningVendor) {
+      res.status(403).json({ error: 'Only logistics staff or the owning store can assign a courier.' });
+      return;
+    }
+  }
+
   let assignedCourierProfileId: string | undefined;
   if (assignedCourierUid !== undefined) {
     const courierUid = typeof assignedCourierUid === 'string' ? assignedCourierUid.trim() : '';
     if (!courierUid || courierUid.length > 128) {
       res.status(400).json({ error: 'A valid courier account ID is required.' });
-      return;
-    }
-
-    const auth = res.locals.auth;
-    const roles = [auth?.role, ...(auth?.roles || [])];
-    const canAssignCourier = roles.some(
-      (role: string | undefined) => role === 'admin' || role === 'super_admin' || role === 'logistics'
-    );
-    if (!canAssignCourier) {
-      res.status(403).json({ error: 'Only logistics staff can assign a courier account.' });
       return;
     }
 
@@ -489,6 +506,16 @@ logisticsRouter.post('/shipments/:orderId/assign-courier', requireFirebaseAuth, 
       return;
     }
     assignedCourierProfileId = courierLookup.profileId;
+  } else if (isLiveDatabaseConfigured()) {
+    const access = await getStoredShipmentAuthorization(orderId);
+    if (access.status === 'unavailable') {
+      res.status(503).json({ error: 'Shipment authorization is temporarily unavailable.' });
+      return;
+    }
+    if (access.status === 'not-found') {
+      res.status(404).json({ error: 'Shipment not found.' });
+      return;
+    }
   }
 
   const shipment = assignCourierToShipment(orderId, courierPartner, assignedCourierProfileId);
@@ -504,10 +531,10 @@ logisticsRouter.post('/shipments/:orderId/assign-courier', requireFirebaseAuth, 
     success: true,
     shipment: toPublicShipmentRecord(shipment)
   });
-});
+}));
 
 // GET /api/logistics/returns & POST /api/logistics/returns
-logisticsRouter.get('/returns', requireFirebaseAuth, async (_req: Request, res: Response) => {
+logisticsRouter.get('/returns', requireFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   const returns = await listReturnPickups(
     res.locals.auth.uid,
     isPrivilegedRole(res.locals.auth)
@@ -516,18 +543,49 @@ logisticsRouter.get('/returns', requireFirebaseAuth, async (_req: Request, res: 
     success: true,
     returns
   });
-});
+}));
 
-logisticsRouter.post('/returns', requireFirebaseAuth, async (req: Request, res: Response) => {
+logisticsRouter.post('/returns', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const { orderId, reason, pickupAddress, courierPartner } = req.body;
   if (!orderId || !reason || !pickupAddress) {
     res.status(400).json({ error: 'orderId, reason, and pickupAddress are required' });
     return;
   }
 
+  const auth = res.locals.auth;
+  const targetOrderId = String(orderId).trim();
+  const privileged = isPrivilegedRole(auth);
+  const storedOrder = await findStoredOrderByIdOrKey(targetOrderId);
+  if (storedOrder) {
+    if (!privileged && storedOrder.customerId !== auth.uid) {
+      res.status(403).json({ error: 'Not authorized to request a return for this order.' });
+      return;
+    }
+  } else if (isLiveDatabaseConfigured()) {
+    const access = await getStoredShipmentAuthorization(targetOrderId);
+    if (access.status === 'unavailable') {
+      res.status(503).json({ error: 'Return authorization is temporarily unavailable.' });
+      return;
+    }
+    if (access.status === 'not-found') {
+      res.status(404).json({ error: 'Order not found for return pickup.' });
+      return;
+    }
+    if (!privileged && (!auth?.profileId || auth.profileId !== access.orderOwnerProfileId)) {
+      res.status(403).json({ error: 'Not authorized to request a return for this order.' });
+      return;
+    }
+  } else if (!privileged) {
+    const existingShipment = await findShipmentPersistent(targetOrderId);
+    if (!existingShipment) {
+      res.status(404).json({ error: 'Order not found for return pickup.' });
+      return;
+    }
+  }
+
   const returnRecord = await createReturnPickup({
-    orderId: String(orderId),
-    userId: res.locals.auth.uid,
+    orderId: targetOrderId,
+    userId: auth.uid,
     reason: String(reason),
     pickupAddress: String(pickupAddress),
     courierPartner
@@ -537,13 +595,13 @@ logisticsRouter.post('/returns', requireFirebaseAuth, async (req: Request, res: 
     success: true,
     returnRecord
   });
-});
+}));
 
 // GET /api/logistics/vehicles/nearby
 logisticsRouter.get('/vehicles/nearby', (req: Request, res: Response) => {
   const type = typeof req.query.type === 'string' ? req.query.type : undefined;
   const includeOffline = req.query.includeOffline === 'true';
-  const vehicles = getNearbyFleetVehicles(type, includeOffline);
+  const vehicles = getNearbyFleetVehicles(type, includeOffline).map(toPublicFleetVehicle);
 
   res.json({
     success: true,
@@ -556,7 +614,7 @@ logisticsRouter.get('/vehicles/nearby', (req: Request, res: Response) => {
 logisticsRouter.get('/fleet', (_req: Request, res: Response) => {
   res.json({
     success: true,
-    vehicles: getNearbyFleetVehicles(undefined, true)
+    vehicles: getNearbyFleetVehicles(undefined, true).map(toPublicFleetVehicle)
   });
 });
 
@@ -568,6 +626,7 @@ logisticsRouter.post('/fleet', requireFirebaseAuth, requireRole(['vendor', 'driv
   }
 
   const vehicle = registerFleetVehicle({
+    ownerUid: res.locals.auth.uid,
     type: type && type in VEHICLE_TARIFF_TABLE ? type : 'bike',
     model: String(model),
     licensePlate: String(licensePlate),
@@ -585,6 +644,20 @@ logisticsRouter.post('/fleet', requireFirebaseAuth, requireRole(['vendor', 'driv
 
 logisticsRouter.patch('/fleet/:vehicleId/availability', requireFirebaseAuth, requireRole(['vendor', 'driver', 'logistics', 'moderator', 'admin', 'super_admin']), (req: Request, res: Response) => {
   const { vehicleId } = req.params;
+  const auth = res.locals.auth;
+  const existing = getFleetVehicleById(vehicleId);
+  if (!existing) {
+    res.status(404).json({ error: 'Fleet vehicle not found' });
+    return;
+  }
+
+  const roles = [auth?.role, ...(auth?.roles || [])];
+  const canManageAllFleet = isPrivilegedRole(auth) || roles.includes('logistics');
+  if (!canManageAllFleet && existing.ownerUid !== auth.uid) {
+    res.status(403).json({ error: 'Not authorized to update availability for this fleet vehicle.' });
+    return;
+  }
+
   const { isOnline, currentArea } = req.body;
   const updated = toggleFleetVehicleAvailability(vehicleId, isOnline, currentArea);
 
@@ -595,7 +668,7 @@ logisticsRouter.patch('/fleet/:vehicleId/availability', requireFirebaseAuth, req
 
   res.json({
     success: true,
-    vehicle: updated
+    vehicle: toPublicFleetVehicle(updated)
   });
 });
 

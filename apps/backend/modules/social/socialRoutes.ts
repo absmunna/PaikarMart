@@ -13,8 +13,11 @@ import {
   toSocialFeedPostProjection,
 } from '../content/contentRepository.js';
 import { isContentVisibleToViewer } from '../content-permissions/permissionService.js';
+import { logger } from '../../services/logger.js';
+import { asyncRoute, isMissingSchemaTableError } from '../../utils/asyncRoute.js';
 
 export const socialRouter = Router();
+let loggedMissingContentsTable = false;
 
 const serverPosts: any[] = [
   {
@@ -31,10 +34,24 @@ const serverPosts: any[] = [
   },
 ];
 
-socialRouter.get('/', optionalFirebaseAuth, async (_req: Request, res: Response) => {
+socialRouter.get('/', optionalFirebaseAuth, asyncRoute(async (_req: Request, res: Response) => {
   const [legacyPosts, canonicalAll] = await Promise.all([
     getStoredFeedPosts(serverPosts),
-    listAllCanonicalContentsFromStore(),
+    listAllCanonicalContentsFromStore().catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isMissingSchemaTableError(err) || /Database connection required in production|migration pending/i.test(msg)) {
+        if (!loggedMissingContentsTable) {
+          loggedMissingContentsTable = true;
+          logger.info('social.contents_unavailable_fallback_to_legacy', {
+            module: 'social',
+            reason: 'universal_content_migration_pending',
+            migration: '20261202_universal_content_publishing.sql',
+          });
+        }
+        return [];
+      }
+      throw err;
+    }),
   ]);
 
   const nowMs = Date.now();
@@ -72,7 +89,7 @@ socialRouter.get('/', optionalFirebaseAuth, async (_req: Request, res: Response)
   }
 
   res.json({ posts: mergedPosts });
-});
+}));
 
 const handleCreatePost = async (req: Request, res: Response) => {
   const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) || undefined : undefined;
@@ -178,10 +195,10 @@ const handleCreatePost = async (req: Request, res: Response) => {
   });
 };
 
-socialRouter.post('/post', requireFirebaseAuth, handleCreatePost);
-socialRouter.post('/posts', requireFirebaseAuth, handleCreatePost);
+socialRouter.post('/post', requireFirebaseAuth, asyncRoute(handleCreatePost));
+socialRouter.post('/posts', requireFirebaseAuth, asyncRoute(handleCreatePost));
 
-socialRouter.post('/:id/react', requireFirebaseAuth, async (req: Request, res: Response) => {
+socialRouter.post('/:id/react', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const postId = String(req.params.id || '').trim();
   const rawDelta = Number(req.body?.delta ?? 1);
   const likesDelta = Number.isFinite(rawDelta) ? Math.max(-1, Math.min(1, Math.trunc(rawDelta))) : 1;
@@ -200,9 +217,9 @@ socialRouter.post('/:id/react', requireFirebaseAuth, async (req: Request, res: R
     persisted: Boolean(dbResult),
     likesCount: dbResult?.likesCount ?? memoryPost?.reactionsCount?.like ?? 0,
   });
-});
+}));
 
-socialRouter.post('/:id/share', optionalFirebaseAuth, async (req: Request, res: Response) => {
+socialRouter.post('/:id/share', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const postId = String(req.params.id || '').trim();
   const dbResult = await updateStoredPostEngagement(postId, { sharesDelta: 1 });
   const memoryPost = serverPosts.find((p) => p.id === postId);
@@ -215,5 +232,5 @@ socialRouter.post('/:id/share', optionalFirebaseAuth, async (req: Request, res: 
     persisted: Boolean(dbResult),
     sharesCount: dbResult?.sharesCount ?? memoryPost?.sharesCount ?? 0,
   });
-});
+}));
 

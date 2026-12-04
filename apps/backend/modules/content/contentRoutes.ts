@@ -14,10 +14,10 @@ import { isSafeMediaUrl } from '../../services/storageService.js';
 import {
   appendActivityLog,
   findCanonicalContentById,
-  getAnalyticsSummaryForContent,
+  getAnalyticsSummaryForContentAsync,
   insertCanonicalContent,
+  listActivityLogsForContent,
   listAllCanonicalContentsFromStore,
-  listMemoryActivityLogsForContent,
   recordContentAnalyticsEvent,
   toSocialFeedPostProjection,
   updateCanonicalContentRecord,
@@ -35,6 +35,7 @@ import {
   verifyBusinessContextAccess,
 } from '../content-permissions/permissionService.js';
 import { fetchYouTubeOEmbedPreview } from '../youtube/youtubeService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const contentRouter = Router();
 
@@ -80,7 +81,7 @@ function normalizeSurfaces(raw: unknown): DistributionSurface[] | undefined {
 }
 
 // GET /api/content/feed
-contentRouter.get('/feed', optionalFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.get('/feed', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const nowMs = Date.now();
   const contentTypeFilter = String(req.query?.contentType || '').trim().toLowerCase();
   const categoryFilter = String(req.query?.category || '').trim().toLowerCase();
@@ -110,10 +111,10 @@ contentRouter.get('/feed', optionalFirebaseAuth, async (req: Request, res: Respo
     success: true,
     items: visible.map(toSocialFeedPostProjection),
   });
-});
+}));
 
 // GET /api/content/surface/:surface
-contentRouter.get('/surface/:surface', optionalFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.get('/surface/:surface', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const nowMs = Date.now();
   const surface = String(req.params.surface || '').trim().toLowerCase() as DistributionSurface;
   const all = await listAllCanonicalContentsFromStore();
@@ -135,10 +136,10 @@ contentRouter.get('/surface/:surface', optionalFirebaseAuth, async (req: Request
     surface,
     items: visible.map(toSocialFeedPostProjection),
   });
-});
+}));
 
 // GET /api/content/mine
-contentRouter.get('/mine', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.get('/mine', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const statusFilter = String(req.query?.status || '').trim().toLowerCase();
   const all = await listAllCanonicalContentsFromStore();
@@ -153,10 +154,10 @@ contentRouter.get('/mine', requireFirebaseAuth, async (req: Request, res: Respon
     success: true,
     items: mine.map(toSocialFeedPostProjection),
   });
-});
+}));
 
 // GET /api/content/user/:userId
-contentRouter.get('/user/:userId', optionalFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.get('/user/:userId', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const targetUserId = String(req.params.userId || '').trim();
   const nowMs = Date.now();
   const all = await listAllCanonicalContentsFromStore();
@@ -170,10 +171,10 @@ contentRouter.get('/user/:userId', optionalFirebaseAuth, async (req: Request, re
     success: true,
     items: items.map(toSocialFeedPostProjection),
   });
-});
+}));
 
 // GET /api/content/:id
-contentRouter.get('/:id', optionalFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.get('/:id', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const id = String(req.params.id || '').trim();
   const item = await findCanonicalContentById(id);
 
@@ -191,10 +192,10 @@ contentRouter.get('/:id', optionalFirebaseAuth, async (req: Request, res: Respon
     success: true,
     content: toSocialFeedPostProjection(item),
     activityLogs: isContentOwnerOrModerator(item.authorUid, res.locals.auth)
-      ? listMemoryActivityLogsForContent(item.id)
+      ? await listActivityLogsForContent(item.id)
       : undefined,
   });
-});
+}));
 
 async function handleCreateContent(
   req: Request,
@@ -411,17 +412,17 @@ async function handleCreateContent(
 }
 
 // POST /api/content
-contentRouter.post('/', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.post('/', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   await handleCreateContent(req, res);
-});
+}));
 
 // POST /api/content/draft
-contentRouter.post('/draft', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.post('/draft', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   await handleCreateContent(req, res, 'draft');
-});
+}));
 
 // PATCH /api/content/:id
-contentRouter.patch('/:id', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.patch('/:id', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const existing = await findCanonicalContentById(String(req.params.id || '').trim());
   if (!existing || existing.lifecycleStatus === 'deleted') {
@@ -480,10 +481,10 @@ contentRouter.patch('/:id', requireFirebaseAuth, async (req: Request, res: Respo
     success: true,
     content: toSocialFeedPostProjection(updated),
   });
-});
+}));
 
 // POST /api/content/:id/publish
-contentRouter.post('/:id/publish', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.post('/:id/publish', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const existing = await findCanonicalContentById(String(req.params.id || '').trim());
   if (!existing || existing.lifecycleStatus === 'deleted') {
@@ -524,10 +525,10 @@ contentRouter.post('/:id/publish', requireFirebaseAuth, async (req: Request, res
     success: true,
     content: toSocialFeedPostProjection(result.content),
   });
-});
+}));
 
 // POST /api/content/:id/schedule
-contentRouter.post('/:id/schedule', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.post('/:id/schedule', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const existing = await findCanonicalContentById(String(req.params.id || '').trim());
   if (!existing || existing.lifecycleStatus === 'deleted') {
@@ -556,10 +557,10 @@ contentRouter.post('/:id/schedule', requireFirebaseAuth, async (req: Request, re
     success: true,
     content: toSocialFeedPostProjection(result.content),
   });
-});
+}));
 
 // POST /api/content/:id/lifecycle
-contentRouter.post('/:id/lifecycle', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.post('/:id/lifecycle', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const existing = await findCanonicalContentById(String(req.params.id || '').trim());
   if (!existing || existing.lifecycleStatus === 'deleted') {
@@ -594,10 +595,10 @@ contentRouter.post('/:id/lifecycle', requireFirebaseAuth, async (req: Request, r
     success: true,
     content: toSocialFeedPostProjection(result.content),
   });
-});
+}));
 
 // POST /api/content/:id/archive
-contentRouter.post('/:id/archive', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.post('/:id/archive', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const existing = await findCanonicalContentById(String(req.params.id || '').trim());
   if (!existing || existing.lifecycleStatus === 'deleted') {
@@ -625,10 +626,10 @@ contentRouter.post('/:id/archive', requireFirebaseAuth, async (req: Request, res
     success: true,
     content: toSocialFeedPostProjection(result.content),
   });
-});
+}));
 
 // DELETE /api/content/:id (soft delete)
-contentRouter.delete('/:id', requireFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.delete('/:id', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const existing = await findCanonicalContentById(String(req.params.id || '').trim());
   if (!existing || existing.lifecycleStatus === 'deleted') {
@@ -652,10 +653,10 @@ contentRouter.delete('/:id', requireFirebaseAuth, async (req: Request, res: Resp
     deletedId: existing.id,
     content: result.content ? toSocialFeedPostProjection(result.content) : undefined,
   });
-});
+}));
 
 // POST /api/content/:id/analytics
-contentRouter.post('/:id/analytics', optionalFirebaseAuth, async (req: Request, res: Response) => {
+contentRouter.post('/:id/analytics', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const contentId = String(req.params.id || '').trim();
   const validEvents = new Set([
     'paikarmart_view',
@@ -682,12 +683,12 @@ contentRouter.post('/:id/analytics', optionalFirebaseAuth, async (req: Request, 
   res.status(201).json({
     success: true,
     event: recorded,
-    summary: getAnalyticsSummaryForContent(contentId),
+    summary: await getAnalyticsSummaryForContentAsync(contentId),
   });
-});
+}));
 
 // GET /api/content/:id/analytics
-contentRouter.get('/:id/analytics', optionalFirebaseAuth, (req: Request, res: Response) => {
-  const summary = getAnalyticsSummaryForContent(String(req.params.id || '').trim());
+contentRouter.get('/:id/analytics', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
+  const summary = await getAnalyticsSummaryForContentAsync(String(req.params.id || '').trim());
   res.json({ success: true, summary });
-});
+}));

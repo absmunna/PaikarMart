@@ -24,6 +24,7 @@ import {
   type PendingCitizenVerificationItem,
 } from '@/features/identity/services/identityApiClient';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { safeExternalHref } from '@/shared/utils';
 
 interface SuperAdminControlModalProps {
   isOpen: boolean;
@@ -346,11 +347,12 @@ export const SuperAdminControlModal: React.FC<SuperAdminControlModalProps> = ({
 
                           {Array.isArray(app.documents) && app.documents.length > 0 && (
                             <div className="flex flex-wrap gap-1.5">
-                              {app.documents.map((doc) =>
-                                doc.fileUrl && doc.fileUrl.startsWith('https://') ? (
+                              {app.documents.map((doc) => {
+                                const safeDocUrl = safeExternalHref(doc.fileUrl);
+                                return safeDocUrl ? (
                                   <a
                                     key={doc.id}
-                                    href={doc.fileUrl}
+                                    href={safeDocUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="px-2 py-0.5 rounded-md bg-[var(--pm-card)] border border-[var(--pm-accent-border)] text-[10px] font-bold text-[var(--pm-accent)] hover:underline"
@@ -364,8 +366,8 @@ export const SuperAdminControlModal: React.FC<SuperAdminControlModalProps> = ({
                                   >
                                     {doc.type}: {doc.fileName}
                                   </span>
-                                )
-                              )}
+                                );
+                              })}
                             </div>
                           )}
 

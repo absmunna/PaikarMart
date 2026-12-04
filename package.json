@@ -16,8 +16,9 @@
     "clean": "rm -rf dist build apps/frontend/dist apps/backend/server.js server.js",
     "lint": "tsc --noEmit --project apps/frontend/tsconfig.json",
     "test:security": "tsx --test apps/backend/tests/*.security.test.ts",
+    "test:backend": "tsx --test apps/backend/tests/*.test.ts",
     "test:frontend": "tsx --test apps/frontend/tests/*.test.ts apps/frontend/src/portals/utilities/user-profile/components/*.test.ts",
-    "test": "tsx --test apps/backend/tests/*.security.test.ts apps/frontend/tests/*.test.ts apps/frontend/src/portals/utilities/user-profile/components/*.test.ts"
+    "test": "tsx --test apps/backend/tests/*.test.ts apps/frontend/tests/*.test.ts apps/frontend/src/portals/utilities/user-profile/components/*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^3.1.0",
@@ -42,7 +43,7 @@
     "react-router-dom": "^7.18.5",
     "recharts": "^3.10.1",
     "vite": "^8.3.0",
-    "ws": "^8.18.3",
+    "ws": "^8.23.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

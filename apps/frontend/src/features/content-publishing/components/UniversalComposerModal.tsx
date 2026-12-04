@@ -588,7 +588,7 @@ export const UniversalComposerModal: React.FC<UniversalComposerModalProps> = ({
                       key={idx}
                       className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square"
                     >
-                      <img src={url} alt={`Attachment ${idx + 1}`} className="w-full h-full object-cover" />
+                      <img src={safeMediaSrc(url)} alt={`Attachment ${idx + 1}`} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => handleRemoveMedia(idx)}

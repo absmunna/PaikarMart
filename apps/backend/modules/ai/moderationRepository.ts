@@ -34,6 +34,10 @@ export function clearMemoryFlaggedPostsForTest(): void {
   memoryFlaggedPosts.length = 0;
 }
 
+function isProductionRuntime(): boolean {
+  return process.env.NODE_ENV === 'production' || process.env.CONTENT_REQUIRE_DB === 'true';
+}
+
 export async function enqueueFlaggedPost(
   record: FlaggedPostRecord
 ): Promise<FlaggedPostRecord> {
@@ -62,6 +66,8 @@ export async function enqueueFlaggedPost(
     if (data) {
       return mapDbFlaggedPost(data);
     }
+  } else if (isProductionRuntime()) {
+    throw new Error('MODERATION_DB_REQUIRED');
   }
 
   memoryFlaggedPosts.unshift(record);
@@ -89,6 +95,8 @@ export async function listFlaggedPosts(limit = 100): Promise<FlaggedPostRecord[]
     }
 
     return Array.isArray(data) ? data.map((row) => mapDbFlaggedPost(row)) : [];
+  } else if (isProductionRuntime()) {
+    throw new Error('MODERATION_DB_REQUIRED');
   }
 
   return memoryFlaggedPosts.slice(0, limit);
@@ -124,6 +132,8 @@ export async function reviewFlaggedPostRecord(params: {
     }
 
     return data ? mapDbFlaggedPost(data) : null;
+  } else if (isProductionRuntime()) {
+    throw new Error('MODERATION_DB_REQUIRED');
   }
 
   const target = memoryFlaggedPosts.find((item) => item.id === params.id);

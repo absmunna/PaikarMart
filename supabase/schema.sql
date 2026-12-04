@@ -4,13 +4,19 @@
 -- Architecture:
 --   One Account -> Multiple Roles -> Multi-Business -> Multi-Portal
 --   Auth Truth: Firebase Spark (auth_uid) | Backend Proxy: Render (service_role)
---   Active Tables: 29 Core Tables + 1 Public View + 4 Atomic RPCs + 2 Storage Buckets
+--   Active Tables: 46 Core Tables + 1 Public View + 4 Atomic RPCs + 2 Storage Buckets
 --
--- Organization (4 Clean Sections):
+-- Organization (10 Clean Sections):
 --   Section 1: Accounts, Privacy (PII), Addresses & Citizen KYC (5 tables + 1 view)
 --   Section 2: Stores, Team Access (Multi-Role) & Product Catalog (8 tables)
 --   Section 3: Orders, Payments, Wallet, Escrow & Delivery Logistics (6 tables + 4 RPCs)
 --   Section 4: B2B, Social, Pharmacy, Messaging, Analytics & Files (10 tables + 2 buckets)
+--   Section 5: AI Connect & Intelligence Hub (8 tables)
+--   Section 6: Universal Content Publishing & Lifecycle (9 tables)
+--   Section 7: Zero-PII Public View, Helper Functions & Atomic Financial RPCs
+--   Section 8: Row Level Security (RLS) — Zero-Trust Hardened Policies
+--   Section 9: Performance Indexes
+--   Section 10: Supabase Storage Buckets
 -- ==============================================================================
 
 -- 0. Required Extensions
@@ -295,6 +301,7 @@ create table if not exists public.orders (
   tax numeric(10,2) default 0.00 check (tax >= 0.00),
   discount numeric(10,2) not null default 0.00,
   promo_code text,
+  promo_offer_id uuid,
   total numeric(10,2) not null check (total >= 0.00),
   status text not null default 'confirmed'
     check (status in ('confirmed', 'preparing', 'in_transit', 'delivered', 'cancelled')),
@@ -433,6 +440,8 @@ create table if not exists public.wholesale_samples (
 create table if not exists public.social_posts (
   id uuid primary key default uuid_generate_v4(),
   author_id uuid references public.profiles(id) on delete cascade not null,
+  title text,
+  summary text,
   content text not null,
   media_url text,
   file_asset_id uuid references public.file_assets(id) on delete set null,
@@ -560,7 +569,343 @@ create table if not exists public.file_assets (
 
 
 -- ==============================================================================
--- SECTION 5: ZERO-PII PUBLIC VIEW, HELPER FUNCTIONS & ATOMIC FINANCIAL RPCs
+-- SECTION 5: AI CONNECT & INTELLIGENCE HUB (BYOK, BUDGETS, AUDIT & PERMISSIONS)
+-- ==============================================================================
+
+-- 5.1 AI Providers Registry
+create table if not exists public.ai_providers (
+  id text primary key,
+  name text not null,
+  provider_type text not null check (provider_type in ('byok', 'oauth', 'subscription', 'platform')),
+  is_active boolean not null default true,
+  icon_url text,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 5.2 Provider Models & Capabilities Matrix
+create table if not exists public.ai_provider_capabilities (
+  id text primary key,
+  provider_id text not null references public.ai_providers(id) on delete cascade,
+  model_id text not null,
+  capability_name text not null,
+  max_tokens integer,
+  is_supported boolean not null default true,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 5.3 User & Business Provider Connections (BYOK Bindings)
+create table if not exists public.ai_provider_connections (
+  id text primary key,
+  owner_type text not null check (owner_type in ('user', 'business', 'platform')),
+  owner_id text not null,
+  provider_id text not null references public.ai_providers(id) on delete cascade,
+  connection_name text not null,
+  scope text not null default 'personal' check (scope in ('personal', 'business')),
+  is_enabled boolean not null default true,
+  last_tested_at timestamp with time zone,
+  test_status text check (test_status in ('success', 'failed', 'pending')),
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 5.4 Encrypted Secrets Vault (Accessible only via backend service_role)
+create table if not exists public.ai_connection_secrets (
+  connection_id text primary key references public.ai_provider_connections(id) on delete cascade,
+  encrypted_api_key text not null,
+  key_hint text not null,
+  iv text not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 5.5 Granular AI Usage Ledger
+create table if not exists public.ai_usage_ledger (
+  id text primary key,
+  connection_id text references public.ai_provider_connections(id) on delete set null,
+  user_id text not null,
+  business_id text,
+  portal_id text not null,
+  provider_id text not null,
+  model_id text not null,
+  feature_name text not null,
+  input_tokens integer not null default 0,
+  output_tokens integer not null default 0,
+  estimated_cost_usd numeric(10, 6) not null default 0,
+  billing_owner text not null default 'user_byok' check (billing_owner in ('user_byok', 'business_byok', 'platform')),
+  billing_business_id text,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 5.6 Consumption Quotas & Budget Policies
+create table if not exists public.ai_budget_policies (
+  id text primary key,
+  scope_type text not null check (scope_type in ('user', 'business', 'platform')),
+  scope_id text not null,
+  daily_token_limit integer not null default 100000,
+  monthly_token_limit integer not null default 2000000,
+  current_daily_usage integer not null default 0,
+  current_monthly_usage integer not null default 0,
+  last_reset_date date not null default current_date,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 5.7 AI Governance & Security Audit Trail
+create table if not exists public.ai_audit_logs (
+  id text primary key,
+  user_id text not null,
+  action text not null,
+  provider_id text,
+  details jsonb,
+  ip_address text,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 5.8 Per-Portal AI Access Permissions & Platform Billing Consent
+create table if not exists public.ai_portal_permissions (
+  user_id text not null,
+  portal_id text not null,
+  allowed boolean not null default true,
+  preferred_provider text not null default 'auto' check (preferred_provider in ('auto', 'gemini', 'openai', 'anthropic')),
+  platform_ai_consent boolean not null default false,
+  platform_consent_at timestamp with time zone,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  primary key (user_id, portal_id)
+);
+
+
+-- ==============================================================================
+-- SECTION 6: UNIVERSAL CONTENT PUBLISHING & LIFECYCLE
+-- ==============================================================================
+
+-- 6.1 Configurable Content Lifecycle Policies
+create table if not exists public.content_lifecycle_policies (
+  id text primary key,
+  content_type text unique not null,
+  category text not null check (category in ('social', 'commerce', 'services', 'demand', 'media', 'other')),
+  default_status text not null default 'published',
+  default_duration_hours int check (default_duration_hours is null or default_duration_hours > 0),
+  allow_scheduling boolean not null default true,
+  allow_expiry boolean not null default true,
+  allow_auto_archive boolean not null default true,
+  archive_grace_hours int not null default 72 check (archive_grace_hours >= 0),
+  requires_business_membership boolean not null default false,
+  eligible_surfaces text[] not null default array['social_feed', 'profile_timeline']::text[],
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 6.2 Canonical Universal Content Table (Single Source of Truth)
+create table if not exists public.contents (
+  id uuid primary key default uuid_generate_v4(),
+  author_user_id text not null,
+  author_profile_id uuid references public.profiles(id) on delete set null,
+  business_id uuid references public.stores(id) on delete set null,
+  content_category text not null check (content_category in ('social', 'commerce', 'services', 'demand', 'media', 'other')),
+  content_type text not null,
+  title text,
+  summary text,
+  body text not null default '',
+  structured_payload jsonb not null default '{}'::jsonb,
+  visibility text not null default 'public' check (visibility in ('public', 'followers', 'private', 'business_only', 'unlisted')),
+  lifecycle_status text not null default 'published' check (
+    lifecycle_status in (
+      'draft',
+      'scheduled',
+      'published',
+      'active',
+      'upcoming',
+      'open',
+      'responses_received',
+      'under_negotiation',
+      'partially_fulfilled',
+      'fulfilled',
+      'completed',
+      'expired',
+      'paused',
+      'cancelled',
+      'archived',
+      'deleted'
+    )
+  ),
+  moderation_status text not null default 'approved' check (
+    moderation_status in ('approved', 'pending_review', 'flagged', 'rejected')
+  ),
+  ai_assisted boolean not null default false,
+  ai_metadata jsonb not null default '{}'::jsonb,
+  external_platform text check (external_platform is null or external_platform in ('youtube', 'external_link')),
+  external_url text,
+  external_video_id text,
+  external_metadata jsonb not null default '{}'::jsonb,
+  tagged_product_id text,
+  linked_rfq_id text,
+  social_post_id uuid references public.social_posts(id) on delete set null,
+  location_label text,
+  scheduled_at timestamp with time zone,
+  published_at timestamp with time zone,
+  starts_at timestamp with time zone,
+  expires_at timestamp with time zone,
+  completed_at timestamp with time zone,
+  archived_at timestamp with time zone,
+  deleted_at timestamp with time zone,
+  views_count int not null default 0 check (views_count >= 0),
+  responses_count int not null default 0 check (responses_count >= 0),
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 6.3 Content Media Assets
+create table if not exists public.content_media (
+  id uuid primary key default uuid_generate_v4(),
+  content_id uuid references public.contents(id) on delete cascade not null,
+  file_asset_id uuid references public.file_assets(id) on delete set null,
+  media_kind text not null check (media_kind in ('image', 'video', 'document', 'thumbnail')),
+  media_url text not null,
+  mime_type text,
+  size_bytes bigint,
+  sort_order int not null default 0,
+  is_temporary boolean not null default false,
+  expires_at timestamp with time zone,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 6.4 Policy-Based Portal Distribution Mappings
+create table if not exists public.content_distributions (
+  id uuid primary key default uuid_generate_v4(),
+  content_id uuid references public.contents(id) on delete cascade not null,
+  surface_type text not null check (
+    surface_type in (
+      'social_feed',
+      'profile_timeline',
+      'marketplace',
+      'services_hub',
+      'demand_board',
+      'offers_hub',
+      'creator_hub',
+      'explore_feed'
+    )
+  ),
+  distribution_status text not null default 'active' check (
+    distribution_status in ('active', 'scheduled', 'suppressed', 'expired', 'archived')
+  ),
+  priority_score int not null default 0,
+  published_on_surface_at timestamp with time zone,
+  removed_from_surface_at timestamp with time zone,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique (content_id, surface_type)
+);
+
+-- 6.5 Lifecycle & Security Audit Trail
+create table if not exists public.content_activity_logs (
+  id uuid primary key default uuid_generate_v4(),
+  content_id uuid references public.contents(id) on delete cascade not null,
+  actor_user_id text not null,
+  action text not null,
+  from_status text,
+  to_status text,
+  reason text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 6.6 Structured Responses / Proposals on Demand Content
+create table if not exists public.demand_responses (
+  id uuid primary key default uuid_generate_v4(),
+  content_id uuid references public.contents(id) on delete cascade not null,
+  responder_user_id text not null,
+  responder_name text not null,
+  responder_business_id uuid references public.stores(id) on delete set null,
+  offer_price_bdt numeric(12,2) check (offer_price_bdt is null or offer_price_bdt >= 0),
+  message text not null,
+  delivery_timeline text,
+  status text not null default 'submitted' check (
+    status in ('submitted', 'shortlisted', 'accepted', 'rejected', 'withdrawn')
+  ),
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 6.7 Commerce Offers & Campaigns
+create table if not exists public.content_offers (
+  id uuid primary key default uuid_generate_v4(),
+  content_id uuid references public.contents(id) on delete cascade unique not null,
+  business_id uuid references public.stores(id) on delete set null,
+  owner_user_id text not null,
+  promo_code text,
+  discount_type text not null check (discount_type in ('percent', 'flat', 'free_shipping', 'bundle')),
+  discount_value numeric(10,2) not null default 0 check (discount_value >= 0),
+  max_discount_bdt numeric(10,2),
+  min_spend_bdt numeric(10,2) not null default 0 check (min_spend_bdt >= 0),
+  target_product_ids text[] not null default array[]::text[],
+  starts_at timestamp with time zone not null,
+  expires_at timestamp with time zone not null,
+  offer_status text not null default 'active' check (
+    offer_status in ('scheduled', 'upcoming', 'active', 'paused', 'expired', 'cancelled')
+  ),
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  check (expires_at > starts_at)
+);
+
+-- Link orders.promo_offer_id foreign key constraint to content_offers
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'fk_orders_promo_offer'
+  ) then
+    alter table public.orders
+      add constraint fk_orders_promo_offer foreign key (promo_offer_id)
+      references public.content_offers(id) on delete set null;
+  end if;
+end;
+$$;
+
+-- 6.8 Idempotent Background Lifecycle Job Ledger
+create table if not exists public.content_jobs (
+  id uuid primary key default uuid_generate_v4(),
+  content_id uuid references public.contents(id) on delete cascade,
+  job_type text not null check (
+    job_type in (
+      'publish_scheduled',
+      'expire_temporary',
+      'activate_offer',
+      'expire_offer',
+      'expire_demand',
+      'auto_archive',
+      'cleanup_orphaned_media'
+    )
+  ),
+  idempotency_key text unique not null,
+  run_at timestamp with time zone not null,
+  status text not null default 'pending' check (status in ('pending', 'running', 'completed', 'failed', 'skipped')),
+  attempts int not null default 0 check (attempts >= 0),
+  last_error text,
+  executed_at timestamp with time zone,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 6.9 Content & YouTube Review Analytics Events
+create table if not exists public.content_analytics_events (
+  id uuid primary key default uuid_generate_v4(),
+  content_id uuid references public.contents(id) on delete cascade not null,
+  event_type text not null check (
+    event_type in (
+      'paikarmart_view',
+      'youtube_embed_play',
+      'youtube_external_click',
+      'product_tag_click',
+      'demand_response_submit',
+      'offer_redeem_check'
+    )
+  ),
+  actor_user_id text,
+  session_id text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+
+-- ==============================================================================
+-- SECTION 7: ZERO-PII PUBLIC VIEW, HELPER FUNCTIONS & ATOMIC FINANCIAL RPCs
 -- ==============================================================================
 
 -- 5.1 Safe Public @handle Showcase View (No email, phone, NID, or wallet)
@@ -936,10 +1281,42 @@ drop trigger if exists set_payment_sessions_updated_at on public.payment_session
 create trigger set_payment_sessions_updated_at before update on public.payment_sessions
   for each row execute function public.handle_updated_at();
 
+drop trigger if exists set_ai_provider_connections_updated_at on public.ai_provider_connections;
+create trigger set_ai_provider_connections_updated_at before update on public.ai_provider_connections
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_ai_budget_policies_updated_at on public.ai_budget_policies;
+create trigger set_ai_budget_policies_updated_at before update on public.ai_budget_policies
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_ai_portal_permissions_updated_at on public.ai_portal_permissions;
+create trigger set_ai_portal_permissions_updated_at before update on public.ai_portal_permissions
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_content_lifecycle_policies_updated_at on public.content_lifecycle_policies;
+create trigger set_content_lifecycle_policies_updated_at before update on public.content_lifecycle_policies
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_contents_updated_at on public.contents;
+create trigger set_contents_updated_at before update on public.contents
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_content_distributions_updated_at on public.content_distributions;
+create trigger set_content_distributions_updated_at before update on public.content_distributions
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_demand_responses_updated_at on public.demand_responses;
+create trigger set_demand_responses_updated_at before update on public.demand_responses
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_content_offers_updated_at on public.content_offers;
+create trigger set_content_offers_updated_at before update on public.content_offers
+  for each row execute function public.handle_updated_at();
+
 
 
 -- ==============================================================================
--- SECTION 6: ROW LEVEL SECURITY (RLS) — ZERO-TRUST HARDENED POLICIES
+-- SECTION 8: ROW LEVEL SECURITY (RLS) — ZERO-TRUST HARDENED POLICIES
 -- ==============================================================================
 
 alter table public.profiles enable row level security;
@@ -971,6 +1348,27 @@ alter table public.messages enable row level security;
 alter table public.notifications enable row level security;
 alter table public.analytics enable row level security;
 alter table public.file_assets enable row level security;
+
+-- AI Connect & Intelligence Hub RLS Enablement
+alter table public.ai_providers enable row level security;
+alter table public.ai_provider_capabilities enable row level security;
+alter table public.ai_provider_connections enable row level security;
+alter table public.ai_connection_secrets enable row level security;
+alter table public.ai_usage_ledger enable row level security;
+alter table public.ai_budget_policies enable row level security;
+alter table public.ai_audit_logs enable row level security;
+alter table public.ai_portal_permissions enable row level security;
+
+-- Universal Content Publishing & Lifecycle RLS Enablement
+alter table public.content_lifecycle_policies enable row level security;
+alter table public.contents enable row level security;
+alter table public.content_media enable row level security;
+alter table public.content_distributions enable row level security;
+alter table public.content_activity_logs enable row level security;
+alter table public.demand_responses enable row level security;
+alter table public.content_offers enable row level security;
+alter table public.content_jobs enable row level security;
+alter table public.content_analytics_events enable row level security;
 
 -- Profiles (Owner + Governance Admins only; anti-privilege-escalation check)
 create policy "Profiles readable only by owner or governance admins"
@@ -1357,9 +1755,180 @@ create policy "Owners and admins delete file assets"
   on public.file_assets for delete
   using (auth.uid()::text = owner_uid or public.has_role('admin') or public.has_role('super_admin'));
 
+-- ------------------------------------------------------------------------------
+-- AI Connect & Intelligence Hub RLS Policies
+-- ------------------------------------------------------------------------------
+
+drop policy if exists "Public read active ai providers" on public.ai_providers;
+create policy "Public read active ai providers"
+  on public.ai_providers for select using (true);
+
+drop policy if exists "Public read ai capabilities" on public.ai_provider_capabilities;
+create policy "Public read ai capabilities"
+  on public.ai_provider_capabilities for select using (true);
+
+drop policy if exists "Users manage own connections" on public.ai_provider_connections;
+create policy "Users manage own connections"
+  on public.ai_provider_connections
+  for all using (owner_type = 'user' and owner_id = current_setting('request.jwt.claim.sub', true));
+
+drop policy if exists "Service role full access secrets" on public.ai_connection_secrets;
+create policy "Service role full access secrets"
+  on public.ai_connection_secrets
+  for all using (current_setting('role', true) = 'service_role');
+
+drop policy if exists "Users view own usage" on public.ai_usage_ledger;
+create policy "Users view own usage"
+  on public.ai_usage_ledger
+  for select using (user_id = current_setting('request.jwt.claim.sub', true));
+
+drop policy if exists "Users manage own budget" on public.ai_budget_policies;
+create policy "Users manage own budget"
+  on public.ai_budget_policies
+  for all using (scope_id = current_setting('request.jwt.claim.sub', true));
+
+drop policy if exists "Users view own audit logs" on public.ai_audit_logs;
+create policy "Users view own audit logs"
+  on public.ai_audit_logs
+  for select using (user_id = current_setting('request.jwt.claim.sub', true));
+
+drop policy if exists "Users manage own portal permissions" on public.ai_portal_permissions;
+create policy "Users manage own portal permissions"
+  on public.ai_portal_permissions
+  for all using (user_id = current_setting('request.jwt.claim.sub', true));
+
+-- ------------------------------------------------------------------------------
+-- Universal Content Publishing & Lifecycle RLS Policies
+-- ------------------------------------------------------------------------------
+
+drop policy if exists "Public read lifecycle policies" on public.content_lifecycle_policies;
+create policy "Public read lifecycle policies"
+  on public.content_lifecycle_policies for select using (true);
+
+drop policy if exists "Public view active approved public contents" on public.contents;
+create policy "Public view active approved public contents"
+  on public.contents for select
+  using (
+    (
+      visibility = 'public'
+      and moderation_status = 'approved'
+      and lifecycle_status in ('published', 'active', 'upcoming', 'open', 'responses_received', 'under_negotiation', 'partially_fulfilled')
+      and (expires_at is null or expires_at > timezone('utc'::text, now()))
+    )
+    or author_user_id = current_setting('request.jwt.claim.sub', true)
+    or public.has_role('moderator')
+    or public.has_role('admin')
+    or public.has_role('super_admin')
+  );
+
+drop policy if exists "Authors manage own contents" on public.contents;
+create policy "Authors manage own contents"
+  on public.contents for all
+  using (
+    author_user_id = current_setting('request.jwt.claim.sub', true)
+    or public.has_role('moderator')
+    or public.has_role('admin')
+    or public.has_role('super_admin')
+  )
+  with check (
+    author_user_id = current_setting('request.jwt.claim.sub', true)
+    or public.has_role('moderator')
+    or public.has_role('admin')
+    or public.has_role('super_admin')
+  );
+
+drop policy if exists "Public read distributions for visible content" on public.content_distributions;
+create policy "Public read distributions for visible content"
+  on public.content_distributions for select
+  using (
+    distribution_status = 'active'
+    and exists (
+      select 1 from public.contents c
+      where c.id = content_id
+        and (
+          (
+            c.visibility = 'public'
+            and c.moderation_status = 'approved'
+            and c.lifecycle_status in ('published', 'active', 'upcoming', 'open', 'responses_received', 'under_negotiation', 'partially_fulfilled')
+            and (c.expires_at is null or c.expires_at > timezone('utc'::text, now()))
+          )
+          or c.author_user_id = current_setting('request.jwt.claim.sub', true)
+        )
+    )
+  );
+
+drop policy if exists "Public read media of visible contents" on public.content_media;
+create policy "Public read media of visible contents"
+  on public.content_media for select
+  using (
+    exists (
+      select 1 from public.contents c
+      where c.id = content_id
+        and (
+          (c.visibility = 'public' and c.moderation_status = 'approved')
+          or c.author_user_id = current_setting('request.jwt.claim.sub', true)
+        )
+    )
+  );
+
+drop policy if exists "Demand owners and responders view demand responses" on public.demand_responses;
+create policy "Demand owners and responders view demand responses"
+  on public.demand_responses for select
+  using (
+    responder_user_id = current_setting('request.jwt.claim.sub', true)
+    or exists (
+      select 1 from public.contents c
+      where c.id = content_id and c.author_user_id = current_setting('request.jwt.claim.sub', true)
+    )
+    or public.has_role('moderator')
+    or public.has_role('admin')
+    or public.has_role('super_admin')
+  );
+
+drop policy if exists "Authenticated users submit demand responses" on public.demand_responses;
+create policy "Authenticated users submit demand responses"
+  on public.demand_responses for insert
+  with check (responder_user_id = current_setting('request.jwt.claim.sub', true));
+
+drop policy if exists "Active offers readable publicly" on public.content_offers;
+create policy "Active offers readable publicly"
+  on public.content_offers for select
+  using (
+    offer_status = 'active'
+    or owner_user_id = current_setting('request.jwt.claim.sub', true)
+    or public.has_role('admin')
+    or public.has_role('super_admin')
+  );
+
+drop policy if exists "Owners and admins view content activity logs" on public.content_activity_logs;
+create policy "Owners and admins view content activity logs"
+  on public.content_activity_logs for select
+  using (
+    exists (
+      select 1 from public.contents c
+      where c.id = content_id and c.author_user_id = current_setting('request.jwt.claim.sub', true)
+    )
+    or public.has_role('admin')
+    or public.has_role('super_admin')
+  );
+
+drop policy if exists "Service and admins manage content jobs" on public.content_jobs;
+create policy "Service and admins manage content jobs"
+  on public.content_jobs for all
+  using (
+    current_setting('role', true) = 'service_role'
+    or public.has_role('admin')
+    or public.has_role('super_admin')
+  );
+
+drop policy if exists "Insert content analytics events" on public.content_analytics_events;
+create policy "Insert content analytics events"
+  on public.content_analytics_events for insert
+  with check (true);
+
 
 -- ==============================================================================
--- SECTION 7: PERFORMANCE INDEXES
+-- SECTION 9: PERFORMANCE INDEXES
 -- ==============================================================================
 
 create index if not exists idx_profiles_auth_uid on public.profiles(auth_uid);
@@ -1401,10 +1970,27 @@ create index if not exists idx_products_store on public.products(store_id);
 create index if not exists idx_social_posts_created on public.social_posts(created_at desc);
 create index if not exists idx_social_posts_author on public.social_posts(author_id);
 
+-- AI Connect Hub Indexes
+create index if not exists idx_ai_connections_owner on public.ai_provider_connections(owner_type, owner_id);
+create index if not exists idx_ai_usage_user on public.ai_usage_ledger(user_id, created_at);
+create index if not exists idx_ai_usage_billing_owner on public.ai_usage_ledger(billing_owner, created_at);
+create index if not exists idx_ai_audit_user on public.ai_audit_logs(user_id, created_at);
+create index if not exists idx_ai_portal_perms_user on public.ai_portal_permissions(user_id);
+create index if not exists idx_orders_promo_offer_id on public.orders(promo_offer_id);
+
+-- Universal Content Publishing & Lifecycle Indexes
+create index if not exists idx_contents_type_status_dates on public.contents(content_type, lifecycle_status, expires_at, scheduled_at);
+create index if not exists idx_contents_author_status_created on public.contents(author_user_id, lifecycle_status, created_at desc);
+create index if not exists idx_contents_visibility_moderation on public.contents(visibility, moderation_status, created_at desc);
+create index if not exists idx_content_distributions_surface_status on public.content_distributions(surface_type, distribution_status, created_at desc);
+create index if not exists idx_demand_responses_content_created on public.demand_responses(content_id, created_at desc);
+create index if not exists idx_content_offers_code_status on public.content_offers(promo_code, offer_status, expires_at);
+create index if not exists idx_content_jobs_due on public.content_jobs(status, run_at);
+
 
 
 -- ==============================================================================
--- SECTION 8: SUPABASE STORAGE BUCKETS (Spark-Free Alternative to Firebase Storage)
+-- SECTION 10: SUPABASE STORAGE BUCKETS (Spark-Free Alternative to Firebase Storage)
 -- ==============================================================================
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

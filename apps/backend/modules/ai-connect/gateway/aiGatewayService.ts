@@ -1,3 +1,4 @@
+import { backendEnv } from '../../../config/env.js';
 import { executeGeminiRequest } from '../providers/gemini/geminiAdapter.js';
 import { executeOpenAiRequest } from '../providers/openai/openaiAdapter.js';
 import { logger } from '../../../services/logger.js';
@@ -10,6 +11,7 @@ import {
 export interface AiGatewayRequest {
   userId: string;
   businessId?: string;
+  auth?: any;
   portalId: string;
   featureName: string;
   providerId?: string;
@@ -19,22 +21,25 @@ export interface AiGatewayRequest {
   responseSchema?: any;
   imagePart?: { data: string; mimeType: string };
   audioPart?: { data: string; mimeType: string };
-  /** Explicit user consent for platform-billed AI (never implied). */
-  platformAiConsent?: boolean;
-  /** Server-side only: allow platform key when policy + consent are true. */
+  /** Server-side only policy flag: allows platform billing if user has server-persisted consent. */
+  serverPolicyAllowsPlatformBilling?: boolean;
+  /** Deprecated server alias; client-supplied value is ignored. */
   allowPlatformBilling?: boolean;
-  platformApiKey?: string;
 }
 
 /**
  * Fail-closed AI dispatch:
+ * - Never trusts client-supplied platformApiKey, allowPlatformBilling, or platformAiConsent.
  * - BYOK lookup errors throw (no silent platform fallback).
- * - Platform key only when allowPlatformBilling && platformAiConsent && platformApiKey.
- * - Portal permission enforced via resolveActiveByokKeyForPortal.
+ * - Business BYOK credentials require verified business context access.
+ * - Platform key used ONLY when server policy allows AND user has persisted platformAiConsent.
+ * - BYOK and platform billing remain strictly distinct with billing_owner in ledger.
  */
 export async function dispatchAiRequest(req: AiGatewayRequest) {
   const {
     userId,
+    businessId,
+    auth,
     portalId,
     featureName,
     providerId = 'gemini',
@@ -44,19 +49,21 @@ export async function dispatchAiRequest(req: AiGatewayRequest) {
     responseSchema,
     imagePart,
     audioPart,
-    platformAiConsent = false,
-    allowPlatformBilling = false,
-    platformApiKey,
+    serverPolicyAllowsPlatformBilling,
+    allowPlatformBilling,
   } = req;
 
   const requestedProvider = normalizeProviderId(providerId) || 'gemini';
   let resolvedApiKey: string | undefined;
   let effectiveProvider = requestedProvider;
 
+  // Resolve BYOK key and persisted server-side platform consent
   const resolution = await resolveActiveByokKeyForPortal({
     uid: userId,
     portalId,
     requestedProvider,
+    businessId,
+    auth,
   });
 
   if (!resolution.allowed) {
@@ -65,14 +72,30 @@ export async function dispatchAiRequest(req: AiGatewayRequest) {
 
   effectiveProvider = resolution.providerId || requestedProvider;
   resolvedApiKey = resolution.apiKey;
+  let billingOwner: 'user_byok' | 'business_byok' | 'platform' = resolution.billingOwner || 'user_byok';
 
   if (!resolvedApiKey) {
-    if (allowPlatformBilling && platformAiConsent && platformApiKey) {
-      resolvedApiKey = platformApiKey;
-      logger.info('AI Gateway: using platform key with explicit consent', { userId, portalId, featureName });
+    // Platform billing requires:
+    // 1. Server-side policy allows it
+    // 2. Authenticated user has persisted platformAiConsent on this portal
+    // 3. Server has backendEnv.geminiApiKey configured
+    const isServerPolicyAllowed = Boolean(serverPolicyAllowsPlatformBilling ?? allowPlatformBilling);
+    const hasPersistedConsent = Boolean(resolution.platformAiConsent);
+    const platformKey = backendEnv.geminiApiKey;
+
+    if (isServerPolicyAllowed && hasPersistedConsent && platformKey) {
+      resolvedApiKey = platformKey;
+      effectiveProvider = 'gemini';
+      billingOwner = 'platform';
+      logger.info('AI Gateway: using server-configured platform key with persisted user consent', {
+        userId,
+        portalId,
+        featureName,
+        billingOwner,
+      });
     } else {
       throw new Error(
-        `No API key available for provider "${effectiveProvider}". Connect a BYOK key or enable platform AI with explicit consent.`
+        `No API key available for provider "${effectiveProvider}". Connect a BYOK key or grant platform AI consent.`
       );
     }
   }
@@ -133,7 +156,9 @@ export async function dispatchAiRequest(req: AiGatewayRequest) {
     featureName,
     inputTokens: Math.round(estimatedTokens * 0.4),
     outputTokens: Math.round(estimatedTokens * 0.6),
-  }).catch(() => {});
+    billingOwner,
+    businessId: resolution.businessId || businessId,
+  });
 
   return result;
 }

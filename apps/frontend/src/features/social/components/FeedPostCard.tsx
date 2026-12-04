@@ -274,8 +274,8 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
     <ContentCard id={`post-${post.id}`} className="p-4 sm:p-6 space-y-3 sm:space-y-4">
       
       {/* Top Header: Author info & options */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => navigate(`/u/${normalizeHandle(post.authorHandle || post.authorName)}`)}
@@ -299,16 +299,16 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
               </div>
             )}
           </button>
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => navigate(`/u/${normalizeHandle(post.authorHandle || post.authorName)}`)}
-                className="text-[15px] font-black text-[var(--pm-text)] hover:text-[var(--pm-accent)] hover:underline cursor-pointer text-left"
+                className="text-[15px] font-black text-[var(--pm-text)] hover:text-[var(--pm-accent)] hover:underline cursor-pointer text-left truncate max-w-full"
               >
                 {post.authorName}
               </button>
-              <span className="text-[11px] font-mono text-[var(--pm-muted)]">
+              <span className="text-[11px] font-mono text-[var(--pm-muted)] truncate max-w-full">
                 {formatDisplayHandle(post.authorHandle || post.authorName)}
               </span>
               {post.isSponsored && (
@@ -471,7 +471,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                             setLifecycleBusy(false);
                           }
                         }}
-                        className="w-full min-h-[38px] rounded-xl px-3 py-1.5 text-left text-xs font-bold text-[#315CFF] hover:bg-[var(--pm-accent-soft)] disabled:opacity-50"
+                        className="w-full min-h-[38px] rounded-xl px-3 py-1.5 text-left text-xs font-bold text-[var(--pm-accent)] hover:bg-[var(--pm-accent-soft)] disabled:opacity-50"
                       >
                         {isBn ? 'এখনই প্রকাশ করুন' : 'Publish now'}
                       </button>
@@ -543,16 +543,16 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
             type="button"
             onClick={() => setIsTextExpanded((prev) => !prev)}
             aria-expanded={isTextExpanded}
-            className="w-full text-left group/headline cursor-pointer flex items-start justify-between gap-2 rounded-xl py-0.5 transition-colors hover:text-[#315CFF]"
+            className="w-full text-left group/headline cursor-pointer flex items-start justify-between gap-2 rounded-xl py-0.5 transition-colors hover:text-[var(--pm-accent)]"
           >
             <h3
-              className={`text-[15px] sm:text-[16px] leading-snug font-extrabold text-[var(--pm-text)] group-hover/headline:text-[#315CFF] transition-colors ${
+              className={`text-[15px] sm:text-[16px] leading-snug font-extrabold text-[var(--pm-text)] group-hover/headline:text-[var(--pm-accent)] transition-colors ${
                 post.postType === 'demand' ? 'italic' : ''
               }`}
             >
               {boldHeadline || fullContent}
             </h3>
-            <span className="shrink-0 inline-flex items-center gap-0.5 text-[11px] font-bold text-[#315CFF] pt-0.5">
+            <span className="shrink-0 inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--pm-accent)] pt-0.5">
               <span>{isTextExpanded ? (isBn ? 'সংক্ষেপ' : 'Hide') : (isBn ? 'দেখুন' : 'See')}</span>
               {isTextExpanded ? (
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -579,7 +579,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(postDetailsPath)}
-                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#315CFF] hover:text-[#7557F5] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--pm-accent)] hover:underline cursor-pointer"
                   >
                     <span>{isBn ? 'আরও বিস্তারিত দেখুন' : 'See More Details'}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -634,7 +634,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                   aria-label={isBn ? 'ভিডিও চালু করুন' : 'Play video'}
                   className="absolute inset-0 flex items-center justify-center bg-black/25 hover:bg-black/35 transition-colors cursor-pointer"
                 >
-                  <span className="w-14 h-14 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center shadow-2xl transition-transform group-hover:scale-110">
+                  <span className="w-14 h-14 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center shadow-xl transition-transform group-hover:scale-105">
                     <Play className="w-6 h-6 fill-current ml-0.5" />
                   </span>
                 </button>
@@ -696,7 +696,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                 onError={(event) => {
                   event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
                 }}
-                className="w-full max-h-[500px] object-cover group-hover:scale-[1.03] transition-transform duration-1000"
+                className="w-full max-h-[500px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
               />
             </ContentCardMedia>
             <ImageLightbox
@@ -810,33 +810,33 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
       )}
 
       {/* Interaction Summary & View Counter */}
-      <div className="flex items-center justify-between px-1 pt-1 text-[11px] font-bold text-[var(--pm-muted)]">
+      <div className="flex items-center justify-between px-1 pt-1 text-[11px] font-bold text-[var(--pm-muted)] tabular-nums">
         <div className="flex items-center gap-2">
           {totalReactions > 0 && (
             <span className="inline-flex items-center gap-1">
               <span>❤️👍</span>
-              <span>{totalReactions} {isBn ? 'প্রতিক্রিয়া' : totalReactions === 1 ? 'reaction' : 'reactions'}</span>
+              <span>{totalReactions.toLocaleString()} {isBn ? 'প্রতিক্রিয়া' : totalReactions === 1 ? 'reaction' : 'reactions'}</span>
             </span>
           )}
           {post.comments.length > 0 && (
             <>
               {totalReactions > 0 && <span>·</span>}
-              <span>{post.comments.length} {isBn ? 'মন্তব্য' : post.comments.length === 1 ? 'comment' : 'comments'}</span>
+              <span>{post.comments.length.toLocaleString()} {isBn ? 'মন্তব্য' : post.comments.length === 1 ? 'comment' : 'comments'}</span>
             </>
           )}
           {effectiveSharesCount > 0 && (
             <>
               {(totalReactions > 0 || post.comments.length > 0) && <span>·</span>}
-              <span>{effectiveSharesCount} {isBn ? 'শেয়ার' : effectiveSharesCount === 1 ? 'share' : 'shares'}</span>
+              <span>{effectiveSharesCount.toLocaleString()} {isBn ? 'শেয়ার' : effectiveSharesCount === 1 ? 'share' : 'shares'}</span>
             </>
           )}
           {totalReactions === 0 && post.comments.length === 0 && effectiveSharesCount === 0 && (
             <span>{isBn ? 'কোনো প্রতিক্রিয়া নেই' : 'No interactions yet'}</span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--pm-muted)]">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--pm-muted)] tabular-nums">
           <Eye className="w-3.5 h-3.5 opacity-70" />
-          <span>{Math.max(12, (totalReactions * 5) + (post.comments.length * 12) + 42)} {isBn ? 'ভিউ' : 'views'}</span>
+          <span>{Math.max(12, (totalReactions * 5) + (post.comments.length * 12) + 42).toLocaleString()} {isBn ? 'ভিউ' : 'views'}</span>
         </div>
       </div>
 
@@ -947,10 +947,10 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
       {post.taggedProduct && (
         <div 
           onClick={handleProductClick}
-          className="rounded-[20px] p-3 sm:p-3.5 bg-[var(--pm-surface)] border border-[var(--pm-border)] flex items-center justify-between gap-3 shadow-sm hover:shadow-md hover:border-[#315CFF]/40 transition-all cursor-pointer group active:scale-[0.99]"
+          className="rounded-[20px] p-3 sm:p-3.5 bg-[var(--pm-surface)] border border-[var(--pm-border)] flex items-center justify-between gap-3 shadow-xs hover:shadow-sm hover:border-[var(--pm-accent-border)] transition-all cursor-pointer group active:scale-[0.99]"
         >
           <div className="flex items-center gap-3.5 min-w-0 flex-1">
-            <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[16px] overflow-hidden shrink-0 shadow-sm ring-1 ring-[var(--pm-border)]">
+            <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[16px] overflow-hidden shrink-0 shadow-xs ring-1 ring-[var(--pm-border)]">
               <img
                 src={safeMediaSrc(post.taggedProduct.image, DEFAULT_PRODUCT_IMAGE_URL)}
                 alt={post.taggedProduct.title}
@@ -960,12 +960,12 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                 onError={(event) => {
                   event.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
                 }}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 mb-0.5">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#315CFF]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--pm-accent)]">
                   {post.taggedProduct.category}
                 </span>
                 <span aria-hidden="true" className="text-[var(--pm-muted)] text-[10px]">·</span>
@@ -975,15 +975,15 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                     e.stopPropagation();
                     navigate(`/u/${normalizeHandle(post.taggedProduct?.storeHandle || post.taggedProduct?.storeName)}`);
                   }}
-                  className="text-[10px] font-bold text-[var(--pm-muted)] hover:text-[#315CFF] hover:underline cursor-pointer truncate max-w-[140px]"
+                  className="text-[10px] font-bold text-[var(--pm-muted)] hover:text-[var(--pm-accent)] hover:underline cursor-pointer truncate max-w-[140px]"
                 >
                   {post.taggedProduct.storeName}
                 </button>
               </div>
-              <h5 className="text-[13px] font-bold text-[var(--pm-text)] truncate group-hover:text-[#315CFF] transition-colors">
+              <h5 className="text-[13px] font-bold text-[var(--pm-text)] truncate group-hover:text-[var(--pm-accent)] transition-colors">
                 {post.taggedProduct.title}
               </h5>
-              <p className="text-[13px] font-mono font-extrabold text-[var(--pm-text)] mt-0.5">
+              <p className="text-[13px] font-mono tabular-nums font-extrabold text-[var(--pm-text)] mt-0.5">
                 ৳{post.taggedProduct.price.toLocaleString()}
               </p>
             </div>
@@ -997,15 +997,15 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                   e.stopPropagation();
                   onAddToCart(linkedProduct);
                 }}
-                className="min-h-10 min-w-10 px-2.5 sm:px-3 sm:py-1.5 rounded-full bg-[var(--pm-surface-subtle)] hover:bg-[var(--pm-surface-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 pm-touch"
+                className="min-h-10 min-w-10 px-2.5 sm:px-3 sm:py-1.5 rounded-full bg-[var(--pm-card)] hover:bg-[var(--pm-card-hover)] border border-[var(--pm-border)] text-[var(--pm-text)] text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 pm-touch"
                 title={isBn ? 'কার্টে যোগ করুন' : 'Add to cart'}
                 aria-label={isBn ? 'কার্টে যোগ করুন' : 'Add to cart'}
               >
-                <ShoppingCart className="w-3.5 h-3.5 text-[#315CFF]" />
+                <ShoppingCart className="w-3.5 h-3.5 text-[var(--pm-accent)]" />
                 <span className="hidden sm:inline">{isBn ? 'কার্টে নিন' : 'Add'}</span>
               </button>
             )}
-            <span className="px-3 py-1.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#315CFF] to-[#7557F5] shadow-sm flex items-center gap-1 group-hover:shadow-md transition-all">
+            <span className="px-3 py-1.5 rounded-full text-xs font-bold text-[var(--pm-accent-fg)] bg-[var(--pm-accent)] shadow-xs flex items-center gap-1 group-hover:brightness-105 transition-all">
               <span>{isBn ? 'দেখুন' : 'View'}</span>
               <ArrowRight className="w-3 h-3" />
             </span>
@@ -1052,7 +1052,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                       }
                       className={`cursor-pointer transition-colors ${
                         likedCommentIds.includes(comment.id)
-                          ? 'text-[#315CFF]'
+                          ? 'text-[var(--pm-accent)]'
                           : 'hover:text-[var(--pm-accent)]'
                       }`}
                     >
@@ -1104,7 +1104,7 @@ export const FeedPostCard: React.FC<FeedPostCardProps> = ({
                 type="submit"
                 disabled={!commentInput.trim()}
                 aria-label={isBn ? 'মন্তব্য পাঠান' : 'Send comment'}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-gradient-to-r from-[#315CFF] to-[#7557F5] text-white flex items-center justify-center disabled:opacity-30 transition-all active:scale-90 shadow-sm cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[var(--pm-accent)] text-[var(--pm-accent-fg)] flex items-center justify-center disabled:opacity-30 transition-all active:scale-90 shadow-xs cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>

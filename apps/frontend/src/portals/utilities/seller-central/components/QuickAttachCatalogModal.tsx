@@ -20,6 +20,7 @@ import {
   submitCatalogProposalAuthenticated,
   verifyCatalogProduct,
 } from '@/features/marketplace';
+import { safeMediaSrc } from '@/shared/utils';
 
 interface QuickAttachCatalogModalProps {
   isOpen: boolean;
@@ -283,7 +284,7 @@ export const QuickAttachCatalogModal: React.FC<QuickAttachCatalogModalProps> = (
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <img
-                          src={mp.canonicalImages[0]}
+                          src={safeMediaSrc(mp.canonicalImages[0])}
                           alt={mp.titleEn}
                           className="w-12 h-12 rounded-xl object-cover border border-[var(--pm-border)] bg-[var(--pm-surface)] shrink-0"
                         />
@@ -344,7 +345,7 @@ export const QuickAttachCatalogModal: React.FC<QuickAttachCatalogModalProps> = (
             <form onSubmit={handleConfirmAttach} className="space-y-4">
               <div className="flex items-center gap-3 p-3 rounded-2xl bg-[var(--pm-success-soft)] border border-[var(--pm-success)]/30">
                 <img
-                  src={selectedMasterProduct.canonicalImages[0]}
+                  src={safeMediaSrc(selectedMasterProduct.canonicalImages[0])}
                   alt={selectedMasterProduct.titleEn}
                   className="w-12 h-12 rounded-xl object-cover bg-[var(--pm-card)] border border-[var(--pm-success)]/40 shrink-0"
                 />
@@ -491,7 +492,7 @@ export const QuickAttachCatalogModal: React.FC<QuickAttachCatalogModalProps> = (
                 {realPhotos.length > 0 && (
                   <div className="flex gap-2 pt-1">
                     {realPhotos.map((url, idx) => (
-                      <img key={idx} src={url} alt="In-store photo" className="w-10 h-10 rounded-lg object-cover border border-[var(--pm-border)]" />
+                      <img key={idx} src={safeMediaSrc(url)} alt="In-store photo" className="w-10 h-10 rounded-lg object-cover border border-[var(--pm-border)]" />
                     ))}
                   </div>
                 )}

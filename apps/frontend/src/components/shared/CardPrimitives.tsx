@@ -12,7 +12,7 @@ export const ContentCard: React.FC<ContentCardProps> = ({
 }) => (
   <article
     {...props}
-    className={`overflow-hidden rounded-[var(--pm-premium-card-radius,22px)] border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-all duration-200 hover:shadow-[0_10px_32px_rgba(0,0,0,0.08)] hover:border-[var(--pm-accent-border)] ${className}`}
+    className={`overflow-hidden rounded-[var(--pm-premium-card-radius,22px)] border border-[var(--pm-border)] bg-[var(--pm-card)] text-[var(--pm-text)] shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all duration-200 hover:shadow-[0_8px_24px_rgba(0,0,0,0.07)] hover:border-[var(--pm-accent-border)] ${className}`}
   >
     {children}
   </article>

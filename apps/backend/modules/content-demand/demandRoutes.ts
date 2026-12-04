@@ -18,6 +18,7 @@ import {
   isContentVisibleToViewer,
 } from '../content-permissions/permissionService.js';
 import { createUserNotification } from '../notifications/notificationService.js';
+import { asyncRoute } from '../../utils/asyncRoute.js';
 
 export const demandRouter = Router();
 
@@ -33,7 +34,7 @@ const CLOSED_DEMAND_STATUSES = new Set([
 ]);
 
 // GET /api/demands/open
-demandRouter.get('/open', optionalFirebaseAuth, async (req: Request, res: Response) => {
+demandRouter.get('/open', optionalFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const all = await listAllCanonicalContentsFromStore();
   const nowMs = Date.now();
   const domain = String(req.query?.domain || '').trim().toLowerCase();
@@ -61,10 +62,10 @@ demandRouter.get('/open', optionalFirebaseAuth, async (req: Request, res: Respon
     success: true,
     demands: openDemands.map(toSocialFeedPostProjection),
   });
-});
+}));
 
 // POST /api/demands/:contentId/responses
-demandRouter.post('/:contentId/responses', requireFirebaseAuth, async (req: Request, res: Response) => {
+demandRouter.post('/:contentId/responses', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const contentId = String(req.params.contentId || '').trim();
   const content = await findCanonicalContentById(contentId);
@@ -167,10 +168,10 @@ demandRouter.post('/:contentId/responses', requireFirebaseAuth, async (req: Requ
     response: saved,
     content: toSocialFeedPostProjection(content),
   });
-});
+}));
 
 // GET /api/demands/:contentId/responses
-demandRouter.get('/:contentId/responses', requireFirebaseAuth, async (req: Request, res: Response) => {
+demandRouter.get('/:contentId/responses', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const content = await findCanonicalContentById(String(req.params.contentId || '').trim());
 
@@ -190,13 +191,13 @@ demandRouter.get('/:contentId/responses', requireFirebaseAuth, async (req: Reque
     responses: visibleResponses,
     totalCount: content.responsesCount,
   });
-});
+}));
 
 // POST /api/demands/:contentId/responses/:responseId/status
 demandRouter.post(
   '/:contentId/responses/:responseId/status',
   requireFirebaseAuth,
-  async (req: Request, res: Response) => {
+  asyncRoute(async (req: Request, res: Response) => {
     const auth = res.locals.auth;
     const content = await findCanonicalContentById(String(req.params.contentId || '').trim());
     if (!content || content.lifecycleStatus === 'deleted') {
@@ -249,11 +250,11 @@ demandRouter.post(
       response: updatedResp,
       content: toSocialFeedPostProjection(content),
     });
-  }
+  })
 );
 
 // POST /api/demands/:contentId/complete (Owner or admin marks fulfilled/completed -> closes active board & stops proposals)
-demandRouter.post('/:contentId/complete', requireFirebaseAuth, async (req: Request, res: Response) => {
+demandRouter.post('/:contentId/complete', requireFirebaseAuth, asyncRoute(async (req: Request, res: Response) => {
   const auth = res.locals.auth;
   const content = await findCanonicalContentById(String(req.params.contentId || '').trim());
   if (!content || content.lifecycleStatus === 'deleted') {
@@ -283,4 +284,4 @@ demandRouter.post('/:contentId/complete', requireFirebaseAuth, async (req: Reque
     success: true,
     content: toSocialFeedPostProjection(result.content),
   });
-});
+}));

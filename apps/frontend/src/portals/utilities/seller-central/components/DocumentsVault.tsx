@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { uploadComplianceVaultAsset } from '@/features/auth';
+import { safeMediaHref } from '@/shared/utils';
 
 interface DocumentsVaultProps {
   documents: BusinessDocument[];
@@ -148,22 +149,25 @@ export const DocumentsVault: React.FC<DocumentsVaultProps> = ({
 
             <div className="pt-2 border-t border-[var(--pm-border)] flex items-center justify-between text-[11px] text-[var(--pm-muted)] font-mono">
               <span>Uploaded: {doc.uploadedAt}</span>
-              {doc.fileUrl && /^(https?:|blob:)/i.test(doc.fileUrl) ? (
-                <a
-                  href={doc.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[var(--pm-accent)] font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>View File</span>
-                </a>
-              ) : (
-                <span className="text-[var(--pm-accent)] font-bold flex items-center gap-1 opacity-50 cursor-not-allowed">
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>View File</span>
-                </span>
-              )}
+              {(() => {
+                const safeDocHref = safeMediaHref(doc.fileUrl);
+                return safeDocHref ? (
+                  <a
+                    href={safeDocHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[var(--pm-accent)] font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>View File</span>
+                  </a>
+                ) : (
+                  <span className="text-[var(--pm-accent)] font-bold flex items-center gap-1 opacity-50 cursor-not-allowed">
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>View File</span>
+                  </span>
+                );
+              })()}
             </div>
           </div>
         ))}

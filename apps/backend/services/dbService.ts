@@ -368,6 +368,7 @@ export async function resolveProfileUuidByAuthUid(authUid?: string): Promise<str
 export async function ensureProfileUuidForAuth(params: {
   authUid?: string;
   email?: string | null;
+  emailVerified?: boolean;
   name?: string | null;
   avatar?: string | null;
   phone?: string | null;
@@ -380,7 +381,7 @@ export async function ensureProfileUuidForAuth(params: {
   if (existingByUid) return existingByUid;
 
   const cleanEmail = String(params.email || '').trim().toLowerCase();
-  if (cleanEmail) {
+  if (cleanEmail && params.emailVerified === true) {
     try {
       const { data: byEmail } = await client
         .from('profiles')
@@ -404,24 +405,28 @@ export async function ensureProfileUuidForAuth(params: {
       .replace(/^_+|_+$/g, '')
       .slice(0, 32) || 'member';
     const handle = `@${rawSlug}_${authUid.slice(-4).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
-    const fallbackEmail = cleanEmail || `firebase_${authUid.slice(0, 16)}@paikarmart.local`;
+    const syntheticEmail = `firebase_${authUid.slice(0, 16)}@paikarmart.local`;
+    const fallbackEmail =
+      cleanEmail && params.emailVerified === true ? cleanEmail : syntheticEmail;
+
+    const baseRow = {
+      auth_uid: authUid,
+      email: fallbackEmail,
+      name: safeName,
+      handle,
+      avatar_url: isSafeMediaUrl(params.avatar),
+      phone: params.phone ? String(params.phone).slice(0, 32) : null,
+      role: 'consumer',
+      active_roles: ['consumer'],
+      location: 'Dhaka, Bangladesh',
+      trust_level: 1,
+      wallet_balance: 0,
+      reward_points: 0,
+    };
 
     const { data: inserted, error } = await client
       .from('profiles')
-      .insert({
-        auth_uid: authUid,
-        email: fallbackEmail,
-        name: safeName,
-        handle,
-        avatar_url: isSafeMediaUrl(params.avatar),
-        phone: params.phone ? String(params.phone).slice(0, 32) : null,
-        role: 'consumer',
-        active_roles: ['consumer'],
-        location: 'Dhaka, Bangladesh',
-        trust_level: 1,
-        wallet_balance: 0,
-        reward_points: 0,
-      })
+      .insert(baseRow)
       .select('id')
       .single();
 
@@ -430,7 +435,18 @@ export async function ensureProfileUuidForAuth(params: {
     }
 
     if (error?.code === '23505') {
-      return await resolveProfileUuidByAuthUid(authUid);
+      const byUidAfterConflict = await resolveProfileUuidByAuthUid(authUid);
+      if (byUidAfterConflict) return byUidAfterConflict;
+      if (fallbackEmail !== syntheticEmail) {
+        const retry = await client
+          .from('profiles')
+          .insert({ ...baseRow, email: syntheticEmail })
+          .select('id')
+          .single();
+        if (!retry.error && retry.data?.id) {
+          return String(retry.data.id);
+        }
+      }
     }
   } catch (err: any) {
     console.warn('Supabase auto-profile provisioning notice:', err?.message || err);
@@ -485,6 +501,7 @@ export async function resolveOrderUuidByOrderKey(orderKey?: string): Promise<str
 export async function insertStoredPost(post: {
   authorId?: string;
   authorEmail?: string;
+  authorEmailVerified?: boolean;
   authorName?: string;
   authorAvatar?: string;
   title?: string;
@@ -504,6 +521,7 @@ export async function insertStoredPost(post: {
     const authorUuid = await ensureProfileUuidForAuth({
       authUid: post.authorId,
       email: post.authorEmail,
+      emailVerified: Boolean(post.authorEmailVerified),
       name: post.authorName,
       avatar: post.authorAvatar,
     });
@@ -628,6 +646,7 @@ export function mapDbOrderRow(row: Record<string, any>, resolvedCustomerAuthUid?
     tax: Number(row.tax ?? 0),
     discount: Number(row.discount ?? 0),
     promoCode: row.promo_code ? String(row.promo_code) : undefined,
+    promoOfferId: row.promo_offer_id ? String(row.promo_offer_id) : undefined,
     total: Number(row.total ?? 0),
     status,
     trackingStep: stepMap[status] || 1,
@@ -730,11 +749,12 @@ export async function insertStoredOrder(order: any): Promise<boolean> {
       const customerUuid = await ensureProfileUuidForAuth({
         authUid: order.customerId,
         email: order.customerEmail,
+        emailVerified: Boolean(order.customerEmailVerified),
         name: order.buyerName,
         phone: order.buyerPhone,
       });
       if (!customerUuid) return false;
-      const { error } = await client.from('orders').insert({
+      const insertPayload: Record<string, any> = {
         public_order_id: order.id || null,
         idempotency_key: order.idempotencyKey || null,
         customer_id: customerUuid,
@@ -743,6 +763,7 @@ export async function insertStoredOrder(order: any): Promise<boolean> {
         tax: order.tax || 0,
         discount: order.discount || 0,
         promo_code: order.promoCode || null,
+        promo_offer_id: isUuidString(order.promoOfferId) ? order.promoOfferId : null,
         total: order.total || 0,
         status: order.status || 'confirmed',
         delivery_address: order.deliveryAddress || 'Standard Delivery',
@@ -753,7 +774,13 @@ export async function insertStoredOrder(order: any): Promise<boolean> {
         store_id: isUuidString(order.storeId) ? order.storeId : null,
         store_name: order.storeName || null,
         updated_at: order.updatedAt || new Date().toISOString(),
-      });
+      };
+      let { error } = await client.from('orders').insert(insertPayload);
+      if (error && isMissingColumnError(error)) {
+        delete insertPayload.promo_offer_id;
+        const retry = await client.from('orders').insert(insertPayload);
+        error = retry.error;
+      }
       if (error) {
         console.warn('Supabase order insert notice:', error.message);
         return false;
